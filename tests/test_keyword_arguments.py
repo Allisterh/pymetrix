@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # Records pymetrix builds (results, recorded calls, estimates), not settings a user writes: they keep their fields by
 # position.
 RECORDS = {"TestResult", "Call", "PointEstimate", "Draws", "Parameter", "Solution", "JohansenResult", "MonteCarloResult",
-           "PathSensitivity", "BootstrapReport", "Constraints", "PlotData", "DisaggregationStudy"}
+           "PathSensitivity", "BootstrapReport", "Constraints", "PlotData", "DisaggregationStudy",
+           "PathAggregation", "ReverseStress", "FeedbackIteration", "TailModelEvaluation", "JointTailFrequencies"}
 
 
 def _settings_classes() -> dict[type, str]:

@@ -183,6 +183,7 @@ class BlockSolve:
         tests: list[str] = []
         solvers: list[str] = []
         jacobians = 0
+        fallback = False
         for k, step in enumerate(self.steps):
             if step.once:
                 i = step.equations[0]
@@ -202,7 +203,15 @@ class BlockSolve:
             except ModelError as exc:
                 exc.iterations = iterations + int(getattr(exc, "iterations", 0) or 0)  # type: ignore[attr-defined]
                 exc.last = sub.last_residuals()  # type: ignore[attr-defined]
+                if sub.report.get("fallback"):
+                    system.report["fallback"] = True
                 raise
+            for key in ("reason", "attempts"):  # a Fallback's, in this block: the first reason, every attempt
+                if sub.report.get(key):
+                    if key == "reason":
+                        system.report.setdefault("reason", sub.report["reason"])
+                    else:
+                        system.report["attempts"] = [*system.report.get("attempts", []), *sub.report["attempts"]]
             x[list(step.unknowns)] = xs
             iterations += used
             residual, equation = sub.final_residuals(xs)
@@ -212,7 +221,8 @@ class BlockSolve:
             tests.append(report.get("test", ""))
             solvers.append(report.get("solver") or describe(solver))
             jacobians += int(report.get("jacobians", 0))
+            fallback = fallback or bool(report.get("fallback"))
         system.report.update(test=", ".join(dict.fromkeys(t for t in tests if t)),
-                             solver=", ".join(dict.fromkeys(solvers)), jacobians=jacobians)
+                             solver=", ".join(dict.fromkeys(solvers)), jacobians=jacobians, fallback=fallback)
         self.final = (worst, where)
         return x, iterations

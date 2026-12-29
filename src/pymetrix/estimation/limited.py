@@ -11,7 +11,8 @@
 The likelihoods are written here and maximised by BFGS, then polished by Newton steps with a numerical Hessian.
 Parameters with a range (the negative binomial's alpha, Tobit's sigma, ordered cut points, Heckman's rho and
 sigma) are estimated on an unrestricted scale and reported on their own, with delta-method standard errors.
-Covariances: "classic" (inverse Hessian), "white" (sandwich) or Cluster(...), from numerical scores.
+Covariances: "classic" (inverse Hessian), "white" (sandwich), "opg" (the inverse of the scores' outer product, BHHH)
+or Cluster(...), from numerical scores.
 """
 
 from __future__ import annotations
@@ -75,20 +76,30 @@ def _label(v: float) -> str:
 
 # -- the models -------------------------------------------------------------------------------------------------------
 
-def _negbin(y: np.ndarray, X: np.ndarray, names: list[str]) -> _Model:
+def _negbin(y: np.ndarray, X: np.ndarray, names: list[str], form: str = "nb2") -> _Model:
+    """Var(y) = mu + alpha mu^P: the gamma mixture with shape r = mu^(2-P) / alpha (Greene 2008, eq. 2-14), P = 2
+    (NB2), 1 (NB1) or estimated (NBP, theta's last element, unrestricted)."""
     if np.any(y < 0) or not np.allclose(y, np.round(y)):
         raise SpecificationError("the negative binomial needs a non-negative count dependent variable")
     k = X.shape[1]
+    fixed = {"nb2": 2.0, "nb1": 1.0}.get(form)
 
     def mu(t: np.ndarray, inp: Mapping[str, np.ndarray]) -> np.ndarray:
         return np.exp(np.clip(inp["X"] @ t[:k], -700, 700))
 
     def ll(t: np.ndarray) -> np.ndarray:
-        r = np.exp(-t[k])  # 1 / alpha
         m = mu(t, {"X": X})
-        return gammaln(y + r) - gammaln(r) - gammaln(y + 1) + r * np.log(r / (r + m)) + y * np.log(m / (r + m) + _TINY)
+        power = fixed if fixed is not None else t[k + 1]
+        log_r = (2 - power) * np.log(m) - t[k]
+        r = np.exp(np.clip(log_r, -700, 700))
+        # log(r / (r + m)) and log(m / (r + m)), written to stay finite when r is far from m
+        log_rm = np.logaddexp(log_r, np.log(m))
+        return gammaln(y + r) - gammaln(r) - gammaln(y + 1) + r * (log_r - log_rm) + y * (np.log(m) - log_rm)
 
     start = np.r_[_poisson_start(y, X), np.log(0.5)]
+    if fixed is None:
+        return _Model(names + ["alpha", "P"], np.r_[start, 1.5], ll, lambda t: np.r_[t[:k], np.exp(t[k]), t[k + 1]], mu,
+                      {"X": X}, {"X": names})
     return _Model(names + ["alpha"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mu, {"X": X}, {"X": names})
 
 
@@ -231,7 +242,7 @@ def _poisson_start(y: np.ndarray, X: np.ndarray) -> np.ndarray:
 def build(family: Any, y: np.ndarray, X: np.ndarray, names: list[str], Z: np.ndarray | None = None,
           z_names: list[str] | None = None) -> _Model:
     if isinstance(family, NegativeBinomial):
-        return _negbin(y, X, names)
+        return _negbin(y, X, names, family.form)
     if isinstance(family, ZeroInflatedPoisson):
         return _zip(y, X, names, Z if Z is not None else np.ones((len(y), 1)), z_names or ["const"])
     if isinstance(family, ORDERED):
@@ -298,7 +309,8 @@ def maximise(loglike: Callable[[np.ndarray], np.ndarray], start: np.ndarray, w: 
 
 def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np.ndarray, w: np.ndarray,
                groups: list[np.ndarray], frequency: bool = False) -> np.ndarray:
-    """``classic``: inverse of minus the Hessian; ``white``: the sandwich; ``Cluster(...)``: scores summed by group.
+    """``classic``: inverse of minus the Hessian; ``white``: the sandwich; ``opg``: the inverse of the scores' outer
+    product (BHHH, as NLOGIT reports); ``Cluster(...)``: scores summed by group.
     With ``frequency`` weights the sandwich's meat is the replicated observations' sum of w s s' (as in
     ``estimation.ml``); otherwise (sampling weights, or none) that of the weighted scores, (w s)(w s)'. Clustered
     covariances sum the rows' w s by group under either kind."""
@@ -310,6 +322,13 @@ def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np
     if kind == "classic":
         return inv_info
     S = jacobian(lambda t: w * loglike(t), theta)  # (n, p): each observation's score
+    if kind == "opg":
+        from .ml import score_outer
+
+        try:
+            return np.linalg.inv(score_outer(S, w if frequency else None))
+        except np.linalg.LinAlgError:
+            raise SpecificationError("the scores' outer product is singular (collinear regressors?)") from None
     if kind == "white":
         from .ml import score_outer
 
@@ -322,7 +341,7 @@ def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np
         sums = np.zeros((G, S.shape[1]))
         np.add.at(sums, codes, S)
         return G / (G - 1) * inv_info @ (sums.T @ sums) @ inv_info
-    raise SpecificationError(f"these models take cov='classic', 'white' or Cluster(...), not {kind!r}")
+    raise SpecificationError(f"these models take cov='classic', 'white', 'opg' or Cluster(...), not {kind!r}")
 
 
 def _reported(model: _Model, theta: np.ndarray, cov: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -355,7 +374,7 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
         raise SpecificationError("fe() terms are not taken by these models (the incidental-parameters problem): use C() "
                                  "dummies for a few groups")
     if method.cov == "hac":
-        raise SpecificationError("these models take cov='classic', 'white' or Cluster(...)")
+        raise SpecificationError("these models take cov='classic', 'white', 'opg' or Cluster(...)")
     d = linear_design(eq, data, span, where, weights, missing, cov=method.cov)
     y, X, names, index = d.y, d.X, list(d.names), d.index
     Z = z_names = None
@@ -409,7 +428,9 @@ def _null_model(family: Any, y: np.ndarray) -> _Model:
 
 def _notes(family: Any, model: _Model, theta: np.ndarray) -> list[str]:
     if isinstance(family, NegativeBinomial):
-        return ["Negative binomial (NB2): Var(y) = mu + alpha mu^2; alpha = 0 is the Poisson."]
+        return [{"nb2": "Negative binomial (NB2): Var(y) = mu + alpha mu^2; alpha = 0 is the Poisson.",
+                 "nb1": "Negative binomial (NB1): Var(y) = mu (1 + alpha); alpha = 0 is the Poisson.",
+                 "nbp": "Negative binomial (NBP): Var(y) = mu + alpha mu^P; P = 2 is NB2, P = 1 is NB1."}[family.form]]
     if isinstance(family, ZeroInflatedPoisson):
         return ["Zero-inflated Poisson: the inflate terms give the log odds of a structural zero."]
     if isinstance(family, ORDERED):
@@ -497,7 +518,10 @@ class Heckman:
     nonlinearity alone, lambda is nearly collinear with the regressors and the estimates are fragile. The
     coefficient on lambda (rho times sigma) measures the selection: a significant one says the uncorrected
     regression would be biased. The outcome coefficients describe the whole population, not only the selected.
-    Maximum likelihood is more efficient if normality holds; the two-step is simpler and a useful check.
+    Maximum likelihood is more efficient if normality holds; the two-step is simpler and a useful check. Its
+    standard errors are from the inverse Hessian by default; ``cov="opg"`` gives the outer product of the scores
+    (BHHH), which NLOGIT reports, and ``cov="white"`` the sandwich. The three agree in large samples if the model is
+    right, but can differ a lot in samples of a few hundred (on Mroz's data, rho's by a factor of two).
     """
 
     maturity: ClassVar[str] = "beta"
@@ -512,7 +536,7 @@ class Heckman:
     """
     results: ClassVar[tuple[tuple[str, str], ...]] = (
         ("coef, std err, z", ("the outcome equation, for the whole population; two-step standard errors are Heckman's "
-                              "corrected ones, ml's from the inverse Hessian (or white)")),
+                              "corrected ones, ml's from the inverse Hessian (or white, or opg)")),
         ("select: ...", ("the probit of the selection equation: effects on the index of being observed, not on the "
                          "outcome")),
         ("lambda", ("two-step: the coefficient on the inverse Mills ratio, rho times sigma; significant means least "
@@ -532,7 +556,8 @@ class Heckman:
 
     selection: Annotated[str, Widget("text", help="the selection equation: a 0/1 variable on its regressors, e.g. inlf ~ educ + kids")] = ""
     estimator: Annotated[Literal["twostep", "ml"], Widget("choice", help="two-step (probit, then least squares with lambda) or maximum likelihood")] = "twostep"
-    cov: Annotated[str | Cluster, Widget("", help="ml: classic (inverse Hessian) or white (sandwich); the two-step uses "
+    cov: Annotated[str | Cluster, Widget("", help="ml: classic (inverse Hessian), white (sandwich) or opg (outer "
+                                         "product of the scores, BHHH, as NLOGIT reports); the two-step uses "
                                          "Heckman's corrected covariance")] = "classic"
     max_iter: Annotated[int, Widget("", min=1, max=10000, advanced=True,
                                     help="maximum likelihood only: Newton steps after the quasi-Newton search, which may take 20 times as many")] = 100
@@ -622,6 +647,8 @@ def _heckman(m: Heckman, eq: Equation, data: Dataset, span: Any, where: Any, wei
         start = np.r_[b[:-1], gamma, np.arctanh(np.clip(rho, -0.95, 0.95)), 0.5 * np.log(sigma2)]
         w = np.ones(len(s))
         theta, loglike, iterations = maximise(ll, start, w, m.max_iter, m.tol)
+        if m.cov not in ("classic", "white", "opg"):
+            raise SpecificationError("Heckman's maximum likelihood takes cov='classic', 'white' or 'opg'")
         cov_internal = covariance(m.cov, ll, theta, w, [])
 
         def report(t: np.ndarray) -> np.ndarray:

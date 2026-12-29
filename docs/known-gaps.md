@@ -299,12 +299,28 @@ blocking you, say so: that is how priorities get set.
   calendar (`calendar=`) dates only the lower-frequency readings under `fill="latest"` (a series at the heatmap's own
   frequency is shown in its own period, as before); a window longer than a series' history leaves it blank rather than shortening the window; the
   composite's PCA weights come from the periods where every series is observed; the heatmap is a picture in reports,
-  with its tables coloured cell by cell and ruled between the groups; in the app's window its tables show neither the
-  colours nor the lines between the groups (the chart has both); there is no interactive drill-down from a cell to
-  its series. K-means uses
+  with its tables coloured cell by cell and ruled between the groups; in the app's window its tables have the lines
+  between the groups (not when sorted) but not the colours (the chart has them); there is no interactive drill-down
+  from a cell to its series. K-means uses
   Euclidean distances only (no k-medoids, Gaussian mixtures or other linkages), drops or refuses dates with missing
   values rather than imputing them, and its silhouette is O(n²) in memory (fine to some thousands of dates). The
   standing functions (`movzscore`...) have no derivative and no centred forms; `movquantile` has no expanding form.
+- **Evidence for heatmaps and at-risk forecasts** (`SurveillanceHeatmap.diagnostics(max_age=)`, `coverage()`,
+  `AtRisk.calibration()`, `tail_calibration`, #29). A heatmap's `max_age` leaves stale cells out of its group
+  averages and composite only; the cells themselves are still coloured, and the latest table's changes still use
+  them. A heatmap drawn before
+  this release has no evidence kept, and says so (draw it again). The diagnostics cover the indicator rows; group
+  averages and the composite are covered by `coverage`. The heatmap's one-sided flag is about the normalisation and
+  the fill; a reading itself revised later is a matter of the data's vintage, which the heatmap does not track.
+  Tail calibration scores the quantiles one horizon at a time with an unconditional (Kupiec) test and a Newey-West
+  interval; there is no conditional coverage across horizons, no joint calibration of several tails, and in-sample
+  calibration is a check of the fit (quantile regression matches its level in sample by construction). Colour
+  bands, thresholds and overrides are left to the client. An at-risk backtest's `vintages=`/`outcomes=` choose the
+  release of the outcome only: the regressions are still estimated on the data given, not on each origin's vintage,
+  and the vintages must be of the dependent variable as it is modelled (a growth rate's own vintages, e.g. from
+  `VintageTable.transform`). The historical benchmark has no panel form on `AtRisk` (`evaluate_tail_models` has one). The insufficient-evidence
+  threshold (`min_forecasts`, 20) is one number for every tail level, not the sample a test needs at that level, and
+  the exact interval takes the hits as independent (it ignores the overlap of h-step forecasts).
 
 - **Interventions and transfer functions:** a transfer function's decays come from a short grid of the profile
   likelihood then a joint BFGS (a multimodal likelihood can need other starting decays, not settable yet); the
@@ -411,6 +427,15 @@ blocking you, say so: that is how priorities get set.
   with no low-frequency totals to meet has no unique answer (a constant can move between components), and the one
   returned depends on the linear-algebra library. An
   aggregation matrix entered in code is not part of a saved project unless a step made it.
+- **Aggregating simulated paths** (`aggregate_paths`, `Paths.aggregate`, issue #28) is draw by draw with the
+  caller's rules (sum, average, first, last) and a coverage table. Not yet: rules read from `Variable.measure`
+  (`Paths` carry no variable metadata, so nothing is guessed); actual and forecast flags from per-observation
+  `Status` (the caller gives the last actual period); a closure report in one form for reconciliation, model
+  solutions and aggregation (client-integration R11); the annual constraints carried on the result as a matrix
+  (they hold on each aggregated draw and are checked on the values). A contradiction or infeasible bound in
+  `reconcile` now carries `code` and `details` on its `SpecificationError`; a `code` and `details` on every error
+  is issue #22's. Paths have no dialog. Draw labels are kept from `Paths.from_draws` with DataFrames, through
+  `reconcile_paths`, aggregation and a saved copy (`Paths.from_saved`); stable draw IDs from every simulator are issue #24's.
 - **Threshold and smooth-transition autoregressions** have two regimes, split by a lag of the series itself; no neural
   networks; there is no smooth-transition VAR.
 - **Generalised impulse responses** (`girf`, Koop, Pesaran and Potter) are for threshold and smooth-transition ARs,
@@ -435,6 +460,28 @@ an audit of the nowcasting workflow against central-bank practice):
   tracking has no order-free split. Each series' revisions are applied together, so a bridge
   equation's revisions are by series, not by figure. Component bridges still split a non-factor component's change
   into new data and re-estimation only.
+- **Frozen-parameter refreshes** (`nowcast_refresh(update_policy="frozen", fitted=...)`, `update(..., refit=)`, #27)
+  hold a factor model's, bridge equation's or MIDAS model's estimated parameters, a bridge equation's fill models
+  included, and a MIDAS model's news fill (its AR(2)) likewise (`FillModel`, held as estimated on the monthly data
+  it was fitted on; an unfrozen fit still re-estimates them on each nowcast's data, as before). A bridge or MIDAS
+  model fitted before fill models were kept, or on too few months to estimate them, cannot be updated frozen
+  (refused, `NowcastRefreshError.code == "fills"` in a refresh). A MIDAS model's own nowcast does not fill missing
+  months, so it gives no nowcast of a quarter whose months are not all out: on such days its refresh rows stop at the
+  last complete quarter, with no nowcast or news for the current one. Where a refresh re-estimates an auxiliary model
+  (under `update_policy="refit"`: a bridge's fill, a MIDAS model's news fill) it says so (the row's `auxiliary
+  refit`, its `fills`, `summary()`) and books the effect under `parameters` (`auxiliary`), not news; under "refit"
+  `parameters` holds the equation's re-estimation too. A fit made before transformations were recorded is not checked
+  for them. A bridge's `fill="cross"` does not exist, so there is none to hold. The
+  combined row's standard error is the weighted sum of the models' (their errors taken as perfectly correlated, an
+  upper bound), and its band is normal around it; the weights are the caller's (no weights are estimated, and
+  `nowcast.combine` is not used, since it rescales). A factor model's filled months are listed without values (they
+  are its Kalman filter's). The command line cannot hold parameters or pass weights other than the specification's
+  (fitted models are Python objects). The `parameters` part of the change reads the previous day's data as known
+  today, so a source without vintages folds its revisions to that day's figures into it. A MIDAS refresh stores a
+  row for every quarter it has a fitted value for, published ones included, without news for those.
+  `NowcastRefreshError.code`'s values ("weights", "transformations", "fills", "specification") are the refresh's own,
+  not yet in the core registry `pymetrix.errors.MODEL_ERROR_CODES` (`ModelError`'s); they are to be mapped into it,
+  unrenamed, later.
 - **Fat tails after the pandemic.** Masks and the outlier rule set values to missing; there are no fat-tailed or
   stochastic-volatility idiosyncratic errors, and no dummies in the factor model. A bridge equation's or MIDAS
   model's mask leaves quarters out of the sample but keeps their values as lags.
@@ -543,6 +590,12 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Forecasting and evaluation
 
+- **Revision decomposition** (`pymetrix.revision_decomposition.decompose_revision`, #31) reruns a forecast from
+  mixtures of two sets of inputs through a function the caller writes, so it is not a recorded call (a session cannot
+  write a Python function as a step) and it does not read a `ForecastStore` round's inputs for itself: the caller
+  passes the inputs that `ForecastStore.changes` names. It works for any model family the caller can rerun; no
+  family has a ready-made `evaluate` yet. Matched draws are one seed shared by every rerun (common random numbers),
+  not the draw IDs of #24, which is not built. The Shapley average is exact (2^k reruns) and limited to ten groups.
 - **Anchored and guarded combinations** ([design note](design/combination-anchor-guards.md)): the anchor weight is
   on a grid (no continuous weight); the spread guard's scale is the range of past outcomes, which loosens for a
   trending level; `nowcast.combine` has neither (combine a `NowcastBacktest` through `as_backtest()`); a guarded
@@ -575,6 +628,43 @@ an audit of the nowcasting workflow against central-bank practice):
     prior's hyperparameters fixed at the fitted values, and needs every shock free to move;
   - realized-volatility (HAR) and multivariate GARCH models (chapter 13) are in the finance plugin
     (`pymetrix-finance`), not the core package.
+- **Reverse stress tests** (`reverse_stress`, issue #32) search locally (SLSQP from several starts) for the least
+  severe shocks reaching a target: no global optimiser, no probability of the scenario (a severity ranks scenarios
+  only), one scalar outcome (several targets at once are not taken), and no adapters to pymetrix's own scenario
+  objects yet: an at-risk model's or a structural model's scenario is wrapped in a function by hand. A function
+  argument cannot be encoded, so in a session the step is recorded as its code (which replays) rather than as a
+  call. `iterate_feedback` is a damped fixed-point iteration with no acceleration (Anderson, Newton) and one damping
+  for every element of the state. There is no dialog for either.
+- **Tail model evaluation on a panel** (`evaluate_tail_models`, issue #33) scores one quantile's loss only (no CRPS
+  or log score of the at-risk distributions), takes fixed publication lags but not real-time vintages, has no
+  correction for comparing several models (its "improves" is a screen, not a test controlling the error rate; no
+  model confidence set), and has no dialog. Its benchmark (docs/design/tail-model-benchmark.md) is on simulated
+  panels; a run on a real cross-country panel is still to come.
+  - **The baseline for joint-tail and pooling comparisons** is `evaluate_tail_models`. It scores each model against
+    the historical quantile on the same matched (country, origin, horizon) cells, with a moving-block bootstrap of
+    origins. Comparisons it does not support follow.
+  - **Joint tails.**
+    - `TailModelEvaluation.joint()` counts how often at least k countries breached their own forecast quantile at
+      the same origin, against the binomial frequency independent breaches would give. It does not score a joint
+      forecast, so it cannot rank models by how well they forecast joint breaches.
+    - There is no joint loss, no multivariate quantile or copula model of the countries' tails, and no test that
+      the excess of joint breaches differs between models. Only the joint breach counts of each model can be put
+      side by side.
+    - `joint_tail_frequencies` describes simulated draws of several variables: breach frequencies against
+      independence, with binomial standard errors. It is not a held-out evaluation, and it does not assign a
+      probability to a scenario made of marginal percentiles.
+  - **Pooling.**
+    - The pooled models share their slopes across countries.
+    - `penalties` shrinks only the country fixed effects, towards a common intercept by an L1 penalty, on a grid the
+      caller chooses. The grid is not chosen by cross-validation, and the slopes are not shrunk, so there is no
+      partial pooling of slopes, no hierarchical or Bayesian pooling, and no pooling by region or group of
+      countries.
+    - `pooling()` lists the losses along that grid for comparison. It does not test between penalties, and it says
+      nothing about pooling the joint tails.
+  - **Ranking several models.** Comparing more than two models, at several levels together, or at several horizons
+    jointly has no multiple-comparison control: each model is compared with the reference, one level and horizon
+    at a time.
+  - **Adoption.** Which model to adopt stays the caller's decision. `decision()` is a screening rule on one sample.
 
 ## Inference and model selection
 
@@ -675,6 +765,13 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Models: solution and estimation
 
+- **Supplied innovations** (`Model.solve(..., innovations=paths)`, issue #24) work for backward-looking models and
+  first-order solutions of one time series. Known-date regimes (`regimes=`), perfect foresight
+  (`solver=PerfectForesight()`) and models solved per entity (`Model(..., over=...)`, links included) refuse them,
+  each with its own message; draw the shocks there instead (`draws=`, `shock_sd=`).
+  Scenario selection and release stay with the client: pymetrix replays supplied innovations across models and keeps
+  draw IDs, status and weights, but does not choose which scenario each model runs or publish paired results
+  (examples/joint_innovations.py).
 - **A calibrated QPM (or any template) in dialogs, and the QPM template** (found building the QPM demo, December
   2026):
   - Model → Analysis → Forecast from estimated model… takes an estimated model only, and Model → Solution → Solve model… refuses a
@@ -813,7 +910,12 @@ an audit of the nowcasting workflow against central-bank practice):
   (Dynare's default, 1e-10, is not applied); a shifted `inv_gamma2_pdf` keeps the mean given, where Dynare 6.0 takes
   its scale from the mean before the shift (see the help on Dynare files); `weibull_pdf` is not read; correlations of
   measurement errors are not written back by `export_model`, and the particle filter refuses them; `@#line` is
-  accepted but messages keep the model file's lines. IRIS's correlations of measurement shocks are not read. Writing models in other
+  accepted but messages keep the model file's lines. IRIS's correlations of measurement shocks are not read.
+  `inspect_model_file` (issue #30) reports what a file declares and its diagnostics; not yet: lines inside text a
+  Dynare macro or an IRIS `!for` loop generated are those of the directive (or the name's first appearance); its
+  diagnostics are its own rows, not yet the `code` and `details` of model errors that issue #22 plans; there is no
+  dialog; and it reports what pymetrix's readers take, not every construct of IRIS's or Dynare's own
+  preprocessors (an IRIS `!import`, Dynare's `model_replace`, are listed as unknown or not run). Writing models in other
   syntaxes (`export_model`): Dynare's estimation blocks and commands, comments and IRIS's loops do not carry across,
   estimated equations must have named coefficients, IRIS models cannot have deterministic exogenous variables, and
   measurement transforms are written only in pymetrix's syntax (reported series in pymetrix's and IRIS's). The model
@@ -845,6 +947,14 @@ an audit of the nowcasting workflow against central-bank practice):
   `PYMETRIX_FRBUS` and `PYMETRIX_FRBUS_DATA` point at them.
 - **Simulation plans:** least-norm plans and soft holds are for first-order solutions only; the nonlinear solvers
   hold targets exactly, one free variable per hold.
+  - First-order plans know two information timings: anticipated (known from the first period) and unanticipated
+    (known in its own period). A shock known from a later date (`unanticipated={"ei": "2025Q3"}`) is refused with
+    `unsupported_timing`; split the simulation at that date instead.
+  - Anticipated free shocks are solved with every other shock in view, a later surprise included, so the announced
+    instrument paths carry that surprise into the periods before it. Make the free shocks unanticipated too to keep
+    it out.
+  - `free_for` sets when each free shock is free (until the last held period of the variables that use it). The plan
+    is still one joint least-norm problem: a shock listed for one variable moves the others too.
 - **Models solved per entity** (`Model(..., over="country")`) solve each entity on its own, or jointly through links
   (foreign variables, world aggregates) with weights fixed over time; draws of linked entities are for
   backward-looking models, without coefficient draws or GARCH errors; not yet: time-varying weights, and checks,
@@ -856,8 +966,25 @@ an audit of the nowcasting workflow against central-bank practice):
   deterministic DSA only. Not yet built:
   - the LIC DSF module (the 2018 guidance note: composite indicator, thresholds, PVs at 5 per cent, its stress tests
     and mechanical signals), phase 3a, next;
-  - the stochastic DSA (fan charts from normal or bootstrapped shocks, VARs, a model's draws; reaction functions),
-    phase 2;
+  - the stochastic DSA beyond supplied draws (phase 2): `DSA.simulate` (experimental, #25) runs the identity over
+    draws the caller supplies (a `Paths`: a model's simulation, a VAR's, bootstrapped histories), with weighted fan
+    quantiles, breach frequencies and a simple annual borrowing limit with a cash buffer. Not yet: drawing the shocks
+    itself (normal or bootstrapped from the history), fiscal reaction functions, and feeding unmet financing back
+    into debt (the debt path is the identity's, the needs taken as financed: how unmet financing is closed is the
+    caller's decision, and `FinancingLimit`'s `buffer` is an opt-in closure). A `DebtStructure` gives maturity
+    buckets by currency with repricing dates, and new debt has one maturity and one currency split, both the
+    caller's (an issuance strategy by instrument is the client's, not planned here); market rates have no term
+    structure (one rate per currency and year), and a stress test's market-rate shock is sized by the effective
+    rate's history (the profile holds no market rates). `DSA(..., structure=)` takes it into `project`, `stress` and
+    `scenario`; the dialogs do not offer it yet;
+  - `DSA.simulate`'s errors and `MODEL_ERROR_CODES`: an unknown assumption or series in `mapping` is `ModelError`
+    `unknown_name`, paths short of the projection years `missing_input`. No code fits the rest, which stay as they
+    are: a mapping that would revalue foreign debt twice, two interest forms or one series twice
+    (`SpecificationError`); paths that are not annual (`DataError`); paths that are not a `Paths`, a financing rule
+    of the wrong type, an unknown metric (`SpecificationError`); a limit or threshold missing a year (`DataError`);
+    and a debt structure's refusals (buckets' shares, their foreign share against the profile's, maturity or
+    repricing years in the history: `DataError`; a mapped input the buckets give, a market rate without a
+    structure, a missing foreign market rate, not a `DebtStructure`: `SpecificationError`);
   - the MAC SRDSF's medium-term module (fan chart, DFI, GFI, MTI), phase 3b. Its near-term logit and the fan chart's
     realism adjustment are not planned: they need data only the IMF has.
 - **The 2013 MAC DSA's macro-fiscal stress tests** (its Table 3) are not a preset. Their sizes need judgement (the

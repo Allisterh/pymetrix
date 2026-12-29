@@ -457,8 +457,20 @@ def _estimate(system: System, data: Dataset, method: Any, span: Any, where: str 
     sigma_final = _sigma(U, system, method, n)
     from .estimation.covariance import hac_positions
 
-    cov = _covariance(G, U, S, sigma_final if not method.weighted else sigma, method, constraints(theta)[1] if restr else None,
-                      hac_positions(method, a.index))
+    R = constraints(theta)[1] if restr else None
+    cov = _covariance(G, U, S, sigma_final if not method.weighted else sigma, method, R, hac_positions(method, a.index))
+    from ._identification import hide, unidentified
+
+    # a regressor that is zero over the sample (a dummy for later periods) or collinear with others, or nonlinear
+    # parameters that move together: pinv gives the direction zero variance, so these parameters get none reported
+    hidden = unidentified(G.reshape(-1, G.shape[2]), None if R is None or not len(R) else _null_space(R))
+    if hidden:
+        import warnings
+
+        warnings.warn(f"{', '.join(names[i] for i in hidden)}: not identified, so their standard errors are not reported: "
+                      "a regressor is zero over the sample or collinear with others, or these parameters can move together "
+                      "without changing the fit. Their estimates are arbitrary", RuntimeWarning, stacklevel=4)
+        cov = hide(cov, hidden)
     return _result(system, data, method, a, theta, cov, U, sigma_final, iterations, rounds, S, project, len(restr))
 
 
@@ -513,10 +525,14 @@ def _fiml(system: System, data: Dataset, method: Any, span: Any, where: str | No
             return -np.inf
         return log_jacobian(theta) - n / 2 * (m * (1 + np.log(2 * np.pi)) + logdet)
 
-    try:
-        first = _estimate(system, data, ThreeSLS(max_iter=method.max_iter), span, where, start, missing)
-    except SpecificationError:
-        first = _estimate(system, data, SystemOLS(max_iter=method.max_iter), span, where, start, missing)
+    import warnings
+
+    with warnings.catch_warnings():  # the start's parameters not identified are FIML's too: it says so once, below
+        warnings.filterwarnings("ignore", message=".*: not identified, so their standard errors", category=RuntimeWarning)
+        try:
+            first = _estimate(system, data, ThreeSLS(max_iter=method.max_iter), span, where, start, missing)
+        except SpecificationError:
+            first = _estimate(system, data, SystemOLS(max_iter=method.max_iter), span, where, start, missing)
     theta0 = np.array([first.params.as_dict()[p] for p in names])
     f = lambda th: -loglike(th) / n  # noqa: E731
     found = optimize.minimize(f, theta0, method="BFGS", options={"gtol": 1e-10, "maxiter": 20 * method.max_iter})
@@ -535,6 +551,21 @@ def _fiml(system: System, data: Dataset, method: Any, span: Any, where: str | No
             H[i, j] = H[j, i] = (loglike(theta + ei + ej) - loglike(theta + ei - ej) - loglike(theta - ei + ej)
                                  + loglike(theta - ei - ej)) / (4 * h[i] * h[j])
     cov = np.linalg.pinv(-H)
+    # a direction of the parameters that leaves every residual as it is (a regressor that is zero over the sample, or
+    # collinear with others) leaves the likelihood flat: pinv gives it zero variance, so its parameters get none
+    G = np.empty((n * m, k))
+    for j in range(k):
+        step = np.zeros(k)
+        step[j] = 1e-6 * max(abs(theta[j]), 1.0)
+        G[:, j] = ((residuals(theta + step) - residuals(theta - step)) / (2 * step[j])).ravel()
+    from ._identification import hide, unidentified
+
+    hidden = unidentified(G)
+    if hidden:
+        warnings.warn(f"{', '.join(names[i] for i in hidden)}: not identified, so their standard errors are not reported: "
+                      "a regressor is zero over the sample or collinear with others, or these parameters can move together "
+                      "without changing the likelihood. Their estimates are arbitrary", RuntimeWarning, stacklevel=4)
+        cov = hide(cov, hidden)
     U = residuals(theta)
     sigma = U.T @ U / n
     a = _Arrays(resolve, n, used.index, dropped, None, [])

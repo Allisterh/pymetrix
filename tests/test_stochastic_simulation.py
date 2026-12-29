@@ -148,6 +148,43 @@ def test_coefficient_draws_of_a_system_are_joint():
     assert not joint
 
 
+def test_coefficient_draws_keep_a_shrinkage_fits_coefficients():
+    """An equation with no coefficient covariance (a shrinkage fit) keeps its estimated coefficients in every draw,
+    rather than stopping the simulation; the others are drawn as without it, and the simulation's info says which."""
+    pytest.importorskip("sklearn")
+    from pymetrix import Lasso, Ridge
+    from pymetrix.models.stochastic import _coefficient_draws
+
+    macro = Dataset.example("sample_macro")
+    sample, span = (None, "2020Q4"), ("2021Q1", "2021Q4")
+    ols = Equation("dlog(y) ~ dlog(y)[-1]").fit(macro, span=sample)
+    lasso = Equation("dlog(c) ~ dlog(c)[-1] + dlog(y)").fit(macro, span=sample, method=Lasso())
+    ridge = Equation("dlog(i) ~ dlog(i)[-1]").fit(macro, span=sample, method=Ridge(alpha=1.0))
+    assert lasso.params.cov is None and ridge.params.cov is None
+    mixed = Model([ols, lasso, ridge])
+    drawn, _ = _coefficient_draws(mixed, 50, np.random.default_rng(3))
+    alone, _ = _coefficient_draws(Model([ols]), 50, np.random.default_rng(3))
+    assert set(drawn) == set(alone) and all(np.array_equal(drawn[k], alone[k]) for k in alone)  # the same stream
+
+    sim = mixed.solve(macro, span, draws=200, seed=5, coefficients=True).simulation
+    assert sim.info["coefficients not drawn"] == ["c", "i"]
+    assert sim.info["coefficients"].startswith("drawn from their estimated covariance, each equation separately; not drawn for 'c', 'i'")
+    assert "their parameter uncertainty is left out" in sim.info["coefficients"]
+    assert np.isfinite(sim.values).all()
+    from pymetrix.views import sections
+
+    quantiles = dict(sections(mixed.solve(macro, span, draws=50, seed=5, coefficients=True)))["Quantiles"]
+    assert any(n.startswith("Coefficients drawn") and "not drawn for 'c', 'i'" in n for n in quantiles.notes)  # the view says so
+
+    # only shrinkage fits: nothing to draw, so the draws are exactly those of the errors alone
+    only = Model([lasso])
+    with_draws = only.solve(macro, span, draws=200, seed=5, coefficients=True).simulation
+    errors_only = only.solve(macro, span, draws=200, seed=5).simulation
+    np.testing.assert_array_equal(with_draws.values, errors_only.values)
+    assert with_draws.info["coefficients"].startswith("not drawn for 'c'") and "its parameter uncertainty" in with_draws.info["coefficients"]
+    assert "coefficients not drawn" not in Model([ols]).solve(macro, span, draws=20, seed=5, coefficients=True).simulation.info
+
+
 def test_first_order_matches_the_decision_rules_and_moments():
     nk = templates.new_keynesian()
     sol = nk.solve()
@@ -350,3 +387,36 @@ def test_posterior_forecasts_draw_measurement_errors_as_an_option(noisy_posterio
     np.testing.assert_array_equal(out.simulation.values, noisy.simulation.values)
     assert dialog.to_code() == session.script().splitlines()[-1] and "measurement_errors=True" in dialog.to_code()
     assert ForecastModel("fit", "2025Q1", "2025Q4", measurement_errors=True).validate(session)
+
+
+def test_a_system_coefficient_not_identified_is_held_and_the_rest_drawn():
+    """A SUR of US GDP and consumption growth with a COVID dummy, estimated to 2019Q4: the dummy is 0 in every
+    observation, so its coefficients have no standard error (NaN in the covariance). Coefficient draws refused the
+    whole system ("no coefficient covariance"); they now hold those coefficients at their estimates, as the
+    pseudo-inverse covariance did, draw the others jointly from their block, and say which were held."""
+    import pandas as pd
+
+    from pymetrix import SUR, Dataset, System
+    from pymetrix.models.stochastic import _coefficient_draws
+
+    q = Dataset.example("us_macro").derive(dy="400*dlog(gdpc1)", dc="400*dlog(pcecc96)")
+    f = q.frame[["dy", "dc"]].dropna()
+    f["covid"] = ((f.index >= pd.Period("2020Q2")) & (f.index <= pd.Period("2020Q3"))).astype(float)
+    data = Dataset.from_frame(f)
+    with pytest.warns(RuntimeWarning, match="not identified"):
+        fit = System([Equation("dy ~ dy[-1] + covid"), Equation("dc ~ dc[-1] + covid")]).fit(data.with_sample(end="2019Q4"), method=SUR())
+    model = fit.model()
+    drawn, joint = _coefficient_draws(model, 4000, np.random.default_rng(3))
+    assert joint
+    est = fit.params.as_dict()
+    labels = {f"{name}.{c}": f"{eq.equation.label}.{c}" for name, eq in zip(fit.names, fit.equations) for c in eq.params.names}
+    for held in ("dy.covid", "dc.covid"):
+        assert np.all(drawn[labels[held]] == est[held])
+    rest = [n for n in fit.params.names if not n.endswith("covid")]
+    V = np.asarray(fit.params.cov)[np.ix_(*[[fit.params.names.index(n) for n in rest]] * 2)]
+    sample = np.cov(np.stack([drawn[labels[n]] for n in rest]))
+    assert np.allclose(np.diag(sample), np.diag(V), rtol=4 * np.sqrt(2 / 4000))
+    sol = model.solve(data, ("2020Q1", "2021Q4"), draws=200, seed=1, coefficients=True)
+    assert np.isfinite(sol.simulation.values).all()
+    assert sol.simulation.info["coefficients not identified"] == ["dy.covid", "dc.covid"]
+    assert "held at their estimates" in sol.simulation.info["coefficients"]

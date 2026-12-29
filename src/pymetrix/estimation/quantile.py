@@ -10,7 +10,9 @@ robust to outliers in the dependent variable and shows whether a regressor matte
 the top or the bottom of the distribution (for example, whether downside risks to growth
 depend on financial conditions: "growth at risk"). Standard errors are statsmodels' robust
 sandwich by default (one kernel density estimate at zero, with each observation weighted by
-the sign of its residual), or the iid form.
+the sign of its residual), or the iid form, or ``vcov="nid"``: Hendricks and Koenker's (1992)
+sandwich, with each observation's error density estimated from the fitted quantiles at q - h
+and q + h (quantreg's ``se="nid"``; it uses the exact solver).
 
 ``solver="highs"`` solves the linear programme min q 1'u + (1 - q) 1'v subject to X b + u - v = y, u, v >= 0 exactly,
 with sparse constraint blocks, by SciPy's HiGHS; it is the solver whenever ``restrictions`` (linear equalities in the
@@ -179,6 +181,26 @@ def quantile_vcov(y: np.ndarray, X: np.ndarray, beta: np.ndarray, q: float, vcov
     return (1.0 / fhat0) ** 2 * q * (1 - q) * xtxi
 
 
+def quantile_nid_vcov(y: np.ndarray, X: np.ndarray, q: float, bandwidth: str = "hsheather", R: Any = None, r: Any = None,
+                      bounds: Any = None) -> tuple[np.ndarray, int]:
+    """Hendricks and Koenker's (1992) sandwich q (1 - q) (X'FX)^-1 X'X (X'FX)^-1 (Koenker 2005, section 3.4), where F
+    holds each observation's error density at its q-th quantile, estimated as 2h over the difference of its fitted
+    values at quantiles q + h and q - h (both fitted exactly; h by the bandwidth rule, in quantile units, halved until
+    q - h and q + h lie inside (0, 1)). Where the two fitted quantiles cross the density is set to zero. Returns the
+    covariance and the number of observations whose density was set to zero."""
+    qr = require("statsmodels.regression.quantile_regression")
+    n = len(y)
+    h = float({"hsheather": qr.hall_sheather, "bofinger": qr.bofinger, "chamberlain": qr.chamberlain}[bandwidth](n, q))
+    while q - h <= 0 or q + h >= 1:
+        h /= 2
+    upper, _ = quantile_lp(y, X, q + h, R, r, bounds)
+    lower, _ = quantile_lp(y, X, q - h, R, r, bounds)
+    spread = X @ (upper - lower)
+    density = np.maximum(0.0, 2 * h / (spread - np.sqrt(np.finfo(float).eps)))  # the small shift keeps a zero spread finite
+    fxx_inv = np.linalg.pinv((X.T * density) @ X)
+    return q * (1 - q) * fxx_inv @ (X.T @ X) @ fxx_inv, int(np.sum(spread <= 0))
+
+
 @positional()
 @dataclass(frozen=True)
 class Quantile:
@@ -225,7 +247,7 @@ class Quantile:
     wraps: ClassVar[str] = "statsmodels.regression.quantile_regression.QuantReg"
 
     q: Annotated[float, Widget("number", min=0.01, max=0.99, step=0.05, help="the quantile, e.g. 0.5 for the median")] = 0.5
-    vcov: Annotated[Literal["robust", "iid"], Widget("choice", help="robust: sandwich weighting each residual by its sign; iid: assumes identically distributed errors")] = "robust"
+    vcov: Annotated[Literal["robust", "iid", "nid"], Widget("choice", help="robust: sandwich weighting each residual by its sign; iid: assumes identically distributed errors; nid: Hendricks-Koenker sandwich, each observation's error density from the fitted quantiles at q - h and q + h (as quantreg's se='nid')")] = "robust"
     kernel: Annotated[Literal["epa", "gau", "cos", "par"], Widget("choice", advanced=True, help="kernel of the error-density estimate behind the standard errors: Epanechnikov, Gaussian, cosine, Parzen")] = "epa"
     bandwidth: Annotated[Literal["hsheather", "bofinger", "chamberlain"], Widget("choice", advanced=True, help="bandwidth rule of that density estimate (Hall-Sheather, Bofinger or Chamberlain); affects the standard errors only")] = "hsheather"
     backend_options: Annotated[BackendOptions, Widget("", advanced=True, help="other statsmodels arguments; model.x for the constructor")] = field(default_factory=dict)
@@ -241,6 +263,8 @@ class Quantile:
             raise SpecificationError("q must be between 0 and 1")
         if self.solver not in ("statsmodels", "highs"):
             raise SpecificationError(f"solver is 'statsmodels' or 'highs'; got {self.solver!r}")
+        if self.vcov not in ("robust", "iid", "nid"):
+            raise SpecificationError(f"vcov is 'robust', 'iid' or 'nid'; got {self.vcov!r}")
         if isinstance(self.restrictions, str):
             object.__setattr__(self, "restrictions", (self.restrictions,))
         else:
@@ -250,8 +274,8 @@ class Quantile:
 
     @property
     def exact(self) -> bool:
-        """Whether the fit is the linear programme (asked for, or needed by restrictions or bounds)."""
-        return self.solver == "highs" or bool(self.restrictions) or bool(self.bounds)
+        """Whether the fit is the linear programme (asked for, or needed by restrictions, bounds or nid errors)."""
+        return self.solver == "highs" or bool(self.restrictions) or bool(self.bounds) or self.vcov == "nid"
 
     def estimate(self, eq: Equation, data: Dataset, *, span: Any = None, where: str | None = None, weights: str | None = None,
                  missing: str = "drop") -> FittedEquation:
@@ -265,6 +289,9 @@ class Quantile:
             raise SpecificationError("quantile regression needs a linear-form equation without fe()")
         qr = require("statsmodels.regression.quantile_regression")
         d = linear_design(eq, data, span, where, None, missing)
+        from .methods import _check_rank
+
+        _check_rank(d.X, d.names, "regressors")  # as least squares: a dummy that is 0 over the sample has no estimate
         if self.exact:
             return self._exact(eq, data, d)
         with statsmodels_adapter.ADAPTER.run(self.adapter_spec, self) as run:
@@ -299,7 +326,11 @@ class Quantile:
                 raise SpecificationError(f"the bounds of {name} are ({lo}, {hi}): the lower is above the upper")
             box[names.index(name)] = (lo, hi)
         beta, objective = quantile_lp(d.y, d.X, self.q, R, r, box)
-        cov = quantile_vcov(d.y, d.X, beta, self.q, self.vcov, self.kernel, self.bandwidth)
+        crossed = 0
+        if self.vcov == "nid":
+            cov, crossed = quantile_nid_vcov(d.y, d.X, self.q, self.bandwidth, R, r, box)
+        else:
+            cov = quantile_vcov(d.y, d.X, beta, self.q, self.vcov, self.kernel, self.bandwidth)
         u = d.y - d.X @ beta
         n, k = d.X.shape
         stats = ls_stats(d.y, u, None, k, n - k, eq.intercept, data.kind == "time_series", False, d.index)
@@ -308,7 +339,11 @@ class Quantile:
         base = float(np.sum(np.where(d.y - qy >= 0, self.q, self.q - 1) * (d.y - qy)))
         stats.update({"q": self.q, "pseudo_r2": float(1 - objective / base) if base > 0 else np.nan, "df_resid": float(n - k),
                       "objective": objective})
-        notes = [f"Quantile {self.q:g}; exact linear programme (HiGHS); standard errors {self.vcov} ({self.kernel} kernel, {self.bandwidth} bandwidth)"]
+        how = (f"nid (Hendricks-Koenker, {self.bandwidth} bandwidth)" if self.vcov == "nid"
+               else f"{self.vcov} ({self.kernel} kernel, {self.bandwidth} bandwidth)")
+        notes = [f"Quantile {self.q:g}; exact linear programme (HiGHS); standard errors {how}"]
+        if crossed:
+            notes.append(f"{crossed} observations' fitted quantiles at q - h and q + h crossed: their densities were set to zero")
         if texts or self.bounds:
             held = [*texts, *(f"{lo if lo is not None else '-inf'} <= {n_} <= {hi if hi is not None else 'inf'}" for n_, (lo, hi) in (self.bounds or {}).items())]
             notes.append(f"Constrained: {'; '.join(held)}; the standard errors are not adjusted for the constraints (bootstrap for bands)")

@@ -2,7 +2,7 @@
 
     python scripts/public_surface.py            # a Markdown summary
     python scripts/public_surface.py --json     # everything, as JSON
-    python scripts/public_surface.py --pin      # rewrite the pin of names and signatures (tests/test_public_surface.py)
+    python scripts/public_surface.py --pin      # rewrite the pin of names and signatures (tests/test_public_surface_pin.py)
 
 What it measures:
 
@@ -26,7 +26,7 @@ What it measures:
 
 It imports pymetrix (and whatever plugins are installed, for the commands and settings), so run it in the development
 environment. The first-party plugins' imports and the changelog are read from the files, installed or not. It changes
-nothing, but ``--pin``, which rewrites the pin of names and signatures that tests/test_public_surface.py compares
+nothing, but ``--pin``, which rewrites the pin of names and signatures that tests/test_public_surface_pin.py compares
 (docs/design/beta-plan.md, item 9).
 """
 
@@ -361,7 +361,7 @@ def markdown(inv: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-# -- the pin: names and signatures, which tests/test_public_surface.py compares --------------------------------------
+# -- the pin: names and signatures, which tests/test_public_surface_pin.py compares --------------------------------------
 
 PIN = ROOT / "tests" / "fixtures" / "public_surface.txt"
 PIN_CHANGES = ROOT / "tests" / "fixtures" / "public_surface_changes.json"
@@ -576,7 +576,7 @@ def _jsonable(value: Any) -> Any:
 
 
 if __name__ == "__main__":
-    if "--pin" in sys.argv[1:]:  # after a deliberate change to the surface: rewrite the pin (tests/test_public_surface.py)
+    if "--pin" in sys.argv[1:]:  # after a deliberate change to the surface: rewrite the pin (tests/test_public_surface_pin.py)
         for name in write_pin():
             print(f"changed or removed: {name} (give it a CHANGELOG entry)")
         print(f"extension API {write_extension_pin()} pinned")

@@ -103,6 +103,56 @@ def test_heckman_ml_recovers_a_simulated_selection():
     assert abs(ols.params["const"] - 1.0) > abs(fit.params["const"] - 1.0)  # least squares on the selected is biased
 
 
+@pytest.mark.reference("Heckman", ref="the outer product of scores written here (BHHH)",
+                       what="cov='opg' standard errors of the ML fit, rho and sigma included", tol="1e-5 relative")
+def test_heckman_ml_opg_is_the_outer_product_of_the_scores(mroz):
+    from scipy.stats import norm
+
+    eq, sel = Equation("lwage ~ educ + exper"), "inlf ~ educ + exper + kidslt6 + nwifeinc"
+    fit = _fit(eq, mroz, Heckman(sel, estimator="ml", cov="opg"))
+    f = mroz.frame.reset_index(drop=True)
+    X = np.column_stack([np.ones(len(f)), f[["educ", "exper"]]])
+    Z = np.column_stack([np.ones(len(f)), f[["educ", "exper", "kidslt6", "nwifeinc"]]])
+    s, y = f["inlf"].to_numpy() == 1, f["lwage"].fillna(0).to_numpy()
+
+    def loglike(t):  # each woman's log likelihood, in (beta, gamma, rho, sigma) as reported
+        b, g, rho, sigma = t[:3], t[3:8], t[8], t[9]
+        u = (y - X @ b) / sigma
+        on = norm.logpdf(u) - np.log(sigma) + norm.logcdf((Z @ g + rho * u) / np.sqrt(1 - rho**2))
+        return np.where(s, on, norm.logcdf(-(Z @ g)))
+
+    t = np.asarray(fit.params.values, float)
+    h = 1e-6 * np.maximum(1.0, np.abs(t))
+    S = np.column_stack([(loglike(t + h[i] * np.eye(10)[i]) - loglike(t - h[i] * np.eye(10)[i])) / (2 * h[i])
+                         for i in range(10)])
+    assert fit.params.se == pytest.approx(np.sqrt(np.diag(np.linalg.inv(S.T @ S))), rel=1e-5)
+    classic = _fit(eq, mroz, Heckman(sel, estimator="ml"))
+    assert fit.params.values == pytest.approx(classic.params.values, rel=1e-10)  # only the covariance changes
+
+
+@pytest.mark.reference("NegativeBinomial", ref="the outer product of scores written here (BHHH)",
+                       what="ML(cov='opg') standard errors of the NB2 model, alpha included", tol="1e-5 relative")
+def test_negative_binomial_opg_is_the_outer_product_of_the_scores(sim):
+    from scipy.special import gammaln
+
+    fit = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial()), sim, ML(cov="opg"))
+    f = sim.frame.reset_index(drop=True)
+    X, y = np.column_stack([np.ones(len(f)), f[["x1", "x2"]]]), f["nb"].to_numpy(float)
+
+    def loglike(t):  # NB2, in (beta, alpha) as reported
+        mu, theta = np.exp(X @ t[:3]), 1 / t[3]
+        return (gammaln(y + theta) - gammaln(theta) - gammaln(y + 1) + theta * np.log(theta / (theta + mu))
+                + y * np.log(mu / (theta + mu)))
+
+    t = np.asarray(fit.params.values, float)
+    h = 1e-6 * np.maximum(1.0, np.abs(t))
+    S = np.column_stack([(loglike(t + h[i] * np.eye(4)[i]) - loglike(t - h[i] * np.eye(4)[i])) / (2 * h[i])
+                         for i in range(4)])
+    assert fit.params.se == pytest.approx(np.sqrt(np.diag(np.linalg.inv(S.T @ S))), rel=1e-5)
+    classic = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial()), sim)
+    assert fit.params.values == pytest.approx(classic.params.values, rel=1e-10)  # only the covariance changes
+
+
 @pytest.mark.reference("NegativeBinomial", ref="statsmodels NegativeBinomial",
                        what="coefficients, standard errors, log likelihood", tol="1e-4 (s.e. 2e-3)")
 def test_negative_binomial_matches_statsmodels(sim):
@@ -115,6 +165,55 @@ def test_negative_binomial_matches_statsmodels(sim):
     assert fit.params.se == pytest.approx(ref.bse.to_numpy(), rel=2e-3)
     assert fit.stats["loglike"] == pytest.approx(ref.llf, rel=1e-8)
     assert fit.params["alpha"] == pytest.approx(0.6, abs=0.1)
+
+
+@pytest.mark.reference("NegativeBinomial", ref="statsmodels NegativeBinomial (loglike_method='nb1')",
+                       what="NB1 (form='nb1'): coefficients, standard errors, log likelihood", tol="1e-4 (s.e. 2e-3)")
+def test_negative_binomial_nb1_matches_statsmodels(sim):
+    import statsmodels.api as sm
+
+    fit = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial(form="nb1")), sim)
+    f = sim.frame.reset_index(drop=True)
+    ref = _sm(sm.NegativeBinomial(f["nb"], sm.add_constant(f[["x1", "x2"]]), loglike_method="nb1"))
+    assert fit.params.names[-1] == "alpha"
+    assert fit.params.values == pytest.approx(ref.params.to_numpy(), rel=1e-4)
+    assert fit.params.se == pytest.approx(ref.bse.to_numpy(), rel=2e-3)
+    assert fit.stats["loglike"] == pytest.approx(ref.llf, rel=1e-8)
+
+
+@pytest.mark.reference("NegativeBinomial", ref="the NEGBIN P likelihood written here (Greene 2008, eq. 2-14)",
+                       what="NBP (form='nbp'): the log likelihood at the estimates, its maximum, and P = 2 giving NB2",
+                       tol="1e-8 relative")
+def test_negative_binomial_nbp_maximises_greenes_likelihood(sim):
+    from scipy import optimize
+    from scipy.special import gammaln
+
+    f = sim.frame.reset_index(drop=True)
+    X, y = np.column_stack([np.ones(len(f)), f[["x1", "x2"]]]), f["nb"].to_numpy(float)
+
+    def loglike(t):  # beta, theta and P, as Greene writes it: shape theta lambda^(2-P), s = shape / (shape + lambda)
+        lam = np.exp(X @ t[:3])
+        shape = t[3] * lam ** (2 - t[4])
+        return np.sum(gammaln(shape + y) - gammaln(y + 1) - gammaln(shape) + shape * np.log(shape / (shape + lam))
+                      + y * np.log(lam / (shape + lam)))
+
+    fit = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial(form="nbp")), sim)
+    assert list(fit.params.names[-2:]) == ["alpha", "P"]
+    b, alpha, power = np.asarray(fit.params.values[:3]), fit.params["alpha"], fit.params["P"]
+    ours = np.r_[b, 1 / alpha, power]
+    assert fit.stats["loglike"] == pytest.approx(loglike(ours), rel=1e-10)
+    best = optimize.minimize(lambda t: -loglike(t), ours + 0.01, method="Nelder-Mead",
+                             options={"xatol": 1e-9, "fatol": 1e-9, "maxiter": 20000})
+    assert -best.fun <= fit.stats["loglike"] + 1e-6  # nothing higher nearby
+    assert power == pytest.approx(2, abs=0.3)  # the data are NB2
+    nb2 = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial()), sim)
+    assert nb2.stats["loglike"] == pytest.approx(loglike(np.r_[nb2.params.values[:3], 1 / nb2.params["alpha"], 2.0]),
+                                                 rel=1e-10)
+
+
+def test_negative_binomial_form_is_checked():
+    with pytest.raises(ValueError, match="nb2"):
+        NegativeBinomial(form="nb3")
 
 
 @pytest.mark.reference("ZeroInflatedPoisson", ref="statsmodels ZeroInflatedPoisson",

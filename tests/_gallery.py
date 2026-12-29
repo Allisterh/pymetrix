@@ -312,6 +312,14 @@ def _backward_solution():
     return model.solve(data, span=("2005Q1", "2010Q4"))
 
 
+def _model_plan():
+    from pymetrix import Scenario
+    from test_models import _economy
+
+    model, data = _economy()
+    return model.plan(data, ("2005Q1", "2010Q4"), scenario=Scenario(hold={"y": {"2005Q1": 120.0, "2005Q2": 121.0}}, free=["g"], partial=True))
+
+
 def _scenarios():
     from pymetrix import Scenario, compare_solutions
     from test_models import _economy
@@ -550,6 +558,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "FittedDisaggregation": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()),
     "Reconciliation": lambda: __import__("pymetrix").reconcile(_macro().with_series(cg="c + g"), ["c", "g"], "cg", _macro().to_freq("Y", how="sum").keep("c")),
     "Paths": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()).draws(50, seed=1),
+    "PathAggregation": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()).draws(50, seed=1).aggregate("Y", "sum", partial="drop"),
     "FittedJointDisaggregation": lambda: __import__("pymetrix").JointDisaggregation(["c ~ g", "i ~ g"]).fit(_macro().to_freq("Y", how="sum").keep("c", "i"), _macro()),
     "DisaggregationAverage": lambda: __import__("pymetrix").average_disaggregations([__import__("pymetrix").TemporalDisaggregation("c ~ y"), __import__("pymetrix").TemporalDisaggregation("c ~ y", method="fernandez")], _macro().to_freq("Y", how="sum").keep("c"), _macro()),
     "DisaggregationStudy": lambda: __import__("pymetrix").pseudo_disaggregation(_macro(), [__import__("pymetrix").TemporalDisaggregation("c ~ y")]),
@@ -561,6 +570,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "ParameterSet": lambda: _nk().model.compile().parameters,
     "ModelSystem": lambda: _nk().model.compile(),
     "ModelCheck": lambda: _nk().model.check(),
+    "ModelPlan": _model_plan,
     "MeasurementMap": lambda: _nk().measurement,
     "StateSpaceSystem": lambda: _solution().system(_nk().measurement, _nk().shock_sd),
     "ScenarioSet": _scenarios,

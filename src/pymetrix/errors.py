@@ -27,7 +27,8 @@ Errors from other libraries (pandas, NumPy, SciPy, statsmodels) are not wrapped:
 
 from __future__ import annotations
 
-__all__ = ["CommandError", "DataError", "ExpressionError", "FormulaWarning", "MigrationError", "ModelError", "NotFoundError",
+__all__ = ["CommandError", "DataError", "ExpressionError", "FormulaWarning", "MigrationError", "ModelError",
+           "NotFoundError",
            "NotSupportedError", "PlannedError", "PluginUnavailable", "ProjectChangedOnDisk", "PyMetrixError",
            "SpecificationError"]
 
@@ -61,7 +62,69 @@ class ExpressionError(SpecificationError):
 
 
 class ModelError(PyMetrixError, ValueError):
-    """A model could not be built or solved."""
+    """A model could not be built or solved; ``code`` says why and ``details`` gives the facts, both stable.
+
+    An application reads ``code`` (one of ``MODEL_ERROR_CODES``) and ``details`` (a dict: the variable, period,
+    equation, counts...) instead of parsing the message, whose wording may change: ``ModelError(message,
+    code="determinacy_indeterminate", details={"stable": 3, "predetermined": 2})``. An error raised without a code
+    has ``code == "model_error"`` and empty details. Both survive pickling, as the message does."""
+
+    code: str = "model_error"
+
+    def __init__(self, *args: object, code: str | None = None, details: dict[str, object] | None = None) -> None:
+        super().__init__(*args)
+        if code is not None:
+            self.code = code
+        self.details: dict[str, object] = dict(details or {})
+
+
+# the reason codes a ModelError carries (``ModelError.code``), with the keys of its ``details``; an application can
+# rely on them: a code is never renamed or reused, and its keys are only ever added to (not in __all__, which lists
+# the error classes: import it as pymetrix.errors.MODEL_ERROR_CODES)
+MODEL_ERROR_CODES: dict[str, str] = {
+    "model_error": "no reason code was given (details empty)",
+    "missing_input": "a value the solve needs is missing: variable, period (the first), periods, equation, input "
+                     "(as x[-1]), role (exogenous, lagged, fixed, held, terminal, initial_state); for an initial "
+                     "state also variables, inputs (each as x[2024Q4]) and start (what start= asked for)",
+    "infeasible_hold": "a held variable cannot be put on its path by its free instrument: variable, instrument, "
+                       "period, equation, reason (structural: the instrument does not enter the equations solved; "
+                       "no_solution: the solver found no value that meets it; for a first-order plan, underidentified: "
+                       "no free shock it may use moves a held value, or redundant holds leave paired shocks "
+                       "undetermined; inconsistent: held values contradict each other; before_surprise: a surprise "
+                       "is asked to move a held value before it occurs), solver_code; a first-order plan adds periods, "
+                       "conditions (each held value concerned: variable, period), holds, free, shocks (the free shocks "
+                       "concerned), rank, n_conditions, n_unknowns",
+    "hold_pairing": "held and free variables are not paired one for one: holds, free (the names); with free_for=, "
+                    "unmapped (held variables given no free shock) and unused (free shocks no held variable uses)",
+    "misdated_input": "a value dated where it cannot apply, such as a starting value in or after the first simulated "
+                      "period: field, variable, period (the first), periods, first (the span's first period), role",
+    "unsupported_timing": "an information timing the solver does not model, such as a shock known from a date after "
+                          "the first period: shocks, known_from (shock: date), supported (the timings it models)",
+    "unknown_name": "a scenario names a variable the model does not have in that role: field, names, role",
+    "leads_need_forward_solver": "the model has leads (x[+1]) and the solver solves period by period: solver, leads",
+    "terminal_data_missing": "terminal='data' but the data stop before a lead beyond the span: variable, lead, period",
+    "partial_hold_with_leads": "perfect foresight with partial holds (Scenario(partial=...) on hold=): holds",
+    "solver_cannot_hold": "the solver cannot solve for a free instrument (Gauss-Seidel): solver, holds",
+    "no_convergence": "the solver ran out of iterations: period, iterations, residual, equation, solver",
+    "singular_jacobian": "the Jacobian is singular (an equation does not determine its variable): period, iterations, "
+                         "residual, equation, solver",
+    "non_finite_residual": "a residual did not evaluate to a finite number: period, iterations, residual, equation, "
+                           "solver",
+    "line_search_failed": "the line search found no step that reduces the residuals: period, iterations, residual, "
+                          "equation, solver",
+    "fallback_exhausted": "every solver of a Fallback failed: period, attempts (each a dict of solver, code and "
+                          "iterations), "
+                          "iterations, residual, equation",
+    "determinacy_explosive": "no stable solution: fewer stable roots than predetermined variables: stable, "
+                             "predetermined",
+    "determinacy_indeterminate": "the solution is not unique: more stable roots than predetermined variables: "
+                                 "stable, predetermined",
+    "determinacy_singular": "as many stable roots as predetermined variables, but they do not determine the lagged "
+                            "variables: stable, predetermined",
+    "no_steady_state": "no steady state was found from the starting values: equation, residual",
+    "draws_failed": "no draw of a stochastic simulation could be solved: draws, failed, draw_ids (the first 20), "
+                    "innovations (True when they were supplied)",
+}
 
 
 class CommandError(PyMetrixError, ValueError):

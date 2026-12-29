@@ -205,7 +205,7 @@ the gate in the same commit and say why in the CHANGELOG.
 
 The last alpha before 0.1.0b1 is a **feature freeze in the core** (docs/design/beta-plan.md, item 14): from the commit
 that opens it, `main` takes fixes, the beta plan's items and documentation, and no new public name, dialog or
-recorded call in `src/pymetrix` (the public surface's pin shows any: `tests/test_public_surface.py`). Plugins may still
+recorded call in `src/pymetrix` (the public surface's pin shows any: `tests/test_public_surface_pin.py`). Plugins may still
 add features; they are released apart. The freeze ends when 0.1.0b1 is tagged.
 
 0.1.0b1 is the release checklist above with these steps in step 3 (beta plan, item 15):
@@ -292,7 +292,13 @@ everyone, so a plugin joins `[all]` only after its first release. Not in `[all]`
 
 To add one: `"pymetrix-<name>>=<its first version>"` in `[all]` in `pyproject.toml`, off `NOT_IN_ALL`, and into the
 installed-wheel job's list of plugin wheels in `.github/workflows/tests.yml`, which builds the `[all]` plugins from
-this checkout so that the job tests them rather than their releases on PyPI.
+this checkout so that the job tests them rather than their releases on PyPI (pymetrix-mixedfreq is built and installed
+there too, before it is in `[all]`, for the installed-set journey in `tests/test_release_gates_compat.py`).
+
+**Plugin versions.** `python scripts/check_plugin_versions.py` compares each plugin with its last release tag (the
+tags must be fetched: `git fetch --tags`) and lists those whose source changed since, still under the released version
+(to bump before they are released), and those whose requirements alone changed (a floor raised by a pymetrix release).
+`tests/test_plugin_version_bumps.py` runs it in report mode, and is skipped in a clone without the tags.
 
 **Checking a floor by hand.** `python scripts/check_plugin_floors.py <plugin>` does what the job does. Run from the
 checkout, pytest puts `src` on the path (`pythonpath` in `pyproject.toml`), so a plugin's tests there use this

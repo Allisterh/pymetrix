@@ -535,7 +535,8 @@ def smooth_transition_ar(fit: Any) -> _Simulator:
     def draws(n: int, seed: int) -> list[Any]:
         rng = make_rng([seed, 7])
         theta = np.r_[fit.phi1, fit.phi2, fit.gamma, fit.c]
-        out = rng.multivariate_normal(theta, fit.cov, n, method="eigh")
+        cov = fit.prediction_cov if getattr(fit, "prediction_cov", None) is not None else fit.cov  # NaN where not identified
+        out = rng.multivariate_normal(theta, cov, n, method="eigh")
         return [(t[:k], t[k:2 * k], max(abs(t[2 * k]), 1e-6), t[2 * k + 1], float(np.sqrt(fit.sigma2))) for t in out]
 
     return _Simulator(f"a {kind} smooth-transition AR({p}) of {fit.dependent}", (fit.dependent,), ("low", "high"),

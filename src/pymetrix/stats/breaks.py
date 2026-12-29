@@ -14,6 +14,7 @@ breaks is chosen by the Bayesian information criterion, counting each date as a 
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -23,6 +24,7 @@ import numpy as np
 import pandas as pd
 
 from .._api import api
+from .._identification import unidentified
 from ..errors import SpecificationError
 from ..estimation import FittedEquation
 from ..forms import Widget
@@ -247,18 +249,31 @@ class StructuralBreaks:
         y, X, _ = _time_series_parts(self.fit, "Bai-Perron breaks")
         names = list(self.fit.design.columns)  # type: ignore[union-attr]
         edges = [0, *self.breakpoints, len(y)]
-        rows, index = [], []
+        rows, index, missing = [], [], []
         for a, b in zip(edges[:-1], edges[1:]):
             Xs, ys = X[a:b], y[a:b]
             coef = np.linalg.lstsq(Xs, ys, rcond=None)[0]
             u = ys - Xs @ coef
             s2 = float(u @ u) / max(len(ys) - Xs.shape[1], 1)
             se = np.sqrt(np.diag(s2 * np.linalg.pinv(Xs.T @ Xs)))
+            # a regressor that is constant at 0 in the regime, or collinear with others there (a dummy that is 1 in every
+            # period of it, with the constant): lstsq's coefficient is an arbitrary split and pinv's variance too small
+            hidden = unidentified(Xs)
+            coef, se = coef.astype(float), se.astype(float)
+            coef[hidden], se[hidden] = np.nan, np.nan
+            label = f"{self.index[a]} to {self.index[b - 1]}"
+            missing += [f"{label}: {names[j]}" for j in hidden]
             for name, c, s in zip(names, coef, se):
-                index.append(f"{self.index[a]} to {self.index[b - 1]}: {name}")
+                index.append(f"{label}: {name}")
                 rows.append([float(c), float(s)])
+        notes = [f"{self.chosen} break{'s' if self.chosen != 1 else ''} chosen by BIC; standard errors within each regime."]
+        if missing:
+            message = (f"{', '.join(missing)}: not identified within the regime (constant at zero there, or collinear with "
+                       "other regressors), so no coefficient or standard error is reported")
+            warnings.warn(message, RuntimeWarning, stacklevel=2)
+            notes.append(message + ".")
         return Table(["coef", "std err"], rows, index=index, index_name="regime: coefficient", title="Coefficients in each regime",
-                     notes=(f"{self.chosen} break{'s' if self.chosen != 1 else ''} chosen by BIC; standard errors within each regime.",))
+                     notes=tuple(notes))
 
     def summary(self) -> Table:
         rows = [[int(m), float(r["SSR"]), float(r["BIC"]), r["dates"] or "none"] for m, r in self.by_count.iterrows()]

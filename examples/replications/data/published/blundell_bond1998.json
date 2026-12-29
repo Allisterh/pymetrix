@@ -1,0 +1,93 @@
+{
+  "paper": "Blundell, R. and Bond, S. (1998), Initial conditions and moment restrictions in dynamic panel data models, Journal of Econometrics 87(1), 115-143, Table 4, the employment equations on Arellano and Bond's (1991) UK company panel",
+  "where": "Doornik, J. A., Arellano, M. and Bond, S. (2012), Panel data estimation using DPD for Ox (the manual dated 19 December 2012), Table 1 (p. 13), which reprints Blundell and Bond's Table 4 as DPD computes it. The manual says column 3 (1976-84 GMM-DIF) reproduces the published column exactly, and that the published columns 2 and 4 cannot be (an identity first-step weight matrix and differenced dummies instrumenting the transformed equations), nor 1 and 2 (sub-sample estimation used too much lagged information); its column 4 (1976-84 GMM-SYS) is DPD's corrected estimate. One-step coefficients with robust standard errors; m1 and m2 with p-values; the Sargan test is the two-step version. Read from the manual; Blundell and Bond's article itself could not be reached from here. Pointed to by Sebastian Kripfganz on Statalist (14 June 2016)",
+  "units": "logs: n employment, w the real wage, k gross capital",
+  "printed_decimals": {
+    "coefficients": 4,
+    "standard_errors": 3,
+    "m": 2,
+    "sargan": 2
+  },
+  "gmm_dif_1976_84": {
+    "values": {
+      "n[-1]": 0.7075,
+      "w": -0.7088,
+      "w[-1]": 0.5,
+      "k": 0.466,
+      "k[-1]": -0.2151
+    },
+    "standard_errors": {
+      "n[-1]": 0.084,
+      "w": 0.117,
+      "w[-1]": 0.111,
+      "k": 0.101,
+      "k[-1]": 0.086
+    },
+    "m1": -5.6,
+    "m2": -0.14,
+    "sargan": 88.8,
+    "sargan_p": 0.21,
+    "note": "column 3: identical to Blundell and Bond's published Table 4, column 3"
+  },
+  "gmm_sys_1976_84": {
+    "values": {
+      "n[-1]": 0.8714,
+      "w": -0.7811,
+      "w[-1]": 0.5121,
+      "k": 0.4688,
+      "k[-1]": -0.356
+    },
+    "standard_errors": {
+      "n[-1]": 0.044,
+      "w": 0.116,
+      "w[-1]": 0.167,
+      "k": 0.071,
+      "k[-1]": 0.072
+    },
+    "m1": -5.98,
+    "m2": -0.17,
+    "sargan": 111.6,
+    "sargan_p": 0.2,
+    "note": "column 4: DPD's corrected system GMM estimate (DPD's first-step weight, period dummies instrumenting the levels equation only); the Sargan statistic is printed to one decimal"
+  },
+  "xtabond2": {
+    "where": "Roodman (2009), pp. 117-118: the full xtabond2 output for a one-step system GMM estimate of Blundell and Bond's specification (employment on its first lag, the wage and capital with their first lags, year dummies; employment, the wage and capital instrumented GMM-style by lags 2 and earlier in the differenced equation and by the first-differenced first lag in the levels equation; the year dummies as instruments in the levels equation only; robust standard errors with the small option). PROGRAM OUTPUT, with xtabond2's own conventions (its default first-step weight matrix)",
+    "values": {
+      "n[-1]": 0.9356053,
+      "w": -0.6309761,
+      "w[-1]": 0.4826203,
+      "k": 0.4839299,
+      "k[-1]": -0.4243928,
+      "const": 0.5522011,
+      "period[1977]": -0.0240573,
+      "period[1978]": -0.0176523,
+      "period[1979]": -0.0026515,
+      "period[1980]": -0.0173995,
+      "period[1981]": -0.0435283,
+      "period[1982]": -0.0096193,
+      "period[1983]": 0.0038132
+    },
+    "standard_errors": {
+      "n[-1]": 0.026569,
+      "w": 0.1192834,
+      "w[-1]": 0.1383132,
+      "k": 0.0544281,
+      "k[-1]": 0.059088,
+      "const": 0.1971607
+    },
+    "small_sample": {
+      "groups": 140,
+      "observations": 891,
+      "coefficients": 13,
+      "why": "xtabond2's small option scales the robust variance by groups/(groups - 1) times (observations - 1)/(observations - coefficients), with observations the untransformed sample"
+    },
+    "instruments": 113,
+    "hansen": 110.7,
+    "hansen_df": 100,
+    "ar1": -5.46,
+    "ar2": -0.25,
+    "not_compared": {
+      "sargan": "xtabond2's non-robust Sargan statistic (186.90), which pymetrix does not report"
+    }
+  }
+}

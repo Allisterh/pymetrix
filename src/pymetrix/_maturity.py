@@ -152,9 +152,11 @@ def stamp(spec: Any, result: Any) -> None:
     """Write the tier of the recorded call ``spec`` into ``result``'s provenance (``Provenance.maturity``), unless it
     already records one as mature or less (a result made with experimental code says so, whatever stable code handed
     it on). Results without a ``Provenance`` of their own, or that cannot take a new one, are left as they are."""
+    prov = getattr(result, "provenance", None)
+    if prov is None:  # most results of plain functions: no import or lookup, as this runs on every recorded call
+        return
     from .metadata import Provenance
 
-    prov = getattr(result, "provenance", None)
     if not isinstance(prov, Provenance):
         return
     tier, of = call_tier(spec)

@@ -1816,6 +1816,14 @@ class Backtest:
         frame.index.name = "origin"
         return frame
 
+    @property
+    def exclusions(self) -> pd.DataFrame:
+        """The origins and horizons that made no forecast, one row each: the origin, horizon, reason (such as "too
+        little history" or "regressors missing"), the known targets available and those required (empty when the
+        backtest records none, or none were left out)."""
+        spec = getattr(self.provenance, "spec", None) or {}
+        return pd.DataFrame(list(spec.get("exclusions") or []), columns=["origin", "horizon", "reason", "available", "required"])
+
     def _rows(self, variable: str, horizon: int) -> pd.DataFrame:
         e = self.errors[(self.errors["variable"] == variable) & (self.errors["horizon"] == int(horizon))]
         if e.empty:
@@ -2454,16 +2462,22 @@ class Backtest:
         return {q: found[q] for q in sorted(q for q in found if 0 < q < 1)}
 
     @api("pymetrix:backtest.quantile_hits")
-    def quantile_hits(self, variables: Sequence[str] | None = None, quantiles: Sequence[float] | None = None, lags: int = 4) -> Table:
+    def quantile_hits(self, variables: Sequence[str] | None = None, quantiles: Sequence[float] | None = None, lags: int = 4, *,
+                      min_forecasts: int = 20) -> Table:
         """The hit tests of the quantile forecasts, by variable, horizon and quantile (an at-risk backtest's, which keep
         their quantiles): the hits, Kupiec's (1995) proportion-of-failures test and Engle and Manganelli's (2004)
         dynamic quantile test with ``lags`` lagged hits (``pymetrix.stats.kupiec``, ``dynamic_quantile``). A hit is an
         outturn below a quantile at or below the median (growth below growth at risk), or above one above the median,
         whose tail then has probability 1 - q. ``quantiles``: the levels to test (default: every one kept)
-        (Forecast > Evaluate > Quantile hit tests)."""
+        (Forecast > Evaluate > Quantile hit tests). Each row's ``evidence`` is "insufficient" when it has fewer than
+        ``min_forecasts`` scored forecasts (20 by default, as ``tail_calibration``): its tests are still given, but too
+        few forecasts cannot judge calibration, and a large p-value there is not a pass."""
         import warnings
 
+        from .quantile_risk import _check_min_forecasts, _evidence
         from .stats.evaluation import dynamic_quantile, kupiec
+
+        least = _check_min_forecasts(min_forecasts)
 
         columns = self._quantile_columns()
         kept = list(columns)
@@ -2506,7 +2520,8 @@ class Backtest:
                     dq, p_dq, about = test(lambda: dynamic_quantile(hit, pd.Series(quantile, index=targets), tail, lags))  # noqa: B023
                     if about.get("calendar gaps"):
                         gaps.append(f"{v}, h={int(h)}")
-                    rows.append([len(g), int(hits.sum()), float(hits.mean()) if len(g) else float("nan"), tail, lr, p_lr, dq, p_dq])
+                    rows.append([len(g), int(hits.sum()), float(hits.mean()) if len(g) else float("nan"), tail, lr, p_lr, dq, p_dq,
+                                 _evidence(len(g), least)])
                     index.append(f"{v}, h={int(h)}, q={level:g}" + (" (above)" if upper else ""))
         notes = ["Hits: outturns below the quantile (above it for a quantile above the median, marked: its tail has probability "
                  "1 - q). Expected: the share of hits when the quantile is right.",
@@ -2515,10 +2530,14 @@ class Backtest:
                  "chi-squared with as many degrees of freedom as regressors. Small p-values reject the quantile. Blank: too few forecasts.",
                  "Beyond one step ahead the hits overlap and are correlated even when the quantile is right: the dynamic quantile "
                  "test then rejects too often."]
+        short = [i for i, r in zip(index, rows) if r[-1] == "insufficient"]
+        if short:
+            notes.insert(0, f"Too few forecasts to judge calibration, not a pass: {', '.join(short)} (fewer than {least}, "
+                            "min_forecasts; evidence: insufficient).")
         if gaps:
             notes.append(f"Periods missing between the forecasts of {', '.join(dict.fromkeys(gaps))}: the lags join the forecasts "
                          "either side of a gap.")
-        return Table(["n", "hits", "hit rate", "expected", "Kupiec LR", "Kupiec p-value", "DQ", "DQ p-value"], rows, index=index,
+        return Table(["n", "hits", "hit rate", "expected", "Kupiec LR", "Kupiec p-value", "DQ", "DQ p-value", "evidence"], rows, index=index,
                      title=f"Quantile hit tests{': ' + self.label if self.label else ''}", notes=tuple(notes))
 
     def weighted_scores(self, variables: Sequence[str] | None = None, threshold: float | None = None, tail: str = "lower") -> pd.DataFrame:
@@ -3238,6 +3257,7 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
     order = (pd.to_datetime(errors["origin"]) if dated_origins else [t - h for t, h in zip(errors["target"], errors["horizon"])])
     errors = errors.assign(_o=order).sort_values(["_o", "variable", "horizon"], kind="stable").drop(columns="_o").reset_index(drop=True)
     first = next(iter(members.values())).provenance
+    left_out = _members_left_out(members)
     prov = Provenance(data_vintages=dict(getattr(first, "data_vintages", None) or {}),
                       spec={"what": "forecast combination", "members": names, "method": method, "min history": min_history,
                             **({"anchor": anchor, "anchor history": int(anchor_history), "anchor step": float(anchor_step)}
@@ -3246,7 +3266,8 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
                             **({"publication lag": int(publication_lag)} if dated_origins else {}),
                             "re-estimates": {"over": "origins", "note": f"{len(names)} backtests combined"},
                             **({"outturn": _outturn_text(outturn)} if outturn is not None else
-                               {"outturn": c} if (c := _outturn_convention(next(iter(members.values())))) else {})},
+                               {"outturn": c} if (c := _outturn_convention(next(iter(members.values())))) else {}),
+                            **({"parameter uncertainty": left_out} if left_out else {})},
                       method={"type": "forecast combination", "weights": method, "estimated": "in real time, from the outcomes known at each origin",
                               **({"anchored on": anchor} if anchor is not None else {})},
                       sample=(str(errors["origin"].iloc[0]), str(errors["origin"].iloc[-1])), nobs=len(errors), dropped=0,
@@ -3257,6 +3278,20 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
                       vintage_request=getattr(first, "vintage_request", None))
     default = f"{method.replace('_', ' ')} combination" + (f" anchored on {anchor}" if anchor is not None else "")
     return Backtest(errors, label or default, prov, weights=pd.DataFrame(weight_rows))
+
+
+def _members_left_out(members: Mapping[str, Backtest]) -> str | None:
+    """What a combination's members say of the parameter uncertainty left out of their densities (a shrinkage fit's:
+    ``provenance.spec["parameter uncertainty"]``), each note with the members it applies to: the pooled density
+    leaves it out of those members' parts. None when no member says."""
+    where: dict[str, list[str]] = {}
+    for name, bt in members.items():
+        spec = getattr(bt.provenance, "spec", None)
+        note = spec.get("parameter uncertainty") if isinstance(spec, Mapping) else None
+        if note:
+            where.setdefault(str(note), []).append(str(name))
+    return "; ".join(f"{note} (member{'s' if len(names) > 1 else ''} {', '.join(names)})"
+                     for note, names in where.items()) or None
 
 
 def _by_member(members: Mapping[str, Backtest], field: str) -> dict[str, Any] | None:

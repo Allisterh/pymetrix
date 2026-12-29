@@ -127,7 +127,8 @@ def api(id: str | None = None, version: int = 1, show: Callable[[Any], Any] | No
             recorder = _STATE.recorder
             if recorder is None or _STATE.depth:
                 result = fn(*args, **kwargs)
-                stamp(spec, result)  # the tier of the code that made it, in its provenance
+                if getattr(result, "provenance", None) is not None:  # checked here: this path runs on every call
+                    stamp(spec, result)  # the tier of the code that made it, in its provenance
                 return result
             _STATE.depth += 1
             try:

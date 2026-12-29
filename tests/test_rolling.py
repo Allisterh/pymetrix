@@ -124,3 +124,27 @@ def test_the_rolling_dialog_keeps_a_row_condition_and_weights(stable):
     exec(script, ns)
     np.testing.assert_allclose(ns["rec"].fits[max(ns["rec"].fits)].params.values,
                                Equation("y ~ x").fit(data, where="flag == 1", weights="w").params.values, rtol=1e-12)
+
+
+def test_a_regressor_not_yet_estimable_gives_no_recursive_residual():
+    """US GDP growth on its lag and a COVID dummy (2020Q2-Q3). Before 2020Q2 the dummy is 0 in every observation, so
+    its coefficient cannot be estimated from them, and the forecast of 2020Q2 has no bounded variance: Brown, Durbin and
+    Evans's recursive residuals start each parameter from the observation that identifies it. pinv gave that
+    direction zero variance, and 2020Q2 a standardised residual of -32.6, seven times the others' spread. It now has
+    none, as the first k observations have none; 2020Q3, forecast from a dummy estimated on 2020Q2, keeps its own."""
+    from pymetrix.stats.stability import recursive_residuals
+
+    q = Dataset.example("us_macro").derive(dy="400*dlog(gdpc1)")
+    f = q.frame[["dy"]].dropna()
+    f["covid"] = ((f.index >= pd.Period("2020Q2")) & (f.index <= pd.Period("2020Q3"))).astype(float)
+    fit = Equation("dy ~ dy[-1] + covid").fit(Dataset.from_frame(f))
+    w, index, k = recursive_residuals(fit)
+    assert pd.Period("2020Q2") not in index and pd.Period("2020Q3") in index
+    assert len(w) == len(fit.resid) - k - 1 and np.isfinite(w).all()
+    plain = Equation("dy ~ dy[-1]").fit(Dataset.from_frame(f))
+    w0, index0, _ = recursive_residuals(plain)  # before 2020 the two fits are the same regression
+    a, b = pd.Series(w, index=index), pd.Series(w0, index=index0)
+    early = a.index[(a.index < pd.Period("2020Q2")) & a.index.isin(b.index)]
+    assert len(early) > 200 and np.allclose(a[early], b[early])
+    table = fit.recursive_residuals().frame
+    assert list(table.index) == list(index)

@@ -2082,6 +2082,7 @@ def _fill_grid(Qt: Any, grid: Any, frame: Any, table: Any) -> None:
 
     labels = [str(i) for i in frame.index] if table.index is not None else None
     model = FrameModel(frame, labels, grid)
+    model.separators = {int(k) for k in getattr(table, "separators", ()) or ()}  # a heatmap's groups: a line above each
     grid.setModel(model)
     first = model.values[0] if len(frame.columns) else ()
     if table.index is None and len(frame.columns) and len(frame) and all(isinstance(v, str) for v in first):

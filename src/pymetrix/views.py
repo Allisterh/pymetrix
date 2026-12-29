@@ -260,12 +260,15 @@ def _(obj: Solution) -> list[Section]:
         notes = [f"{info.get('draws')} draws, seed {info.get('seed')}; {info.get('failed', 0)} failed",
                  str(info.get("method", "")),
                  "standard deviations: " + ", ".join(f"{k} {v:.4g}" for k, v in dict(info.get("sd") or info.get("shock_sd") or {}).items())]
+        if info.get("coefficients"):  # drawn with coefficients: whether they were, and any equation kept as estimated
+            notes.append(f"Coefficients {info['coefficients']}.")
         out += [("Fan chart", figure) for _, figure in _figure(obj.fan)]
         out.append(("Quantiles", _frame_table(obj.quantiles((0.05, 0.25, 0.5, 0.75, 0.95)).frame, "Stochastic simulation: quantiles", notes)))
     convergence = getattr(obj, "convergence", None)  # a solution saved before it was recorded has none
     if convergence is not None and len(convergence):
         out.append(("Convergence", _frame_table(convergence, "Convergence by period",
-                                                ["iterations; the largest absolute residual at the end and its equation"])))
+                                                ["iterations; the largest absolute residual at the end and its equation; "
+                                                 f"the status of each period (the solve's: {obj.status})"])))
     return [*out, *sections.dispatch(Dataset)(obj)]
 
 
@@ -605,7 +608,7 @@ def _describe(value: Any) -> tuple[str, str]:
         return f"{len(value)}", ""
     if isinstance(value, pd.Index):  # an index's .names are its level names (often None): show its span instead
         return f"{len(value)}", f"{value[0]} to {value[-1]}" if len(value) else ""
-    if hasattr(value, "frame") and hasattr(value, "names"):  # a Dataset
+    if isinstance(getattr(value, "frame", None), pd.DataFrame) and hasattr(value, "names"):  # a Dataset (not Paths.frame())
         return f"{len(value.frame)} × {len(value.names)}", ", ".join(list(value.names)[:6]) + (", ..." if len(value.names) > 6 else "")
     if hasattr(value, "names") and hasattr(value, "values") and not callable(value.values):  # a PointEstimate
         return f"{len(value.names)}", ", ".join(list(value.names)[:6]) + (", ..." if len(value.names) > 6 else "")
@@ -1032,6 +1035,15 @@ def _register_late() -> None:
     @register_view(Paths)
     def _(obj: Paths) -> list[Section]:
         return [("Summary", obj.summary()), *_figure(obj.plot), ("Mean", _frame_table(obj.mean(), "The draws' mean")),
+                ("Draws", obj.draws_table()), *_provenance(obj)]
+
+    from .path_aggregation import PathAggregation
+
+    @register_view(PathAggregation)
+    def _(obj: PathAggregation) -> list[Section]:
+        return [("Summary", obj.summary()), *_figure(obj.plot),
+                ("Coverage", _frame_table(obj.coverage.set_index(["series", "period"]), "Periods behind each value")),
+                ("Mean", _frame_table(obj.mean(), "The aggregated draws' mean")), ("Draws", obj.paths.draws_table()),
                 *_provenance(obj)]
 
     from .reconciliation import Reconciliation
@@ -1305,6 +1317,23 @@ def _register_late() -> None:
             if missing is not None and len(missing) else []
         return [("Checks", obj.table()), *extra, ("Equations", obj.system.equations_table()),
                 ("Variables", obj.system.variables_table()), ("Parameters", obj.system.parameters.table()), *_provenance(obj)]
+
+    from .models.model_plan import ModelPlan
+
+    @register_view(ModelPlan)
+    def _(obj: ModelPlan) -> list[Section]:
+        import pandas as pd
+
+        out: list[Section] = [("Plan", obj.table()),
+                              ("Periods", _frame_table(obj.periods, "The plan by period",
+                                                       ["what each period solves, holds and fixes; the equations that "
+                                                        "resume their own variable"]))]
+        if obj.issues:
+            out.append(("Issues", _frame_table(obj.issues_table(), "What would make the solve fail, found before it",
+                                               ["each issue's code and details are stable; its message may change"])))
+        if obj.determinacy:
+            out.append(("Determinacy", _frame_table(pd.DataFrame([dict(obj.determinacy)]), "Blanchard-Kahn")))
+        return [*out, *_provenance(obj)]
 
     @register_view(ParameterSet)
     def _(obj: ParameterSet) -> list[Section]:

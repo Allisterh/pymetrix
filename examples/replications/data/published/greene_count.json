@@ -1,0 +1,361 @@
+{
+  "paper": "Greene, W. H. (2008), Functional forms for the negative binomial model for count data, Economics Letters 99(3), 585-590, doi:10.1016/j.econlet.2007.10.015, Table 2; and Greene's NLOGIT output in his lecture slides: Discrete Choice Modeling (2014), part 6 (count data), and Econometrics I, part 20 (MLE applications). The data are Riphahn, R. T., Wambach, A. and Million, A. (2003), Incentive effects in the demand for health care: a bivariate panel count data estimation, Journal of Applied Econometrics 18(4), 387-405 (its data archive; Greene's Table F7.1). The Mroz entry is Greene's on Mroz (1987), Econometrica 55(4), 765-799, his Table F5.1",
+  "where": "Copied from the text of the PDFs (not images): https://pages.stern.nyu.edu/~wgreene/EconomicsLetters-NBP.pdf (the author's copy of the paper), https://pages.stern.nyu.edu/wgreene/DiscreteChoice/2014/DC2014-Part6-CountData.pdf and https://pages.stern.nyu.edu/~wgreene/Econometrics/Econometrics-I-20.pdf, kept as printed (strings). Greene's HHNINC is household income in tens of thousands of marks (the archive's hhninc / 10000, mean .35208) and AGESQ is age squared / 1000 (neither is stated; both are what reproduces the printed estimates); CIVIL is the archive's beamt",
+  "slides_pooled": {
+    "source": "Discrete Choice Modeling 2014, part 6, slides 7 and 14-15: DOCVIS on all 27,326 person-years",
+    "poisson": {
+      "loglike": "-103727.29625",
+      "restricted_loglike": "-108662.13583",
+      "values": {
+        "Constant": ".77267",
+        "AGE": ".01763",
+        "EDUC": "-.02981",
+        "FEMALE": ".29287",
+        "MARRIED": ".00964",
+        "HHNINC": "-.52229",
+        "HHKIDS": "-.16032"
+      },
+      "standard_errors": {
+        "Constant": ".02814",
+        "AGE": ".00035",
+        "EDUC": ".00175",
+        "FEMALE": ".00702",
+        "MARRIED": ".00874",
+        "HHNINC": ".02259",
+        "HHKIDS": ".00840"
+      },
+      "average_partial_effects": {
+        "AGE": ".05613",
+        "EDUC": "-.09490",
+        "HHNINC": "-1.66271"
+      }
+    },
+    "negbin2": {
+      "loglike": "-60134.50735",
+      "values": {
+        "Constant": ".80825",
+        "AGE": ".01806",
+        "EDUC": "-.03717",
+        "FEMALE": ".32596",
+        "MARRIED": "-.00605",
+        "HHNINC": "-.46768",
+        "HHKIDS": "-.15274",
+        "Alpha": "1.89679"
+      },
+      "standard_errors": {
+        "Constant": ".05955",
+        "AGE": ".00079",
+        "EDUC": ".00386",
+        "FEMALE": ".01586",
+        "MARRIED": ".01880",
+        "HHNINC": ".04663",
+        "HHKIDS": ".01729",
+        "Alpha": ".01981"
+      },
+      "average_partial_effects": {
+        "AGE": ".05767",
+        "EDUC": "-.11867",
+        "HHNINC": "-1.49301"
+      }
+    },
+    "partial_effects_note": "NLOGIT's partial effects here are the coefficients times a scale factor, the mean of the fitted counts (3.1835 for the Poisson, the mean of DOCVIS; 3.1924 for NB2): average partial effects. Only those of the continuous regressors are compared: NLOGIT treats the dummies (FEMALE, MARRIED, HHKIDS) as continuous where pymetrix takes their change from 0 to 1, and the effects' standard errors, whose formula the slides do not give, are not compared",
+    "not_compared": "The zero-inflated Poisson (slides 25 and 27): pymetrix's estimates are the maximum of the standard ZIP likelihood with a logit inflation equation (log likelihood -84190.27733; a separate optimiser from Greene's printed estimates reaches the same point), where Greene's printed estimates give -84196.79 and his printed log likelihood is -83843.36088, above that maximum, so NLOGIT's model differs in a way the slides do not state",
+    "negbinp": {
+      "slide": "19 and 20 (Negative Binomial (P) Model)",
+      "loglike": "-59992.32903",
+      "values": {
+        "Constant": ".60840",
+        "AGE": ".01710",
+        "EDUC": "-.02313",
+        "FEMALE": ".36386",
+        "MARRIED": ".03670",
+        "HHNINC": "-.35093",
+        "HHKIDS": "-.16902",
+        "Alpha": "3.85713",
+        "P": "1.38693"
+      },
+      "standard_errors": {
+        "Constant": ".06452",
+        "AGE": ".00082",
+        "EDUC": ".00414",
+        "FEMALE": ".01640",
+        "MARRIED": ".02030",
+        "HHNINC": ".05146",
+        "HHKIDS": ".01911",
+        "Alpha": ".14581",
+        "P": ".03142"
+      }
+    }
+  },
+  "table_2": {
+    "source": "Greene (2008), Table 2: DOCVIS for the 14,243 person-years of men, with year dummies for 1985, 1986, 1987, 1988, 1991 and 1994 (not reported); t ratios in parentheses",
+    "poisson": {
+      "loglike": "-42774.7",
+      "values": {
+        "Constant": "2.771",
+        "AGE": "-0.02387",
+        "AGESQ": "0.3693",
+        "HSAT": "-0.2253",
+        "HANDDUM": "0.06899",
+        "HANDPER": "0.002858",
+        "MARRIED": "0.05831",
+        "EDUC": "-0.02348",
+        "HHNINC": "-0.2220",
+        "HHKIDS": "-0.07598",
+        "SELF": "-0.2110",
+        "CIVIL": "0.09144",
+        "BLUEC": "0.01779",
+        "WORKING": "-0.05539",
+        "PUBLIC": "0.1001",
+        "ADDON": "0.06655"
+      },
+      "t_ratios": {
+        "Constant": "28.85",
+        "AGE": "-5.44",
+        "AGESQ": "7.45",
+        "HSAT": "-104.1",
+        "HANDDUM": "4.09",
+        "HANDPER": "10.04",
+        "MARRIED": "3.89",
+        "EDUC": "-8.43",
+        "HHNINC": "-5.93",
+        "HHKIDS": "-5.75",
+        "SELF": "-8.98",
+        "CIVIL": "3.78",
+        "BLUEC": "1.24",
+        "WORKING": "-3.17",
+        "PUBLIC": "4.27",
+        "ADDON": "1.63"
+      }
+    },
+    "negbin2": {
+      "loglike": "-27480.4",
+      "values": {
+        "Constant": "3.1488",
+        "AGE": "-0.03983",
+        "AGESQ": "0.5467",
+        "HSAT": "-0.2392",
+        "HANDDUM": "-0.02090",
+        "HANDPER": "0.006614",
+        "MARRIED": "0.06582",
+        "EDUC": "-0.02623",
+        "HHNINC": "-0.1917",
+        "HHKIDS": "-0.08440",
+        "SELF": "-0.2179",
+        "CIVIL": "0.08411",
+        "BLUEC": ".03706",
+        "WORKING": "-0.01545",
+        "PUBLIC": ".09340",
+        "ADDON": "0.05506",
+        "theta": "0.5707",
+        "kappa": "1.7522"
+      },
+      "t_ratios": {
+        "Constant": "13.74",
+        "AGE": "-4.07",
+        "AGESQ": "4.77",
+        "HSAT": "-42.44",
+        "HANDDUM": "-0.46",
+        "HANDPER": "8.05",
+        "MARRIED": "2.18",
+        "EDUC": "-4.59",
+        "HHNINC": "-2.48",
+        "HHKIDS": "-3.32",
+        "SELF": "-5.02",
+        "CIVIL": "1.56",
+        "BLUEC": "1.20",
+        "WORKING": "-0.38",
+        "PUBLIC": "1.83",
+        "ADDON": "0.50",
+        "theta": "59.96",
+        "kappa": "59.96"
+      }
+    },
+    "note": "kappa = 1/theta is the negative binomial's alpha (NB2: Var[y] = mu + kappa mu^2; NB1: mu (1 + kappa); NBP: mu + kappa mu^P), and theta and kappa share a t ratio. The t ratios are those of NLOGIT's BHHH standard errors; P's standard error, 0.02293, is in the table's footnote d. Two printed t ratios are not reproduced and are taken to be misprints, not compared: the Poisson constant's, 28.85 (pymetrix gives 26.85, with every other Poisson t ratio as printed), and NBP's for WORKING, -0.20 (its printed coefficient, -.001046, would need a standard error of .0052, where the other columns' are .034 to .039; pymetrix gives -0.027). The text's likelihood ratio statistic of NBP against NB1, 207.8, is twice the difference of the printed log likelihoods (pymetrix's unrounded ones give 207.7), and its Wald statistic for P = 1, 21.33, is not compared: P and its standard error as printed give 21.36. NBP's t ratio for PUBLIC, 1.50, is 1.1 units in its last digit from pymetrix's 1.489, with the coefficient as printed and the column's other t ratios within 0.6 of a unit: it is compared to two units",
+    "negbin1": {
+      "values": {
+        "Constant": "2.7760",
+        "AGE": "-.04768",
+        "AGESQ": ".6340",
+        "HSAT": "-.1886",
+        "HANDDUM": ".02292",
+        "HANDPER": ".004141",
+        "MARRIED": ".1299",
+        "EDUC": "-.009550",
+        "HHNINC": "-.07878",
+        "HHKIDS": "-.07435",
+        "SELF": "-.2439",
+        "CIVIL": ".02782",
+        "BLUEC": "-.009478",
+        "WORKING": ".01258",
+        "PUBLIC": ".06067",
+        "ADDON": ".1393",
+        "theta": "0.2058",
+        "kappa": "4.8598"
+      },
+      "t_ratios": {
+        "Constant": "14.06",
+        "AGE": "-5.61",
+        "AGESQ": "6.58",
+        "HSAT": "-44.58",
+        "HANDDUM": "0.67",
+        "HANDPER": "7.33",
+        "MARRIED": "4.50",
+        "EDUC": "-1.80",
+        "HHNINC": "-1.13",
+        "HHKIDS": "-2.95",
+        "SELF": "-5.56",
+        "CIVIL": "0.60",
+        "BLUEC": "-0.35",
+        "WORKING": "0.37",
+        "PUBLIC": "1.38",
+        "ADDON": "1.72",
+        "theta": "62.08",
+        "kappa": "62.08"
+      },
+      "loglike": "-27410.0"
+    },
+    "negbinp": {
+      "values": {
+        "Constant": "3.0500",
+        "AGE": "-.04679",
+        "AGESQ": "0.6373",
+        "HSAT": "-.2279",
+        "HANDDUM": ".01660",
+        "HANDPER": ".005031",
+        "MARRIED": ".1139",
+        "EDUC": "-.01794",
+        "HHNINC": "-.1462",
+        "HHKIDS": "-.08672",
+        "SELF": "-.2628",
+        "CIVIL": ".05148",
+        "BLUEC": ".005597",
+        "WORKING": "-.001046",
+        "PUBLIC": ".07823",
+        "ADDON": ".1363",
+        "theta": "0.3460",
+        "kappa": "2.8905",
+        "P": "1.4897"
+      },
+      "t_ratios": {
+        "Constant": "13.14",
+        "AGE": "-4.76",
+        "AGESQ": "5.66",
+        "HSAT": "-46.17",
+        "HANDDUM": "0.41",
+        "HANDPER": "7.30",
+        "MARRIED": "3.55",
+        "EDUC": "-2.86",
+        "HHNINC": "-1.78",
+        "HHKIDS": "-3.10",
+        "SELF": "-5.42",
+        "CIVIL": "0.93",
+        "BLUEC": "0.17",
+        "WORKING": "-0.20",
+        "PUBLIC": "1.50",
+        "ADDON": "1.34",
+        "theta": "36.47",
+        "kappa": "36.47",
+        "P": "64.96"
+      },
+      "loglike": "-27306.1",
+      "standard_errors": {
+        "P": "0.02293"
+      }
+    }
+  },
+  "econometrics_i": {
+    "source": "Econometrics I, part 20",
+    "three_regressors": {
+      "slides": "20-20 and 20-21: DOCVIS on FEMALE, HHNINC and EDUC, all 27,326 person-years; the likelihood ratio and Wald tests that the three slopes are zero",
+      "loglike": "-106215.1",
+      "restricted_loglike": "-108662.1",
+      "lr": "4893.983",
+      "wald": "4682.38779",
+      "values": {
+        "FEMALE": ".31954",
+        "HHNINC": "-.52476",
+        "EDUC": "-.04987"
+      }
+    },
+    "by_sex": {
+      "slides": "20-23 and 20-24: DOCVIS on AGE, EDUC, HSAT, HHNINC and HHKIDS, pooled and for men and women apart",
+      "loglike": {
+        "pooled": "-90878.20153",
+        "male": "-43286.40271",
+        "female": "-46587.29002"
+      },
+      "values": {
+        "pooled": {
+          "Constant": "2.54579",
+          "AGE": ".00791",
+          "EDUC": "-.02047",
+          "HSAT": "-.22780",
+          "HHNINC": "-.26255",
+          "HHKIDS": "-.12304"
+        },
+        "male": {
+          "Constant": "2.38138",
+          "AGE": ".01232",
+          "EDUC": "-.02962",
+          "HSAT": "-.23754",
+          "HHNINC": "-.33562",
+          "HHKIDS": "-.10728"
+        },
+        "female": {
+          "Constant": "2.48647",
+          "AGE": ".00379",
+          "EDUC": ".00893",
+          "HSAT": "-.21724",
+          "HHNINC": "-.22371",
+          "HHKIDS": "-.14906"
+        }
+      },
+      "standard_errors": {
+        "pooled": {
+          "Constant": ".02797",
+          "AGE": ".00034",
+          "EDUC": ".00170",
+          "HSAT": ".00133",
+          "HHNINC": ".02143",
+          "HHKIDS": ".00796"
+        },
+        "male": {
+          "Constant": ".04053",
+          "AGE": ".00050",
+          "EDUC": ".00253",
+          "HSAT": ".00202",
+          "HHNINC": ".03357",
+          "HHKIDS": ".01166"
+        },
+        "female": {
+          "Constant": ".03988",
+          "AGE": ".00048",
+          "EDUC": ".00234",
+          "HSAT": ".00177",
+          "HHNINC": ".02767",
+          "HHKIDS": ".01107"
+        }
+      }
+    },
+    "mroz_kids": {
+      "slides": "20-36 and 20-37: Mroz's 753 women, KIDS = KL6 + K618 on WA, WE, INCOME = FAMINC / 10000 and WIFEINC = WW x WHRS / 1000",
+      "loglike": "-1123.627",
+      "values": {
+        "Constant": "3.34216852",
+        "WA": "-.06334700",
+        "WE": "-.02572915",
+        "INCOME": ".06024922",
+        "WIFEINC": "-.04922310"
+      },
+      "standard_errors": {
+        "Constant": ".24375192",
+        "WA": ".00401543",
+        "WE": ".01449538",
+        "INCOME": ".02432043",
+        "WIFEINC": ".00856067"
+      },
+      "not_compared": "Slide 20-38's second step, a logit of LFP with the fitted number of children, and its Murphy-Topel corrected standard errors: pymetrix has no Murphy-Topel correction"
+    }
+  }
+}

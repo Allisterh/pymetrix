@@ -4,13 +4,158 @@
 
 ### Added
 
-- **A replication gallery** ([replications](docs/replications.md)): eleven published results reproduced end to end, each
+- **Explicit refit instructions for an 0.1.0a30 growth-at-risk step, and a compatibility table** (#21).
+  `inspect_project(path)` gives a step of `growth_at_risk` or of the Growth at risk dialog (removed in 0.1.0a31) a
+  `refit` entry, written from the step's own fields without running anything: the `at_risk(...)` call that refits it
+  (`gar = at_risk(data, "dly", ["dly", "dli"], horizons=[1, 4])`; with quantiles other than the default, `matched=`
+  keeps 0.1.0a30's four), its arguments, and what changed since 0.1.0a30 (the outcome's argument, the matched
+  quantiles, the new options' defaults, the skewed t's accuracy and starting values, the `at risk` column); the
+  step's remediation says the same. A later step that uses what a step that cannot run would have made (typed code
+  reading the removed result, say) is `blocked`, with `needs` (the results) and `blocked_by` (the steps), as
+  `load_project` keeps it unrun; it was `ok` before. A problem line no longer repeats a missing plugin's install line.
+  [Compatibility](docs/compatibility.md) lists, for each capability a client relies on, the oldest pymetrix and plugin
+  that have it and how an older installation fails. `scripts/check_plugin_versions.py` reports each plugin whose
+  source changed since its last release tag under the same version. The installed-wheel job also builds and installs
+  pymetrix-mixedfreq, and a release gate (`tests/test_release_gates_compat.py`) runs a journey from a data vintage to
+  aggregated, saved paths with that plugin and without it.
+- **Evidence gaps for issues #28, #30, #31 and #33.**
+  - **#28, reconciliation residuals:** `PathAggregation.residuals(constraints)` (experimental, as `PathAggregation`
+    is) gives each aggregated draw's gap from identities on the aggregated values: `g - G y`, a row per constraint
+    row (named by identity and period) and a column per draw label. Before, the aggregated `Paths` kept no
+    constraint matrix, so `check()` returned 0 whatever the draws did. Reconciled quarterly draws aggregated to
+    July-June years meet their annual identity within 1e-10, and a draw moved after reconciliation shows its own
+    named residual.
+  - **#30, inspection pinned:** tests now pin that `inspect_model_file` refuses a hostile IRIS `!if` condition (a
+    call, an import, a dunder attribute, a lambda, a builtin) as a `preprocessor` error without opening or running
+    anything. They also pin that Dynare's `@#include` reads only inside the model's folder: an absolute path or a
+    path with `..` is refused unopened, and from text every include is refused. The module's documentation says so.
+  - **#31, `decompose_revision`:** it is now at the top level (`pymetrix.decompose_revision`), tiered experimental;
+    it had no tier before. A Shapley decomposition with an infeasible or failed mixture still leaves the Shapley
+    value of every group whose orders need it missing, never a partial average. The result now names each such
+    mixture and the groups left missing in `flags`, and lists the mixtures with their reasons in
+    `provenance.method["shapley unavailable"]`.
+  - **#33, documentation:** docs/known-gaps.md says which joint-tail and pooling comparisons are unsupported, with
+    `evaluate_tail_models` as the baseline.
+
+- **Joint replay across models, and a code for simulations with no draw solved** (#24). examples/joint_innovations.py
+  gives one labelled set of innovations (explicit periods, shock names, draw IDs, weights) to a macro block and a
+  fiscal block, the second with draws, periods and shocks in another order, and pairs the results by ID; its tests
+  check every draw against a reference worked out by hand and show that a shared seed does not pair draws across
+  models. Innovations that mark a draw `"failed"` (a model's `to_paths()` does for a draw it could not solve) now keep
+  it failed, in place and its values missing, in the next model, which used to solve it again as if it were fine; its
+  innovations may be missing. When no draw of a stochastic simulation can be solved the `ModelError` has the code
+  `draws_failed` (new in `pymetrix.errors.MODEL_ERROR_CODES`, with details `draws`, `failed`, `draw_ids` and
+  `innovations`). Scenario selection and release stay with the client.
+- **`Paths.paired(other, period, *, names=None, other_names=None)`** lines two sets of paths up by draw ID at one
+  period, for statistics across models or scenarios: a row per draw (this paths' order, indexed by ID), a column per
+  series (`{column: series}` names them apart when both sides share a name), `weight` and `status` (`"failed"` when
+  the draw failed on either side, its values missing). The two may cover different series and periods; they must hold
+  the same draw IDs, and weights that agree when both have them.
+- **`Paths.difference` over different spans.** Like `paired`, it now takes paths whose periods differ (two scenarios
+  solved over different spans, say): the difference covers the periods both have, in this paths' order, with a note
+  saying so; paths that share no period are refused. The series may come in another order (the same set is still
+  required, and a mismatch names the series on each side). Paths over the same periods give the same result as
+  before.
+- **The same innovations, draw by draw, across models and scenarios** (#24). `Model.solve(data, span, scenario=plan,
+  innovations=paths)` (keyword-only) adds the shocks a `Paths` of kind `"innovations"` holds, in place of drawing them:
+  to a backward-looking model's equations as add factors (any number of `workers`) or to a first-order solution's
+  shocks (`pymetrix.extension.stochastic_first_order` takes `innovations=` too), so banking, external and fiscal
+  models, or two scenarios of one, see exactly the same dated shocks, which a common seed cannot promise. A held
+  target (`hold=` with a `free=` instrument) is met exactly in every draw. `Solution.simulation.to_paths()` gives the
+  realised innovations back and `to_paths("variables")` the simulated variables; both keep each draw's ID (the
+  innovations' own, or `s<seed>.<n>` for drawn ones), status (`"ok"` or `"failed"`, a numerical or solve failure
+  only: a failed draw stays in its place, its values missing, so the draws after it keep their pairing), names,
+  units, periods and weights (`pymetrix.extension.Simulations` gains `draw_ids`, `status`, `units`, `centre`,
+  `weights`, `failed` and `to_paths`, keyword-only). Innovations may run past the span: only its periods are used,
+  and the provenance records them. `draws`, `seed` (other than its default, which is ignored), `errors`, `shock_sd`,
+  `shock_corr`, `coefficients` and `error_scale` are refused with `innovations`; regimes, perfect foresight and models
+  solved per entity refuse them (docs/known-gaps.md). See `pymetrix.models.innovations`.
+- **Draw IDs, status, kind and weights on `Paths`.** `Paths` gains keyword-only `draw_ids` (always text, always filled:
+  the canonical draw identity; `draw_labels` stays, the same IDs, for code written before them, and given by
+  position or keyword it sets them), `status`, `kind` (`"values"` or `"innovations"`: additive shocks are kept apart
+  from a scenario's imposed values, and an innovation on an equation the scenario fixes is refused rather than lost),
+  `units` and `weights` (one per draw, non-negative, summing to one; None: equal). `Paths.from_draws` takes `kind`,
+  `units`, `draw_ids`, `status` and `weights`; new are `Paths.select(draws, names=, span=, status=)` (the kept
+  weights scaled to one, their total noted), `Paths.to_frame`/`Paths.from_frame` (long form with `draw`, `status` and
+  `weight` columns, for CSV), `Paths.difference` (paired by ID, weights carried), `Paths.failed` and
+  `Paths.valid_weight`. `mean`, `quantiles` (a weighted quantile that equals NumPy's with equal weights), `summary`,
+  `Solution.quantiles`, `mean`, `sd` and `bands`, `reconcile_paths` and `aggregate_paths`/`Paths.aggregate` honour
+  the weights and leave failed draws out; `aggregate_paths`' coverage table counts them apart from missing values
+  (`draws failed`, `draws used`, `weight used`). IDs and weights survive selection, reconciliation, aggregation,
+  export and pickling; draws made without weights or failures give the same numbers as before.
+- **Joint tail frequencies by draw ID, weighted.** `joint_tail_frequencies(draws, ..., weights=None)` keeps each draw's
+  ID: a `Paths`' `draw_ids`, or a DataFrame's row labels (as text; repeated labels are now refused). A `Paths`' failed
+  draws are left out and named (`JointTailFrequencies.failed`, with `valid_weight`, the weight the rest had), where
+  they used to raise "missing values". The draws are weighted by the `Paths`' weights or `weights=` for a DataFrame:
+  the frequencies are weighted means of the breaches, the thresholds that `levels` sets are weighted quantiles, and the
+  standard errors use the effective number of draws, 1 / sum(w^2) (`JointTailFrequencies.effective_draws`).
+  `JointTailFrequencies` gains keyword-only `hits`, `weights`, `failed` and `valid_weight`, the `draw_ids` property,
+  and `to_frame("hits")`: each draw's breaches by ID, with its weight, to pair with other results. Unweighted
+  frequencies are unchanged.
+- **Weighted covariances from weighted draws in `reconcile_paths`.** With `covariance="sample"` or `"shrink"`, a
+  `Paths` with `weights` now gives the weighted second moment of the draws about the point, sum_k w_k e_k e_k', over
+  the draws that did not fail (their weights scaled to one), and the shrunk one from it; the notes say so.
+  `shrinkage_covariance(errors, *, centred=False, weights=None)` takes the weights: the weighted covariance, and
+  Schafer and Strimmer's lambda from the weighted variance of the correlations' products (reliability-weights
+  correction, times sum w_k^2). With `centred=True` the errors are taken about their weighted mean, the covariance
+  is the reliability-weighted one (`np.cov` with `aweights`), and lambda uses Schafer and Strimmer's
+  n / (n - 1)^3 factor with n = 1 / sum w_k^2, Kish's effective number. Equal weights give the unweighted covariance
+  and lambda exactly, centred or not. Unweighted paths reconcile as before.
+- **Model plans and structured solver failures** (issue #22). `model.plan(data, span, scenario=..., solver=...)`
+  returns a `ModelPlan` without solving or changing anything: by period (`plan.periods`) and by spell
+  (`plan.changes`), the equation each hold or fix replaces, the free instrument, and the period the original equation
+  resumes; `plan.issues` are what would make the solve fail that can be found first (missing inputs by variable and
+  period, holds no instrument enters, Gauss-Seidel given holds, leads with a period-by-period solver or beyond the data
+  with `terminal="data"`), and `plan.determinacy` the Blanchard-Kahn counts of a first-order solution. A
+  `ModelError` now has a stable `code` and `details` (`pymetrix.errors.MODEL_ERROR_CODES`): determinacy failures
+  carry the stable and predetermined counts, missing inputs and infeasible holds the variable and period, solver
+  failures the period, iterations, residual, worst equation and solver. A held target the instrument cannot reach
+  fails as `infeasible_hold`; a solver that cannot hold (Gauss-Seidel), a hold no instrument enters, and leads beyond
+  the data with `terminal="data"` are refused before solving instead of part-way. `Solution.status` (and
+  `PanelSolution.status`) is `converged`, `solved` (a first-order solution, which passed the Blanchard-Kahn check and
+  has no iterations: its convergence table, which it did not have before, says `solved` in each period), `failed` or
+  `unknown` (no convergence table, as for a solution saved before it was recorded: never success).
+
+- **Multi-target conditional paths** (issue #37, experimental, first-order solutions). Plan failures carry
+  `ModelError` codes:
+  - `missing_input`, with role `initial_state` and each variable and period;
+  - `unknown_name` and `hold_pairing`;
+  - `infeasible_hold`, whose `details.reason` is `underidentified`, `inconsistent` or `before_surprise`; its details
+    name the held values, periods and shocks concerned, and give the rank;
+  - two new codes in `MODEL_ERROR_CODES`: `misdated_input` and `unsupported_timing`.
+
+  What is new:
+  - **Starting state:** `LinearSolution.solve(..., start=)` (keyword-only) takes `"data"` (refused when the state is
+    missing, never the steady state), `"steady_state"` or a mapping of levels. The default is unchanged.
+    `provenance.resolved["start"]` records the state used and where it came from.
+  - **Rank diagnostics:** a plan with holds records them in `provenance.resolved["conditioning"]`: the rank, counts,
+    condition number, redundant and inconsistent held values, and the largest residual.
+  - **Redundant holds:** a least-norm plan accepts held values that are redundant but consistent and reports them; an
+    exact pairing still refuses them, now as `underidentified`.
+  - **`Scenario(free_for={held: [free shocks]})`** sets which free shocks each held variable may use. Each shock is
+    released after the last held period of the variables that list it. Listing every free shock for every held
+    variable gives the plan without it exactly.
+  - **Timing:** a shock known from a later date (`unanticipated=` given as a mapping) is refused with
+    `unsupported_timing`. Before, the mapping was read as a list of names.
+  - **Labels:** the plan's provenance keeps the model's and the data's labels, and the solution's variables and shocks
+    take the model's labels where the data give none.
+  - **Replay:** `path.solved().keep(*sol.shocks)` gives the implied shocks as a dated, labelled `Dataset`, which can
+    be saved with `write` and read back with `Dataset.read`. With the holds released, those frozen shocks set as fixed
+    inputs with the same `unanticipated=` timing give the conditioned path back (tested to 1e-10; observed exact).
+  - **Example:** `examples/conditional_paths.py`, including the replay. It states what the caller owns: the policy
+    rule, the calibration, the judgement, and which frozen baseline is adopted.
+  - **Signatures:** `Scenario` gains `free_for`, and the core's `solve_plan` (`pymetrix.extension.solve_plan`) gains
+    the keyword-only `start`. Both have defaults, so code written before runs unchanged.
+
+  It needs the core from this release and pymetrix-macro with `start=`; without `start=`, the macro plugin works with
+  an older core.
+
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
-  saved), and Word, Excel and HTML reports draw them as a line above each group's first row. Without groups, the chart
-  and its tables now also draw a line above the composite, which sat straight under the indicators. Only the pictures
-  and report tables change; no number does. The app's window still shows its tables without colours or lines
-  (docs/known-gaps.md).
+  saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the
+  app, across the row headings too, and not while the table is sorted). Without groups, the chart and its tables now
+  also draw a line above the composite, which sat straight under the indicators. Only the pictures and tables change;
+  no number does. The app's tables are still not coloured (docs/known-gaps.md).
 - **Hit tests of an at-risk backtest in the app.** `Backtest.quantile_hits(variables=None, quantiles=None, lags=4)`
   tests the quantiles an at-risk backtest keeps, by variable, horizon and quantile: the hits (outturns below a
   quantile at or below the median, above one above it, whose tail has probability 1 - q), Kupiec's proportion-of-
@@ -25,24 +170,82 @@
   and is listed as such in the provenance's dropped rows, never scored against a later release; `outcomes=` without
   `vintages=` is refused. The Backtest dialog gets **Score against** and **Release number** under Advanced settings,
   as the nowcast backtest has. By default nothing changes.
-- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, each
-
-  a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a test that pins the
-  numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
-  Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
-  yield curve, the Fed's 2018 Taylor-type policy-rule prescriptions, Card's (1995) college-proximity IV, Zellner's
-  (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples and
-  Smets and Wouters (2007) against Dynare, and, in part, Haldane and McMahon's (2018) readability grades and survey
-  regressions on central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation
-  Attitudes Survey), and Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once
-  the transcripts were to be published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the
-  Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a
-  data vintage), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
-  each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
-  published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts were never released: the
-  rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight transparency
-  coefficients and all eight on the PhD control have the published signs, and the effects on words are about twice
-  the paper's.
+- **A replication gallery** ([replications](docs/replications.md)): nineteen results reproduced end to end, twelve
+  against tables published in papers, books and manuals (one in part) and seven against the printed output of the
+  reference software, and one sketch, each a notebook in `examples/replications/` that prints the reference value
+  beside pymetrix's, and a test that pins the numbers offline (`tests/test_replication_*.py`, rows in the validation
+  register). **Against published tables:** Hamilton's (1989) Markov-switching GNP model, Durbin and Koopman's Nile
+  local level model, the Fed's Gürkaynak-Sack-Wright Treasury yield curve, the Fed's 2018 Taylor-type policy-rule
+  prescriptions, Card's (1995) college-proximity IV, Zellner's (1962) SUR, Johansen and Juselius's (1990) Danish
+  money demand, the IMF QNA Manual's benchmarking examples, Arellano and Bond's (1991) employment equations (Table
+  4's one-step and two-step columns, data fetched, with the new `ArellanoBond(windmeijer=False)`), Blundell and
+  Bond's (1998) difference and system GMM versions against their Table 4 as the DPD for Ox manual reprints it
+  (Doornik, Arellano and Bond 2012; the published system column cannot be reproduced, the manual explains;
+  xtabond2's output in Roodman 2009 is a second check, every coefficient to the digits printed), Greene's (2008)
+  Poisson and negative binomial models for doctor visits in the German health care data (NB1, NB2 and his NBP with
+  the new `NegativeBinomial(form=...)`, and his NLOGIT output for the same data in his course slides, with the new
+  `ML(cov="opg")` for the negative binomials), and, in part, Hansen, McMahon and Prat's (2018) difference
+  regressions on how FOMC members spoke once the transcripts were to be published (`FixedEffects` with
+  Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts). **Against the reference software's
+  printed output:** Smets and Wouters (2007) against Dynare, Bai and Perron's (2003) breaks in the US real interest
+  rate against the authors' GAUSS program (every date, the sums of squares to eight decimals), the GARCH benchmark
+  on Bollerslev and Ghysels's DEM/GBP returns as rugarch and fGarch record it (five or more significant digits, with
+  the new `GARCH(start="sample")`), quantile regression on Engel's food-expenditure data against the output in
+  Koenker's quantreg vignette (every printed digit, with the new `Quantile(vcov="nid")`), Train and Croissant's
+  logit exercises against mlogit's output (the heating logits to the seventh decimal; the mixed logit within
+  simulation error, its Halton draws not being documented), and probit and logit of married women's labour force
+  participation on Mroz's (1987) data against Greene's NLOGIT output, partial effects included, and Heckman's (1979)
+  selection model for their hours of work against the same (the two steps to every printed digit; maximum likelihood
+  with the new `Heckman(cov="opg")`). **A sketch** (labelled as such, not a replication, since the paper does not
+  publish its tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey regressions on
+  central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes
+  Survey). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano
+  and Bond's two-step m2 (-0.416 against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the
+  printed values differ by a unit in the last decimal from those implied by the printed eigenvalues; everything else
+  in their Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its
+  readability tool or text, knowledge index or samples: each grade is within a quarter of a grade under one of two
+  sets of counters, and Table 1's coefficients have the published signs, two of them within 0.003; and Hansen,
+  McMahon and Prat's, whose counts were never released: the rebuilt sample is the paper's (19 members, 919
+  member-meetings against 920), six of the eight transparency coefficients and all eight on the PhD control have the
+  published signs, and the effects on words are about twice the paper's.
+- **BHHH standard errors for the limited dependent variable models.** `ML(cov="opg")` now applies to the negative
+  binomial, zero-inflated Poisson, ordered, multinomial and Tobit models, and `Heckman(estimator="ml", cov="opg")`
+  to Heckman's: the inverse of the outer product of the scores, the standard errors NLOGIT reports. On Greene's
+  examples they reproduce his printed errors and differ from the inverse Hessian's (the default, unchanged) by 11 to
+  16 per cent for the negative binomial on the German health care data and up to a factor of two for Heckman's rho
+  on Mroz's data.
+- **NB1 and NBP negative binomials.** `NegativeBinomial(form="nb1")` makes the variance mu (1 + alpha) and
+  `form="nbp"` mu + alpha mu^P with P estimated (Greene's 2008 NEGBIN P, which nests NB1 and NB2); the default,
+  `"nb2"`, is unchanged. **Estimate → Equation…** offers both as families beside the negative binomial (NB2), so
+  projects saved before keep their steps as they were. NB1 is checked against statsmodels, and both against Greene's
+  Table 2 and his NLOGIT output in the gallery.
+- **The gallery's fetched-data entries run weekly.** Ten replication entries whose data may not be kept in the
+  repository skip in the everyday test runs; a new workflow, `replication-data` (Mondays and on demand; it reads the
+  repository and nothing more), fetches their data with `examples/replications/fetch_data.py`, caches it between
+  runs by the files that name the sources and pins, and runs their tests (slow ones included). A source that is down
+  leaves its entry skipped, with the reason in the run's summary; a file pinned by SHA-256 that comes back different
+  fails the run. The GARCH benchmark's and Smets and Wouters's files are now pinned too.
+- **xtabond2's conventions for Arellano-Bond and system GMM.** `ArellanoBond(weight=...)` chooses the first step's
+  weight matrix: `"dpd"` (the default, as DPD for Ox), `"xtabond2"` (with the covariance of the differenced and
+  levels errors, xtabond2's default) or `"identity"` (Blundell and Bond 1998); `time_instruments="levels"` makes the
+  period dummies instrument only the levels equation of system GMM, as xtabond2's `ivstyle(yr*, equation(level))`.
+  Both change one-step estimates; with them pymetrix reproduces the DPD for Ox manual's corrected system GMM
+  estimate of Blundell and Bond's employment equation and Roodman's (2009) printed xtabond2 output for it, to every
+  printed digit.
+- **Conventional two-step standard errors for Arellano-Bond GMM.** `ArellanoBond(windmeijer=False)` reports the
+  two-step standard errors without Windmeijer's (2005) correction, as Arellano and Bond (1991) and software of that
+  time did, for comparison with published results; they are biased down in small samples, and the default (`True`)
+  is unchanged. On Arellano and Bond's data they agree with Table 4 (a2) to the printed three decimals.
+- **Hendricks-Koenker standard errors for quantile regression.** `Quantile(vcov="nid")` estimates each observation's
+  error density from the fitted quantiles at q - h and q + h (Hendricks and Koenker 1992), as R's quantreg does with
+  `se="nid"`, so the standard errors allow the errors' spread to vary with the regressors; it solves the linear
+  programme exactly. On Engel's data they match quantreg's printed output to every digit.
+- **GARCH started at the mean squared error.** `GARCH(start="sample")` sets the variance before the sample to the
+  mean of the squared errors at the parameters being tried, as R's rugarch and fGarch do and as Fiorentini,
+  Calzolari and Panattoni (1996) computed Bollerslev and Ghysels's benchmark; the default, `start="backcast"`, is
+  unchanged (the arch package's exponential backcast). On the benchmark's DEM/GBP returns the GARCH(1,1) estimates
+  agree with the published ones to five or more significant digits (two with the backcast), and ARMA-GARCH estimates
+  come within 0.01 of a standard error of fGarch's. Native estimation only.
 - **Fixed effects with Driscoll-Kraay standard errors.** `FixedEffects` (linearmodels' PanelOLS, in the
   `[panel]` extra) estimates entity fixed effects, and time effects with `time_effects=True`. Its `cov="hac"` with
   `hac_lags` periods is Driscoll and Kraay's (1998) covariance, robust to correlation across entities and over time;
@@ -161,9 +364,69 @@
   and saved results keep it (older ones load without it). An experimental dialog's title says so ("Factor-augmented
   VAR — experimental"); every dialog's help already showed its tier (docs/design/beta-plan.md, section 4). No result
   changes.
+- **Stochastic debt sustainability analysis in pymetrix-fiscal** (#25; experimental). `DSA.simulate(paths, *,
+  mapping, financing=None)` runs the deterministic identity over joint draws of the drivers: a `Paths` of annual
+  series (growth, inflation, interest rates, the primary balance, the exchange rate or its depreciation, shares,
+  amortisation; `mapping={assumption: series}`), each draw keyed by its `draw_ids` and weighted by its `weights`,
+  replacing the assumptions (`kind="values"`) or added to them (`kind="innovations"`), all draws through the same
+  `engine.project` as `DSA.project`, so identical draws equal to the assumptions give `DSA.project` back year by year.
+  It returns a `DebtSimulation`: debt, gross financing needs (with short-term rollover at original maturity) and
+  unmet financing by draw and year; `quantiles`, `fan` and `mean` (weighted, failed draws left out); `breaches(metric,
+  threshold, *, above=True)` (a `Breaches`: annual and any-year weighted frequencies, the first breach's distribution
+  and the conditional excess, with a threshold by year for a country's own); `paths()` (a core `Paths` with the IDs,
+  status and weights, for `aggregate_paths`, `to_frame` and `difference`); and `failed_count` and `valid_weight`, the
+  denominator. A draw's `status` is numerical only; a borrowing limit (`FinancingLimit(limit)`, per cent of GDP, by
+  year if wanted) gives a separate outcome by draw and year (`outcomes`: `"met"`, or `"unmet"` with the amount),
+  never a failure. How unmet financing is closed is the caller's decision: `buffer=` is an opt-in closure the caller
+  chooses (deposits drawn first; then `"limit_binding"` when they cover the excess). A mapping that would revalue foreign-
+  currency debt twice is refused: the exchange rate with its depreciation, the effective rate with the split rates, or
+  a foreign rate whose `units` say it is in local currency together with an exchange-rate path. A mapping naming
+  an unknown assumption or series raises `ModelError` with code `unknown_name`, and paths that do not cover the
+  projection years raise `ModelError` with code `missing_input` (`MODEL_ERROR_CODES`); the other refusals stay
+  `SpecificationError` and `DataError` (docs/known-gaps.md). The debt path is the
+  identity's, the needs taken as financed (the gap reported, not fed back). `layout.drivers_from_arrays` is the
+  layout's drivers over a leading axis of draws (`layout.drivers` now calls it; no result changes).
+- **Maturity buckets, currencies and interest repricing dates in the stochastic DSA** (#25, scope 2; experimental).
+  `DSA.simulate(..., structure=DebtStructure(buckets, market_rates={"local": ..., "foreign": ...}, new_maturity=1,
+  new_foreign_share=None))` splits the debt at the end of the history into `DebtBucket(name, share, currency,
+  rate, matures=, reprices=, spread=)`s: a coupon held to maturity, reset to the market rate at given years, or
+  floating (`reprices="annual"`). Year by year and draw by draw the buckets give the effective interest rate (foreign
+  coupons at the average exchange rate), amortisation (maturing principal at the end-of-year rate) and the foreign-
+  currency share; what the stocks left do not cover is new debt at the year's market rate, fixed for `new_maturity`
+  years. The identity is still `engine.project`, stepped a year at a time, so the stocks add up to the debt and the
+  exchange rate revalues foreign debt once. `mapping` may draw `market_rate_local` and `market_rate_foreign` (values
+  or innovations) and refuses the rates, shares and amortisation the buckets give. `DebtSimulation.structure` keeps
+  the effective rate, foreign share, amortisation, interest, new debt and each bucket's stock by draw and year.
+- **A debt structure in the deterministic DSA** (#25; experimental). `DSA(profile, assumptions, structure=...)`
+  (keyword-only) puts the buckets behind `project`, `stress`, `scenario` and, by default, `simulate`. The
+  assumptions' interest rates, foreign-currency and short-term shares and amortisation are set aside, with a note,
+  and the buckets work them out. The inputs gain `market_rate_local` (and `market_rate_foreign`). Both
+  decompositions still add up with zero residual: the buckets give the effective rate with and without valuation
+  effects. `DebtPath.structure` (keyword-only) holds each bucket's debt, new debt, issuance, interest, amortisation,
+  the effective rate and the foreign share by year. With a structure, an interest-rate stress test (`Shock`,
+  `HistoricalScenario`, `StressTests.ddt2021()`) moves the market rates, so only new and repriced debt pay it. Its
+  standard deviation and mean are the effective rate's history (the profile has no market rates). `Custom` can set
+  `market_rate_local` and `market_rate_foreign`, and refuses the inputs the buckets give. Without a structure, no
+  result changes.
 
 ### Changed
 
+- **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
+  `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
+  options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
+  columns before. The values of the columns that were there are unchanged.
+  `pymetrix.models.model.standard_convergence` gives a table saved before this the standard columns, with what it does
+  not say as `unknown` or NA.
+- **Convergence tables say which solver was asked for and why it was left** (#22). After the standard columns,
+  `requested` is the solver the solve asked for first (a `Fallback`'s first solver; `solver` stays the one that solved
+  the period) and `reason` the code the period left it or failed with (`pymetrix.errors.MODEL_ERROR_CODES`: a
+  `Fallback`'s first failure, such as `no_convergence`, or the error's code); "" when the solver asked for solved it,
+  NA in a table saved before. A `Fallback` that needed more than one solver keeps its earlier attempts (solver, code,
+  iterations) in the table's `.attrs["attempts"]`, by period, and `fallback_exhausted`'s attempts now give their
+  iterations. A first-order solution, which pymetrix-macro computes, names the plugin and its version in
+  `Provenance.backend` (`{"name": "pymetrix-macro", "version": ..., "wraps": "FirstOrder()"}`), beside
+  `package_version`. Options' columns (`test`, `jacobians`, `blocks`, `recursive`) follow the two new ones; no other
+  column or value changes. `examples/model_solve_receipt.py` builds a receipt of four solves from these fields.
 - **`FactorModel` is the core's.** `pymetrix.FactorModel` (factor analysis, `pymetrix.factors`) stays as it was;
   pymetrix-finance's CAPM and Fama-French factor model, which pymetrix listed among the names it hands on from the
   plugin but could never reach under the core's name, is `pymetrix_finance.FactorModel` only, as it already was in
@@ -182,7 +445,7 @@
   `pymetrix.data`. The API pages of the documentation
   site are built from the same list, so the modules users are taught are documented there too (`pymetrix.models`'
   `Block` and `ModelEquation` gain docstrings for it).
-- **The public surface is pinned** (docs/design/beta-plan.md, item 9). `tests/test_public_surface.py` compares each
+- **The public surface is pinned** (docs/design/beta-plan.md, item 9). `tests/test_public_surface_pin.py` compares each
   public name (the top level and each public module's `__all__`) and each public method of a public class, with its
   parameters' names, kinds and simple defaults, to `tests/fixtures/public_surface.txt` (4,716 lines, the same on
   Python 3.11 to 3.14). `python scripts/public_surface.py --pin` rewrites it after a deliberate change; a name it
@@ -276,13 +539,283 @@
 
 ### Results that change
 
+- **MIDAS standard errors of weight parameters that are not identified** (`MIDAS(...).fit`, the MIDAS dialog
+  `FitMIDAS`). Where the fitted lag weights put about nothing on some lags, the weights' two parameters can move
+  together without changing the fit, and their standard errors, t statistics, p-values and intervals (and their rows
+  and columns of `params.cov`) are now missing, with a warning; they were finite and too small (Fixed, below). The
+  estimates, the weights, the other coefficients' standard errors and the nowcast intervals are unchanged.
+- **Smooth-transition AR standard errors of parameters that are not identified** (`SmoothTransitionAR(...).fit`, the
+  dialog `FitSmoothTransitionAR`). Where the fitted transition is all but flat over the sample (gamma at the bottom of
+  its range) or a step that few observations fall within, the parameters that can move together without changing the
+  fit now have missing standard errors (and rows and columns of `cov` and `params.cov`), with a warning, also in the
+  summary's notes; they were finite and too small, gamma's often exactly 0 (Fixed, below). The estimates, the
+  forecasts and the GIRF bands are unchanged.
+- **Coefficients a regressor's sample cannot estimate, in four more places** (Fixed, below). A regressor that is 0
+  over the observations used (a dummy for later periods), or collinear with others there, used to get an arbitrary
+  coefficient (0, or an even split) with a standard error of 0 or a finite one. Now: Bai-Perron's
+  `StructuralBreaks.segments()` leaves that regime's coefficient and standard error missing, with a warning and a
+  note; `Equation.fit(method=Quantile(...))` refuses the regressors as least squares does ("perfectly collinear");
+  `System.fit` (SUR, 3SLS, FIML and the rest) leaves their standard errors missing (NaN in `params.cov`), with a
+  warning;
+  and the recursive residuals (`recursive_residuals()`, `CUSUM`, `CUSUMSQ`) have none for the period whose forecast
+  needs such a coefficient, so there is one residual fewer and the CUSUM statistics move (on US GDP growth with a
+  COVID dummy, CUSUM 0.655 to 0.555).
+
+- **The news of a nowcast refresh** (`nowcast_refresh`, `pymetrix-nowcast refresh`, #27): a bridge equation's news
+  and a MIDAS model's under the default "refit" policy no longer include the effect of
+  re-estimating the models that fill their missing months; the news is split with today's fill models held, and that
+  effect moves to `other` (its `parameters` part, shown in the new `auxiliary` column). The nowcasts, their bands and
+  the change are as before; a factor model's rows are unchanged.
+
 - **Johansen tests with no lagged differences** (`johansen(..., lags=0)`, `Dataset.johansen`, the Johansen dialog
   with lags 0, and a VECM with `lags=0` whose rank is chosen by `"trace"` or `"maxeig"`) now take the
   levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
   Lags of 1 or more give the same results as before.
 
+- **Arellano-Bond's instrument count and one-step Hansen test** (`ArellanoBond`). Where lags trim the first periods,
+  the instruments reported and the Hansen test's degrees of freedom are one fewer (the instruments' rank) and its
+  p-value changes; the estimates and the statistic itself do not. After one step (`two_step=False`) the Hansen
+  statistic is now the two-step criterion at its minimum, as xtabond2's (Fixed, below).
+
+- **Surveillance heatmaps with an age limit** (#29). A heatmap drawn with `max_age=` (`surveillance_heatmap`,
+  `SurveillanceSpec`, the heatmap dialog `MakeSurveillanceHeatmap`) now leaves readings older than that many periods out of its group averages
+  and composite, so those values change where a cell is stale; before, `max_age` only flagged stale cells in
+  `diagnostics`. Without `max_age` the heatmap is unchanged. The provenance counts the stale cells left out.
+
+- **Tail calibration of few forecasts, or of none or all hits** (#29). The hit rate's interval of `tail_calibration`
+  and `AtRisk.calibration` is Clopper and Pearson's exact interval when fewer than `min_forecasts` (20) forecasts are
+  scored or the hits are none or all, where it was a Newey-West interval that could collapse to [0, 0]; with enough
+  forecasts and some hits it is unchanged (Added, above).
+
+- **Approved weights, fill reasons, transformation fingerprints and held fill models in nowcast refreshes** (#27,
+  #26). `nowcast_refresh(..., weights={"dfm": 0.6, "bridge": 0.4})` (or a `[weights]` table in the specification)
+  adds a row named `combined`: the models' nowcasts weighted as approved, the same weights at every refresh, never
+  rescaled; weights that miss a model, name another, are negative or do not sum to one are refused
+  (`NowcastRefreshError`, now with a `code`: "weights", "transformations", "fills" or "specification"). Its change
+  splits as the models' do, each part the weighted sum of theirs, and a change of weights shows in its `parameters`.
+  Each row says which indicator months were filled in because they were not yet published, and how (`fills`; the
+  `NowcastRefresh.fills`, `fills_table()` and `<store>_fills.csv`, with a `counted as news` column that is always false), and carries
+  a `transformation fingerprint` of how its series were made (`transformations_of`, `transformation_fingerprint`).
+  `FittedBridge`, `FittedDynamicFactor` and `FittedMIDAS` record their series' transformations
+  (`.transformations`), and a frozen refresh refuses a fit made on series transformed otherwise. A frozen bridge
+  equation, or MIDAS model, holds its fill models with its coefficients (below), and a refresh that re-estimates an
+  auxiliary model says so: under `update_policy="refit"`, a bridge's fill or the AR(2) that fills a MIDAS model's
+  missing months for its news. The row's `auxiliary refit` names it ("bridge fills", "MIDAS news fill" or "none"), a bridge's `fills`
+  read "coefficients re-estimated on data to <day>", `summary()` and the report add a note, and the provenance
+  records it; its effect is booked under `parameters`, not news (the news is split with today's auxiliary models
+  held; `auxiliary`, part of `parameters`, is today's against those re-estimated on the previous day's data), so
+  change = news + revisions + parameters + residual still and the nowcasts are unchanged. `FittedBridge.fill_cells` lists the months a nowcast fills in. Stores gain five columns. An
+  example, `examples/nowcasting/information_sets.py`, runs three within-quarter GDP information sets against twelve
+  monthly inflation horizons on simulated data; [Monthly drivers and production refreshes](docs/tutorials/monthly-drivers-and-refreshes.md)
+  says how to interpolate monthly drivers without breaking the quarter's endpoint rules, and what stays the
+  institution's to decide.
+
+- **Nowcast refreshes with frozen parameters** (#27). `nowcast_refresh(..., update_policy="frozen", fitted={"dfm":
+  fit, ...})` (or `update_policy = "frozen"` in the specification) holds each model's estimated parameters instead of
+  re-estimating it: a factor model's Kalman filter runs on the day's data with them, so its state and nowcast move
+  while its parameters do not; a bridge equation holds its coefficients and the fill models of its missing months
+  (each indicator's autoregression, or the VAR), as estimated with the fit on the monthly data it was given
+  (`FittedBridge.fill_model`, a `FillModel`; `nowcast.fill_edge` and `fill_edge_var` take one as `fixed=`, its
+  coefficients held); a MIDAS model holds its coefficients and the AR(2) fill its news uses for the indicators'
+  missing months (`FittedMIDAS.fill_model`). A fitted model that cannot hold its parameters, or one of another
+  specification, is refused. Each store row records the policy and the parameters' fingerprint, and the change not explained by the
+  news and revisions (`other`, as before) is split into `parameters` (re-estimation: today's parameters on the
+  previous day's data, less the stored nowcast) and `residual`; the provenance records each model's fingerprint and
+  estimation sample and the data's transformations. `FittedDynamicFactor.update`, and new `FittedBridge.update` and
+  `FittedMIDAS.update`, take `as_of=` (the data as known on a day) and `refit=True` (a fresh fit, the old one
+  unchanged); each fit has `parameter_fingerprint` (a bridge's and a MIDAS model's cover their fill models) and
+  `update_policies`. A bridge or MIDAS model fitted before this release keeps no fill models and is refused a frozen
+  update (fit it again). The default (`"refit"`) and its numbers
+  are unchanged; stores gain four columns.
+
+- **Evidence behind heatmap cells and at-risk tails** (#29). `SurveillanceHeatmap.diagnostics(max_age=)` gives each
+  indicator cell's reading, the period it was observed in and its age, how it was filled (observed, aggregated,
+  repeated, published, carried forward), its effective sample and reference window, whether it is one-sided (uses
+  no later reading), and its status (available, stale beyond `max_age`, unavailable); `coverage(max_age=)` gives each
+  date's count and share of available series and the share of the composite's weight they carry. A heatmap drawn
+  with `max_age=` (`surveillance_heatmap`, `SurveillanceSpec`; "Leave out of the averages readings older than" in the
+  dialog) leaves the stale cells out of its group averages and composite, still colouring them in their own rows;
+  without it, the averages are as before.
+  `AtRisk.calibration(horizon, level=, tail=, backtest=)` and `tail_calibration(backtest, ...)` return a
+  `TailCalibration`: each forecast's hit and quantile loss, the hit rate with a Newey-West interval that allows for
+  overlapping horizons, Kupiec's test, and counts of rearranged (crossing) quantiles and poorly fitted
+  distributions, with the target's definition (point, average or change), horizon and outcome source kept; its
+  chart's numbers come from `plot_data("calibration")`. `AtRisk.backtest` rows gain `crossed`, `knot gap` and
+  `interquartile range`; the heatmap's values and the backtest's scores are unchanged.
+
+- **Insufficient evidence told apart from low risk in at-risk backtests** (#29). `AtRisk.backtest(..., *, min_obs=)`
+  sets the fewest known targets an origin's regressions are estimated on (None, the default, keeps today's rule: the
+  coefficients plus 5); every origin and horizon that made no forecast is listed in `Backtest.exclusions` (origin,
+  horizon, reason "too little history" or "regressors missing", targets available and required) and counted in the
+  provenance's dropped rows, where it was skipped silently before. Each row keeps its `effective sample` (the targets
+  it was estimated on), `future` (point, average or change) and `outcome` (the release scored against), and
+  `TailCalibration` rows and stats carry them (`excluded`, `smallest effective sample`). `AtRisk.backtest(..., *,
+  vintages=, outcomes=)` scores the targets against a chosen release of the outcome's vintages (`"first"`,
+  `"latest"`, a fixed maturity k, as `ForecastStore.errors`): the forecasts are unchanged, and a target whose release
+  is not published is left unscored, never filled from a later one. `AtRisk.benchmark(kind="historical")` is the
+  expanding (or rolling) empirical quantile of the target's own known past, the past-only rule of
+  `evaluate_tail_models`, scored by the same calibration and quantile loss. `AtRisk.calibration` and
+  `tail_calibration` take `*, fit_tolerance=0.1` (the fit flag, a share of the interquartile range) and
+  `coverage=0.95` (the hit rate's interval, 1.96 as before). With the defaults every forecast, score and calibration
+  number is unchanged; the backtest's provenance now counts the origins left out among its dropped rows.
+
+- **Too few forecasts flagged, not passed** (#29). `tail_calibration`, `AtRisk.calibration` and
+  `Backtest.quantile_hits` take `*, min_forecasts=20`: with fewer scored forecasts, the result's `evidence` is
+  "insufficient" (a column of the hit tests, a stat of the calibration) and its notes say "too few forecasts to judge
+  calibration, not a pass"; Kupiec's test is still given. Twenty because a 5% tail then expects at least one hit: with
+  19 calibrated forecasts there is a 38% chance of none. The calibration's hit-rate interval is Clopper and Pearson's
+  exact interval when the evidence is insufficient or the hits are none or all (where the Newey-West interval
+  collapsed to [0, 0] or [1, 1]), and the Newey-West one otherwise; `stats["interval"]` says which. **Results that
+  change:** that interval, for calibrations with fewer than 20 forecasts or with no hits or only hits; the hit tests'
+  table gains an `evidence` column. Every other number is unchanged.
+
+- **Forecast revisions split by groups of inputs** (#31). `pymetrix.revision_decomposition.decompose_revision(before,
+  after, evaluate=, groups=, order=, seed=)` reruns a forecast from the earlier inputs with the caller's groups of
+  inputs (new data, an assumption, a re-estimated model) replaced by the later ones a group at a time, and returns
+  each group's contribution, the residual against the later forecast, each rerun's status and the order; with
+  `shapley=True`, each group's average over every order. Changed inputs left out of every group are refused;
+  outputs whose labels or units differ, endpoints that the reruns do not reproduce, and infeasible (`feasible=`) or
+  failed mixtures are flagged, and a failed rerun's contribution is missing, never zero (the joint contribution of
+  the groups around it is reported). A `seed` gives every rerun the same draws.
+
+- **Simulated paths aggregated to fiscal years, with coverage** (issue #28). `aggregate_paths(paths, "Y-JUN",
+  {"deficit": "sum", "debt": "last"}, actual="2020Q4")` (or `Paths.aggregate`) aggregates each draw by the caller's
+  rules before quantiles are taken, and returns a `PathAggregation`: the aggregated `Paths` (draw labels kept) and a
+  coverage table of the quarters used, how many were actual and forecast, and whether each year is complete,
+  partial or unavailable. A partly covered year is refused by default (`partial="drop"` or `"keep"`), a missing
+  closing stock stays missing, a year boundary inside a quarter is refused, and `ratios=` divides two aggregated
+  series draw by draw. A recorded call. `Paths` keep the draw labels `Paths.from_draws` is given (`draw_labels`,
+  the columns of `frame()`), through `reconcile_paths`. When fixed series contradict a hard total, `reconcile`'s
+  error now names the rows that cannot all hold and the fixed series in them; it and the infeasible-bounds error
+  carry a `code` and `details`.
+
+- **Inspecting IRIS and Dynare files without running them** (pymetrix-macro, issue #30). `inspect_model_file(path)`
+  returns a `ModelFileInspection`: each name's role (endogenous, shock, measurement shock, parameter, exogenous,
+  reported), its spelling, description and line; the equations by block with their lines; what each measurement
+  variable measures; Dynare's commands, listed and not run; and diagnostics with a stable code, a severity, a message,
+  a line and a symbol (unknown sections and statements, unresolved names, names declared twice, equation counts). It
+  shares `read_iris`'s and `read_mod`'s parsing, evaluates and solves nothing, changes no file and records nothing;
+  `compare(model)` checks the mapping against the model a reader built.
+
+- **Reverse stress tests and bounded feedback** (issue #32). `reverse_stress(evaluate, target=, instruments=,
+  bounds=, metric=, starts=)` finds the least severe shocks (a weighted norm, a Mahalanobis distance or a function of
+  your own; a severity, not a probability) with which any model's outcome reaches an adverse target, from several
+  starts, reporting every start's result, the bounds that bind, and whether the target was found, is unreachable
+  within the bounds (with the closest outcome) or could not be settled numerically. `iterate_feedback(step, initial,
+  damping=, tol=, max_iter=)` iterates second-round effects to a fixed point with a residual trace, marking a run that
+  stops at the limit as not converged; `feedback=False` gives the first round only. Both are recorded calls.
+
+- **Tail forecasts on a panel against simpler baselines** (issue #33). `evaluate_tail_models(data, outcome,
+  regressors, origins=, horizons=, level=, penalties=, release_lags=)` scores the historical quantile, the pooled
+  historical quantile, country-by-country quantile regressions and the pooled fixed-effects regression at each
+  pooling strength from past-only rolling origins, on the cells every model forecast (the rest counted by reason),
+  with moving-block bootstrap bands, hit rates, a decision against the reference and joint breaches across
+  countries. `joint_tail_frequencies(draws, thresholds)` gives marginal and joint breach frequencies of joint draws.
+  A benchmark on simulated panels (`benchmarks/tail_models.py`) adopts no new estimator.
+
 ### Fixed
 
+- **MIDAS no longer reports confident standard errors for weight parameters the data do not identify (results
+  change).** When the lag weights sit at a boundary (some lags weighing about zero, as for 12 of 24 sample
+  specifications tried, with exponential Almon or beta weights), one direction of the weights' parameters leaves the
+  fit unchanged. The covariance, `s2 * pinv(J'J)`, gave that direction zero variance rather than none: the two
+  parameters were reported perfectly correlated, with finite standard errors (theta1 - theta2 known to 1e-9). A
+  direction whose singular value, in the Jacobian with its columns scaled to unit length, is below 1e-6 of the
+  largest is now treated as not identified: the parameters that move in it have no standard error (NaN in
+  `params.cov` and `params.se`), and a `RuntimeWarning`, also in the summary's notes, names them. The constant's and
+  the slopes' standard errors are unchanged, and `nowcast_density` keeps using the full pseudo-inverse covariance
+  (`FittedMIDAS.prediction_cov`, new), so the nowcast intervals are unchanged.
+- **The smooth-transition AR no longer reports confident standard errors for parameters the data do not identify
+  (results change).** Its Gauss-Newton covariance, `sigma2 * pinv(J'J)`, had the same flaw as MIDAS's. When the fit
+  takes gamma to the bottom of its range the transition is all but flat (on US GDP growth from `us_macro`, LSTAR(1),
+  G stays between 0.48 and 0.52) and the two regimes cannot be told apart: gamma's standard error was 0, the
+  regimes' constants were reported to 0.01 at estimates of -1.5e6 and 1.4e6. With a step that few observations fall
+  within (Canadian unemployment, gamma 312), gamma and c can move together. Logistic fits by lags 1, 2 and 4 to 20
+  series of the example data hit one of the two in 16 of 60 specifications; no exponential fit did. The same test as
+  MIDAS's, now shared (`pymetrix._identification`, which also counts a Jacobian column that is exactly zero as not
+  identified), flags these parameters: NaN in `cov`, `params.cov` and `params.se`, and a `RuntimeWarning` that
+  names them. GIRF bands draw from the full pseudo-inverse covariance (`FittedSmoothTransitionAR.prediction_cov`,
+  new), as before. ARFIMA (`arfima`), the bilinear model (`bilinear`) and the simulation estimators
+  (`indirect_inference`, `simulated_moments`) compute their covariance the same way, but none of their fits to the
+  example data, the tests' fixtures or constructed boundary cases (ARMA common factors on white noise, a bilinear
+  model on an AR(1)) came within a factor of ten of the threshold, so they are unchanged.
+- **No confident coefficients for regressors a sample cannot estimate (results change).** A sweep of the other ten
+  places that build a covariance or a prediction variance from `pinv(X'X)` (or `pinv(G'WG)`), run with every test's
+  data, the example data and dummies such as a COVID dummy (2020Q2-Q3), a post-2008 step and a 2009-2015 ZLB dummy,
+  found four that report a confident number where there is none; each now uses the shared test (and
+  `pymetrix._identification.outside` for a prediction):
+  - **Bai-Perron's regime coefficients** (`StructuralBreaks.segments()`): on US GDP growth with a dummy from 2008Q4,
+    the break falls in 2009 and the dummy is 1 throughout the second regime, collinear with the constant; both were
+    reported as 1.534 with a standard error of 0.364. With a COVID dummy, the first regime (to 2012) reported it as
+    0.0000 with a standard error of 0. Those coefficients and standard errors are now missing, with a
+    `RuntimeWarning` and a note in the table.
+  - **Recursive residuals, CUSUM and CUSUMSQ**: the forecast of the first period a dummy is 1 needs a coefficient no
+    earlier period estimates, so its variance is unbounded; pinv made it finite, and 2020Q2 had a standardised
+    residual of -32.6 (seven times the others' spread). Such a period now has no residual: it starts that coefficient,
+    as the first k periods start the others (Brown, Durbin and Evans 1975). Fits whose first k periods estimate every
+    coefficient, as in every test before this one, are unchanged.
+  - **Quantile regression** (`Quantile`, both solvers) took regressors least squares refuses: a COVID dummy over a
+    sample ending in 2019 got 0.0000 with a standard error of 0, a regressor and twice it an even split with finite
+    standard errors. It now refuses them, as `OLS` and `RobustLS` do.
+  - **Systems** (`System.fit`, by any method): the same COVID dummy in a SUR got 0.0000 with a standard error of 0
+    or NaN. The parameters in an unidentified direction of the system's Jacobian (with restrictions, of the free
+    directions) now have no standard error, with a warning that names them; the other standard errors are those of
+    the system without them. FIML's covariance, `pinv(-H)` of a numerical Hessian, had the same flaw: a coefficient
+    the likelihood does not depend on got a standard error of 1e-15 (or NaN from a negative rounding error), while
+    the warning from its 3SLS start said it had none. FIML now checks the residuals' Jacobian at its own estimates
+    and warns once.
+  - **What uses a system's covariance holds those parameters at their estimates**, as the pseudo-inverse did, rather
+    than refusing or going missing: a model's coefficient draws (`Model.solve(draws=..., coefficients=True)`) draw
+    the rest of the system from their block and name the held ones in `info["coefficients not identified"]` (they
+    stopped with "no coefficient covariance to draw from"), and an equation's analytic forecasts
+    (`forecast(dynamic=False)` and the analytic dynamic path) keep finite standard errors, with a note in
+    `meta.extra["coefficients"]` (they were missing at every horizon). The shared module's `held` and `holding` say
+    which parameters a covariance leaves out and give the covariance with them held.
+
+  Not affected, and unchanged: Sun and Abraham's event study (`staggered_did(method="sun_abraham")`, smallest ratio
+  0.18, with and without never-treated units), the efficient method of moments (1.6e-3, an ARMA(1,1) on white
+  noise), general-to-specific's encompassing test (`gets`, `isat`: 5.9e-4; the GUM is a least-squares fit that
+  refuses collinear regressors), the causal forest's best linear projection and calibration (0.36), and the
+  pretest in `ext.sklearn` (an internal t-test that drops a regressor with no standard error). The interactive
+  fixed effects' `pinv(L'L / N)` is a projection on the factor loadings, not a covariance.
+- **A forecast combination says when its members leave parameter uncertainty out.** `combine_forecasts` of
+  backtests whose provenance records that their densities leave parameter uncertainty out (a shrinkage fit's backtest,
+  since 0.1.0a31) records the same in its own provenance (`provenance.spec["parameter uncertainty"]`, naming those
+  members), and its evaluation and density-score tables add it to their notes: the pooled density leaves it out of
+  those members' parts. The combination's numbers are unchanged.
+- **A stochastic simulation with coefficient draws keeps a shrinkage fit's coefficients rather than stopping.**
+  `Model.solve(draws=..., coefficients=True)` raised "has no coefficient covariance to draw from" for a model with any
+  `Lasso`, `Ridge` or `ElasticNet` equation, so no equation's parameter uncertainty could be drawn. Such an equation
+  now keeps its estimated coefficients in every draw; the others are drawn as before, from the same random numbers.
+  `Simulations.info["coefficients not drawn"]` names those equations, `info["coefficients"]` says their parameter
+  uncertainty is left out, and the solution's quantiles table adds `info["coefficients"]` to its notes (for any
+  simulation with coefficient draws). An estimated covariance with missing values is still refused. No number
+  computed before changes.
+- **Arellano-Bond Hansen test after one step (results change).** With `two_step=False` the Hansen statistic was the
+  criterion at the one-step estimates, which is not minimised and not chi-squared. It is now the two-step criterion
+  at its minimum, as xtabond2 reports after one step (Roodman 2009): on Arellano and Bond's data 31.38 rather than
+  48.75. Estimates and standard errors are unchanged.
+- **Arellano-Bond instrument count (results change).** When lags trimmed the first periods, the differenced period
+  dummies summed to zero over the periods left and one of their instrument columns was redundant; `ArellanoBond`
+  counted it, so the instruments reported and the Hansen test's degrees of freedom were one too many (and its p-value
+  too large). The count is now the instruments' rank, as xtabond2's: Arellano and Bond's (1991) two-step Sargan
+  statistic has their 25 degrees of freedom. Estimates and the statistic itself are unchanged.
+- **Saved simulated paths keep their draws, and their fan has roles** (issues #20 and #23). A saved `Paths` or
+  `PathAggregation` (`save_result`) kept only its summary, chart and mean, so the draws and their labels were lost and
+  joint shocks could not be paired again. It now keeps every draw, unrounded, in a **Draws** view (`Paths.to_frame`'s
+  long form: a row per draw, series and period, with the draw's ID, status and weight) and the periods, point, kind,
+  units, source, seed and constraints in its record; `Paths.from_saved(load_result(path))` gives the same paths back
+  by draw ID, each draw's series still together, and
+  `aggregate_paths` works on them (a saved `PathAggregation` gives its aggregated draws). Both now declare their chart
+  (`plot_kinds`: `"fan"`): `plot_data` gives each series' point estimate as `"central"` and the draws' 90% and 50%
+  bands as `"lower"` and `"upper"` with their coverage and quantiles, and the saved copy carries the chart data. A
+  `PathAggregation` has its own views (Summary, Graph, Coverage, Mean, Draws). Files saved before open as they did;
+  `Paths.from_saved` says they hold no paths. `Paths.to_frame(view)` also reads a tab by name ("Summary", "Draws"),
+  as other results' `to_frame` do; with no view it is the long form as before. No number changes.
+- **A slow comparison opened beside held saves says what it waits for.** Opening a project in Manual mode defers a
+  step that took 2 seconds or more when saved; a comparison of rounds deferred that way, which reads the store held
+  Save round steps write, said nothing about why it was waiting (it waited for them all the same). It now says it waits
+  for those steps, as a quicker one did. Nothing else changes: it still computes once the saves are run.
 - **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
   `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
   nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that
@@ -307,6 +840,14 @@
   (`backend_options={"model.switching_ar": False}`); it now says "4 AR lags". No numbers change.
 
 ### Plugins
+
+- **pymetrix-fiscal (unreleased):** `DSA.simulate`, `DSA(..., structure=)`, `DebtSimulation`, `Breaches`,
+  `FinancingLimit`, `DebtStructure` and `DebtBucket` (Added, above),
+  experimental; `DSA.simulate` needs the `Paths` of this release (draw IDs, status and weights, #24).
+- **pymetrix-macro raises its reason codes on any core it supports.** Its determinacy and steady-state errors go
+  through `pymetrix_macro._errors.model_error`, which passes `code=` and `details=` where the core's `ModelError`
+  takes them and otherwise sets them on the plain error, so a newer plugin on an older core still raises the
+  `ModelError` meant, with `code` and `details`, rather than a `TypeError`.
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
   `pip install "pymetrix[all]"` now installs it.
