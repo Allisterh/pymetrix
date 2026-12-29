@@ -295,10 +295,12 @@ def _ordered(y: np.ndarray, X: np.ndarray, names: list[str], family: Any) -> _Mo
     code = np.searchsorted(cats, y)
     if isinstance(family, OrderedLogit):
         cdf, ppf = expit, (lambda p: np.log(p / (1 - p)))
+        pdf = lambda z: expit(z) * expit(-z)  # noqa: E731
     elif isinstance(family, OrderedCLogLog):  # the minimum extreme-value distribution
         cdf, ppf = (lambda z: -np.expm1(-np.exp(z))), (lambda p: np.log(-np.log1p(-p)))
+        pdf = lambda z: np.exp(z - np.exp(z))  # noqa: E731
     else:
-        cdf, ppf = ndtr, sps.norm.ppf
+        cdf, ppf, pdf = ndtr, sps.norm.ppf, sps.norm.pdf
 
     def cuts(t: np.ndarray) -> np.ndarray:
         return t[k] + np.r_[0.0, np.cumsum(np.exp(t[k + 1:]))]
@@ -311,12 +313,34 @@ def _ordered(y: np.ndarray, X: np.ndarray, names: list[str], family: Any) -> _Mo
     def ll(t: np.ndarray) -> np.ndarray:
         return np.log(probs(t, {"X": X})[np.arange(len(y)), code])
 
+    rows, upper, lower = np.arange(len(y)), code < J - 1, code > 0  # the outcome's upper and lower cut points, if any
+    after = np.tril(np.ones((J - 1, J - 1)))  # after[j, m]: cut j moves with exp(theta[k + m]) for 1 <= m <= j
+
+    def score(t: np.ndarray) -> np.ndarray:
+        """Each row's derivative of log P(y) with respect to theta: P = F(c_y - xb) - F(c_(y-1) - xb), with each cut
+        point c_j = theta[k] + exp(theta[k + 1]) + ... + exp(theta[k + j]); zero where P is held at its floor."""
+        xb = X @ t[:k]
+        z = cuts(t)[None, :] - xb[:, None]  # (n, J - 1)
+        f = pdf(z)
+        hi = np.where(upper, f[rows, np.minimum(code, J - 2)], 0.0)  # the density at the outcome's upper cut
+        lo = np.where(lower, f[rows, np.maximum(code - 1, 0)], 0.0)  # and at its lower one
+        p = np.diff(np.column_stack([np.zeros(len(y)), cdf(z), np.ones(len(y))]), axis=1)[rows, code]
+        held = p < _TINY
+        p = np.where(held, 1.0, p)
+        by_cut = np.zeros((len(y), J - 1))  # d log P / d c_j
+        by_cut[rows[upper], code[upper]] = hi[upper] / p[upper]
+        by_cut[rows[lower], code[lower] - 1] = -lo[lower] / p[lower]
+        out = np.column_stack([((lo - hi) / p)[:, None] * X, by_cut.sum(axis=1),
+                               (by_cut @ after)[:, 1:] * np.exp(t[k + 1:])[None, :]])
+        out[held] = 0.0
+        return out
+
     shares = np.cumsum(np.bincount(code, minlength=J))[:-1] / len(y)
     c0 = ppf(np.clip(shares, 1e-6, 1 - 1e-6))
     start = np.r_[np.zeros(k), c0[0], np.log(np.maximum(np.diff(c0), 1e-3))]
     values = np.asarray(cats, float)
     return _Model(names + [f"cut{j}" for j in range(1, J)], start, ll, lambda t: np.r_[t[:k], cuts(t)], probs, {"X": X},
-                  {"X": names}, list(cats), fitted=lambda t: probs(t, {"X": X}) @ values)
+                  {"X": names}, list(cats), fitted=lambda t: probs(t, {"X": X}) @ values, score=score, score_in_fit=True)
 
 
 def _multinomial(y: np.ndarray, X: np.ndarray, names: list[str], family: Multinomial) -> _Model:

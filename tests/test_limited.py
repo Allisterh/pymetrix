@@ -361,3 +361,41 @@ def test_the_window_shows_marginal_effects_and_a_fit_saves(mroz, tmp_path):
     back = load_result(save_result(tobit, tmp_path / "tobit"))  # a saved result keeps its views
     saved = back.to_frame("Marginal effects")
     assert saved["effect"].to_numpy() == pytest.approx(tobit.marginal_effects().to_frame()["effect"].to_numpy(), rel=1e-10)
+
+
+@pytest.mark.reference("OrderedProbit", ref="hand formula", what="score; standard errors against a five-point Hessian of it",
+                       tol="1e-6 (score against finite differences), 1e-8 (s.e.)")
+@pytest.mark.parametrize("link", ["probit", "logit", "cloglog"])
+def test_ordered_score_and_standard_errors(link):
+    """The ordered models climb with their analytic score: d log P / d beta = (f(c_(y-1) - xb) - f(c_y - xb)) x / P, and
+    through each cut point c_j = theta_k + exp(theta_(k+1)) + ... + exp(theta_(k+j)) for the cut parameters. It equals
+    the log likelihood's finite-difference gradient, and the classic standard errors equal those of a five-point
+    (fourth-order) derivative of the score at the estimates."""
+    from pymetrix.estimation import OrderedCLogLog
+    from pymetrix.estimation.limited import build, covariance, maximise
+    from pymetrix.estimation.numdiff import jacobian
+
+    family = {"probit": OrderedProbit(), "logit": OrderedLogit(), "cloglog": OrderedCLogLog()}[link]
+    rng = np.random.default_rng(11)
+    n = 2000
+    X = np.column_stack([np.ones(n), rng.normal(size=(n, 2))])
+    y = np.digitize(0.8 * X[:, 1] - 0.5 * X[:, 2] + rng.logistic(size=n), [-1.0, 0.0, 1.2]).astype(float)
+    model = build(family, y, X, ["const", "a", "b"])
+    theta = model.start + rng.normal(scale=0.3, size=len(model.start))
+    numeric = jacobian(lambda t: np.atleast_1d(model.loglike(t).sum()), theta)[0]
+    assert model.score(theta).sum(axis=0) == pytest.approx(numeric, rel=1e-6, abs=1e-6)
+    w = np.ones(n)
+    est, _, _ = maximise(model.loglike, model.start, w, 100, 1e-10, model.score)
+    assert np.abs(model.score(est).sum(axis=0)).max() < 1e-6  # the score is zero at the estimates
+
+    def gradient(t):
+        return model.score(t).sum(axis=0)
+
+    H = np.empty((len(est), len(est)))
+    for i in range(len(est)):
+        e = np.zeros(len(est))
+        e[i] = 5e-4 * max(abs(est[i]), 0.1)
+        H[:, i] = (-gradient(est + 2 * e) + 8 * gradient(est + e) - 8 * gradient(est - e) + gradient(est - 2 * e)) / (12 * e[i])
+    want = np.sqrt(np.diag(np.linalg.inv(-(H + H.T) / 2)))
+    got = np.sqrt(np.diag(covariance("classic", model.loglike, est, w, [], score=model.score)))
+    assert got == pytest.approx(want, rel=1e-8)
