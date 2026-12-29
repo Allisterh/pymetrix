@@ -411,6 +411,7 @@
 
 ### Changed
 
+- The time-varying state-space filter behind state-space temporal disaggregation and the mixed-frequency models makes its rank-one updates without `np.outer`, in place: the same products, so the same likelihoods and estimates; the annual-target dynamic factor model's example fit takes 11.5 s instead of 14.6 s.
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
