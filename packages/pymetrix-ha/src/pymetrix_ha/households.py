@@ -20,6 +20,7 @@ from typing import Any
 
 import numpy as np
 
+from ._income import rouwenhorst_income
 from ._library import library
 
 __all__ = ["PARAMETERS", "one_asset", "one_asset_labor", "parameters", "two_asset"]
@@ -97,7 +98,7 @@ def income_grid(rho_e, sd_e, nE, amin, amax, nA):
     """Rouwenhorst's discretisation of log income and the asset grid (grids.agrid)."""
     from sequence_jacobian import grids
 
-    e_grid, _, Pi = grids.markov_rouwenhorst(rho=rho_e, sigma=sd_e, N=nE)
+    e_grid, _, Pi = rouwenhorst_income(rho_e, sd_e, nE)
     a_grid = grids.agrid(amin=amin, amax=amax, n=nA)
     return e_grid, Pi, a_grid
 
@@ -113,7 +114,7 @@ def labour_grid(rho_e, sd_e, nE, amin, amax, nA):
     notebook's make_grid)."""
     from sequence_jacobian import grids
 
-    e_grid, pi_e, Pi = grids.markov_rouwenhorst(rho=rho_e, sigma=sd_e, N=nE)
+    e_grid, pi_e, Pi = rouwenhorst_income(rho_e, sd_e, nE)
     a_grid = grids.agrid(amin=amin, amax=amax, n=nA)
     return e_grid, pi_e, Pi, a_grid
 
@@ -146,7 +147,7 @@ def two_asset_grids(bmax, amax, kmax, nB, nA, nK, nZ, rho_z, sigma_z):
     b_grid = grids.agrid(amax=bmax, n=nB)
     a_grid = grids.agrid(amax=amax, n=nA)
     k_grid = grids.agrid(amax=kmax, n=nK)[::-1].copy()
-    e_grid, _, Pi = grids.markov_rouwenhorst(rho=rho_z, sigma=sigma_z, N=nZ)
+    e_grid, _, Pi = rouwenhorst_income(rho_z, sigma_z, nZ)
     return b_grid, a_grid, k_grid, e_grid, Pi
 
 
