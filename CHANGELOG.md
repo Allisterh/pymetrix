@@ -183,31 +183,32 @@
   (Doornik, Arellano and Bond 2012; the published system column cannot be reproduced, the manual explains;
   xtabond2's output in Roodman 2009 is a second check, every coefficient to the digits printed), Greene's (2008)
   Poisson and negative binomial models for doctor visits in the German health care data (NB1, NB2 and his NBP with
-  the new `NegativeBinomial(form=...)`, and his NLOGIT output for the same data in his course slides, with the new
-  `ML(cov="opg")` for the negative binomials), and, in part, Hansen, McMahon and Prat's (2018) difference
-  regressions on how FOMC members spoke once the transcripts were to be published (`FixedEffects` with
-  Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts). **Against the reference software's
-  printed output:** Smets and Wouters (2007) against Dynare, Bai and Perron's (2003) breaks in the US real interest
-  rate against the authors' GAUSS program (every date, the sums of squares to eight decimals), the GARCH benchmark
-  on Bollerslev and Ghysels's DEM/GBP returns as rugarch and fGarch record it (five or more significant digits, with
-  the new `GARCH(start="sample")`), quantile regression on Engel's food-expenditure data against the output in
-  Koenker's quantreg vignette (every printed digit, with the new `Quantile(vcov="nid")`), Train and Croissant's
-  logit exercises against mlogit's output (the heating logits to the seventh decimal; the mixed logit within
-  simulation error, its Halton draws not being documented), and probit and logit of married women's labour force
-  participation on Mroz's (1987) data against Greene's NLOGIT output, partial effects included, and Heckman's (1979)
-  selection model for their hours of work against the same (the two steps to every printed digit; maximum likelihood
-  with the new `Heckman(cov="opg")`). **A sketch** (labelled as such, not a replication, since the paper does not
-  publish its tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey regressions on
-  central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes
-  Survey). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano
-  and Bond's two-step m2 (-0.416 against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the
-  printed values differ by a unit in the last decimal from those implied by the printed eigenvalues; everything else
-  in their Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its
-  readability tool or text, knowledge index or samples: each grade is within a quarter of a grade under one of two
-  sets of counters, and Table 1's coefficients have the published signs, two of them within 0.003; and Hansen,
-  McMahon and Prat's, whose counts were never released: the rebuilt sample is the paper's (19 members, 919
-  member-meetings against 920), six of the eight transparency coefficients and all eight on the PhD control have the
-  published signs, and the effects on words are about twice the paper's.
+  the new `NegativeBinomial(form=...)`, his Vuong statistic for NB2 against NB1 with the new `vuong()`, and his
+  NLOGIT output for the same data in his course slides, with the new `ML(cov="opg")` for the negative binomials),
+  and, in part, Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once the
+  transcripts were to be published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the Fed's
+  1989-1997 transcripts). **Against the reference software's printed output:** Smets and Wouters (2007) against
+  Dynare, Bai and Perron's (2003) breaks in the US real interest rate against the authors' GAUSS program (every
+  date, the sums of squares to eight decimals), the GARCH benchmark on Bollerslev and Ghysels's DEM/GBP returns as
+  rugarch and fGarch record it (five or more significant digits, with the new `GARCH(start="sample")`), quantile
+  regression on Engel's food-expenditure data against the output in Koenker's quantreg vignette (every printed
+  digit, with the new `Quantile(vcov="nid")`), Train and Croissant's logit exercises against mlogit's output (the
+  heating logits to the seventh decimal; the mixed logit within simulation error, its Halton draws not being
+  documented), and probit and logit of married women's labour force participation on Mroz's (1987) data against
+  Greene's NLOGIT output, partial effects included, and Heckman's (1979) selection model for their hours of work
+  against the same (the two steps to every printed digit; maximum likelihood with the new `Heckman(cov="opg")`). **A
+  sketch** (labelled as such, not a replication, since the paper does not publish its tools, text or samples) of
+  Haldane and McMahon's (2018) readability grades and survey regressions on central bank communication
+  (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes Survey). Documented differences:
+  the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano and Bond's two-step m2 (-0.416
+  against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the printed values differ by a unit
+  in the last decimal from those implied by the printed eigenvalues; everything else in their Tables 2 and 3 agrees
+  to the printed decimals), and Haldane and McMahon's, whose paper does not give its readability tool or text,
+  knowledge index or samples: each grade is within a quarter of a grade under one of two sets of counters, and Table
+  1's coefficients have the published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts
+  were never released: the rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the
+  eight transparency coefficients and all eight on the PhD control have the published signs, and the effects on
+  words are about twice the paper's.
 - **BHHH standard errors for the limited dependent variable models.** `ML(cov="opg")` now applies to the negative
   binomial, zero-inflated Poisson, ordered, multinomial and Tobit models, and `Heckman(estimator="ml", cov="opg")`
   to Heckman's: the inverse of the outer product of the scores, the standard errors NLOGIT reports. On Greene's
@@ -219,6 +220,18 @@
   `"nb2"`, is unchanged. **Estimate → Equation…** offers both as families beside the negative binomial (NB2), so
   projects saved before keep their steps as they were. NB1 is checked against statsmodels, and both against Greene's
   Table 2 and his NLOGIT output in the gallery.
+- **Vuong's test for non-nested models.** `vuong(fit1, fit2)` compares two models fitted by `ML()` that need not
+  nest, from each observation's log likelihood under each: the Poisson, logit, probit, complementary log-log and the
+  limited dependent variable families (negative binomial, zero-inflated Poisson, ordered, multinomial, Tobit), with
+  Vuong's AIC and BIC corrections as options. **Test → Non-nested tests (J, Cox, Vuong)…** offers it beside the J
+  and Cox tests. Checked against statsmodels' log likelihoods, and against Greene's (2008) NB2-NB1 statistic, -1.63,
+  in the gallery.
+- **Limited dependent variable models fit up to twenty times faster.** After its quasi-Newton search, `ML()` refined
+  the negative binomial, zero-inflated Poisson, ordered, multinomial, Tobit and Heckman likelihoods with Newton
+  steps until a step was below 1e-10, which numerical derivatives cannot reach, so it took the full 100 steps, each
+  with a fresh Hessian. It now stops once a step promises less than the log likelihood's rounding error. The
+  estimates are unchanged (within about 1e-7 of a standard error on the German health care data); a negative
+  binomial on 14,000 observations takes 8 seconds where it took two to three minutes.
 - **The gallery's fetched-data entries run weekly.** Ten replication entries whose data may not be kept in the
   repository skip in the everyday test runs; a new workflow, `replication-data` (Mondays and on demand; it reads the
   repository and nothing more), fetches their data with `examples/replications/fetch_data.py`, caches it between

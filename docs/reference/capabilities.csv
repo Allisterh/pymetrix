@@ -155,6 +155,7 @@ Single equations & tests,RollingFit,class,pymetrix,
 Single equations & tests,selection_stability,function,pymetrix,yes
 Single equations & tests,shapley_r2,function,pymetrix,yes
 Single equations & tests,specification_grid,function,pymetrix,yes
+Single equations & tests,vuong,function,pymetrix,yes
 Single equations & tests,Wald,class,tests registry (pymetrix),
 Single equations & tests,White,class,tests registry (pymetrix),
 Single equations & tests,Windows,class,pymetrix,
@@ -170,7 +171,7 @@ Single equations & tests,FitRolling,dialog,Estimate → Rolling or recursive…,
 Single equations & tests,GeneralToSpecific,dialog,Estimate → General to specific (GETS)…,
 Single equations & tests,Hausman,dialog,Test → Hausman (compare two fits)…,
 Single equations & tests,LassoStability,dialog,Estimate → Selection stability…,
-Single equations & tests,NonNestedTest,dialog,"Test → Non-nested tests (J, Cox)…",
+Single equations & tests,NonNestedTest,dialog,"Test → Non-nested tests (J, Cox, Vuong)…",
 Single equations & tests,OmittedVariablesTest,dialog,Test → Omitted variables (add regressors)…,
 Single equations & tests,QuantileProcessPlot,dialog,Estimate → Quantile process…,
 Single equations & tests,RunTest,dialog,Test → Run test…,

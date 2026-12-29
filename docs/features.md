@@ -211,7 +211,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | --- | --- | --- | --- |
 | Tests: Wald, Breusch-Godfrey (LM and F), Breusch-Pagan, White, ARCH, Ljung-Box, RESET, Chow, Jarque-Bera, LR | `fit.test(...)` | stable | *Specification and diagnostic tests* |
 | The omitted-variables test (EViews' `testadd`) | `omitted_variables`; Test → Omitted variables (add regressors)… | beta | *Specification and diagnostic tests* |
-| Non-nested tests (J, Cox) | Test → Non-nested tests (J, Cox)… | beta | [guide](guide.md#ar1-errors-multiplicative-heteroskedasticity-frontiers-and-non-nested-tests) |
+| Non-nested tests (J, Cox, Vuong) | Test → Non-nested tests (J, Cox, Vuong)… | beta | [guide](guide.md#ar1-errors-multiplicative-heteroskedasticity-frontiers-and-non-nested-tests) |
 | Structural breaks at unknown dates: Quandt-Andrews, Bai-Perron | `fit.test("quandt_andrews")`, `bai_perron` | beta | [guide](guide.md#structural-breaks-at-unknown-dates) |
 | General-to-specific selection and indicator saturation | `gets`, `isat`; Estimate → Model selection | experimental | *General-to-specific selection and indicator saturation* |
 | Specification sensitivity and the specification curve | `specification_grid`; Estimate → Model selection → Specification sensitivity… | experimental | *Specification sensitivity and the specification curve* |

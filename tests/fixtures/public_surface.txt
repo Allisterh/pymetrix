@@ -2374,6 +2374,7 @@ pymetrix.treatment_effect function (data, outcome, treatment, controls, estimand
 pymetrix.tune_learner function (formula, data, method, grid, span=None, where=None, score='auto', cv='expanding', draws=50, block=None, seed=0, held_out=4)
 pymetrix.usage_summary function ()
 pymetrix.varma function (data, variables, p=1, q=1, span=None)
+pymetrix.vuong function (fit1, fit2, correction='none')
 pymetrix.weekly_to_monthly function (data, when=None, names=None, how='mean', partial='separate', lags=None, calendar=None, suffix='_mtd')
 pymetrix.with_chain_linked function (data, name, values, prices=(), *, quantities=(), previous_year_prices=(), method='annual-overlap', reference=None, components=False, year_start=None)
 pymetrix.with_contributions function (data, name, values, prices=(), *, quantities=(), previous_year_prices=(), method='fisher', year_start=None, change='period')
@@ -2896,6 +2897,7 @@ pymetrix.treatment_effect function (data, outcome, treatment, controls, estimand
 pymetrix.tune_learner function (formula, data, method, grid, span=None, where=None, score='auto', cv='expanding', draws=50, block=None, seed=0, held_out=4)
 pymetrix.usage_summary function ()
 pymetrix.varma function (data, variables, p=1, q=1, span=None)
+pymetrix.vuong function (fit1, fit2, correction='none')
 pymetrix.weekly_to_monthly function (data, when=None, names=None, how='mean', partial='separate', lags=None, calendar=None, suffix='_mtd')
 pymetrix.with_chain_linked function (data, name, values, prices=(), *, quantities=(), previous_year_prices=(), method='annual-overlap', reference=None, components=False, year_start=None)
 pymetrix.with_contributions function (data, name, values, prices=(), *, quantities=(), previous_year_prices=(), method='fisher', year_start=None, change='period')
@@ -3318,6 +3320,7 @@ pymetrix.estimation.marginal_effects function (fit, at='average', alpha=0.05, da
 pymetrix.estimation.ols function (y, X, cov='classic', constant=True, weights=None, clusters=None, hac_lags=None, hac_correction=True, missing='drop', names=None)
 pymetrix.estimation.predictive_margins function (fit, at='average', alpha=0.05, data=None, atmeans=False, contrast=False)
 pymetrix.estimation.quantile_process function (eq, data, quantiles=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9), span=None, vcov='robust', alpha=0.1)
+pymetrix.estimation.vuong function (fit1, fit2, correction='none')
 pymetrix.statespace.FittedStateSpace class (model, params, values, matrices, kalman, filtered, smoothed, predicted, y, index, stats=..., provenance=None, axes=None)
 pymetrix.statespace.KalmanOutput class (a_pred, P_pred, a_filt, P_filt, v, F, loglike_t, burn)
 pymetrix.statespace.KalmanOutput.loglike property

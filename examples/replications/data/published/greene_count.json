@@ -262,6 +262,10 @@
       "standard_errors": {
         "P": "0.02293"
       }
+    },
+    "vuong": {
+      "nb2_against_nb1": "-1.63",
+      "where": "the text of section 3: Vuong's statistic (eq. 2-16, m_i = ln L_i(NB2) - ln L_i(NB1)) for the NB2 and NB1 columns of Table 2, negative favouring NB1, inside the inconclusive region"
     }
   },
   "econometrics_i": {
