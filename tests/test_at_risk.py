@@ -285,6 +285,21 @@ def test_the_measures_by_period(gar):
         gar.bands(1)
 
 
+@pytest.mark.parametrize("dist", [Predictive("skewt", (1.0, 2.0, -1.5, 5.0)), Predictive("skewt", (-0.5, 0.7, 3.0, 2.2)),
+                                  Predictive("skewnormal", (0.3, 1.4, -2.0)), Predictive("normal", (2.0, 0.8)),
+                                  Predictive("interpolated", (), (0.05, 0.25, 0.5, 0.75, 0.95), (-1.0, 0.5, 1.0, 1.8, 4.0))],
+                         ids=["skewt", "skewt heavy", "skewnormal", "normal", "interpolated"])
+def test_the_entropies_scalar_density_is_the_distributions(dist):
+    """The relative entropies' quadrature reads each density through a scalar function with its constants worked out
+    once; it is ``Predictive.pdf`` to rounding, in both tails, at the interpolated fit's knots and between them."""
+    from pymetrix.quantile_risk import _scalar_density
+
+    y = np.concatenate([dist.quantile(np.linspace(1e-6, 1 - 1e-6, 401)), dist.values, [-30.0, 30.0]])
+    pdf = _scalar_density(dist)
+    got = np.array([pdf(float(v)) for v in y])
+    assert np.allclose(got, dist.pdf(y), rtol=1e-12, atol=1e-300)
+
+
 def test_targets_tails_fits_and_matched_levels():
     data = _data(T=90)
     y = data.frame["g"]
