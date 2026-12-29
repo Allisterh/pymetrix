@@ -336,7 +336,7 @@ class FittedInequality:
             raise SpecificationError(f"points is a whole number, 2 or more, not {points!r}")
         F = np.linspace(0, 1, int(points))
         return pd.DataFrame({"population share": F, "share of total": np.interp(F, self.curve["population share"],
-                                                                                 self.curve["share of total"])})
+                                                                                 self.curve["share of total"])}).rename_axis("point")
 
     def to_frame(self, view: str | None = None) -> pd.DataFrame:
         """The measures: estimate, standard error and interval."""
@@ -443,7 +443,7 @@ def inequality(data: Dataset, series: str, weights: str | None = None, epsilon: 
             rows[name] = [est, se, lo, hi]
         F, L = _lorenz(x, w)
     table = pd.DataFrame(rows, index=["estimate", "std err", "lower", "upper"]).T.rename_axis("measure")
-    curve = pd.DataFrame({"population share": F, "share of total": L})
+    curve = pd.DataFrame({"population share": F, "share of total": L}).rename_axis("point")
     design = ("units resampled" if not cluster else f"clusters ({cluster}) resampled" +
               (f" within strata ({strata}), Rao-Wu rescaled" if strata else ""))
     spec = {"series": series, "weights": weights, "epsilon": [float(e) for e in epsilon], "top": [float(p) for p in top],
