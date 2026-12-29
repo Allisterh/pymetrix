@@ -10,6 +10,10 @@ name: live providers
 # Without it those checks are skipped (shown as skipped, not failed). Reading FRED and one ALFRED vintage use the key
 # too (FRED's web service); the anonymous downloads are checked on their own, FRED's refusal shown as skipped.
 #
+# The bis-sweep group goes through every BIS dataflow (checks/live/bis_sweep.py): its structure, a series that has
+# data, found one dimension at a time by SDMX availability queries, and that series' last observations, read through
+# pymetrix. It names each dataflow that fails and the step it stopped at.
+#
 # The replications group rebuilds published at-risk results from FRED and the Federal Reserve Board's data
 # (checks/live/replications.py); it needs FRED_API_KEY too.
 #
@@ -33,13 +37,13 @@ jobs:
   check:
     name: ${{ matrix.group }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.group == 'bis-sweep' && 60 || 20 }}  # the BIS sweep makes a few hundred small requests
     continue-on-error: false
     strategy:
       fail-fast: false  # every provider is checked, whichever fails
       matrix:
         # the groups of checks/live/providers.py (python checks/live/run.py list), in the same order
-        group: [fred, worldbank, ecb, estat, oecd, imf, bis, spc, abs, bbk, ilo, unsd, dbnomics, canada, philly, ons, rates, emerging, replications]
+        group: [fred, worldbank, ecb, estat, oecd, imf, bis, spc, abs, bbk, ilo, unsd, dbnomics, canada, philly, ons, rates, emerging, bis-sweep, replications]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
