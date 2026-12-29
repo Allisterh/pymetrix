@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-652 checks of 311 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
+654 checks of 312 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -410,6 +410,8 @@ Each row is one test that checks an estimator or function against something outs
 | `OrderedLogit` | statsmodels OrderedModel | coefficients, cut points, standard errors | 1e-4 | `tests/test_limited.py::test_ordered_models_match_statsmodels` |  |
 | `OrderedProbit` | statsmodels OrderedModel | coefficients, cut points, standard errors | 1e-4 | `tests/test_limited.py::test_ordered_models_match_statsmodels` |  |
 | `osr` | grid search | optimal coefficients and loss | 3e-3 | `packages/pymetrix-macro/tests/test_policy.py::test_optimal_simple_rules_match_a_grid_search` |  |
+| `PanelNegativeBinomial` | Stata's printed output: [XT] xtnbreg, Release 19, Example 1 (fixed effects) | Conditional fixed-effects negative binomial (Hausman, Hall and Griliches) with an exposure: log likelihood, incidence-rate ratios and their standard errors, and the Wald test | half a unit in the last printed digit; the rate ratio and standard errors that or 5e-6 relative; the constant 2e-5 and its standard error 5e-5 (Stata stops short of the maximum) | `tests/test_replication_xtnbreg_airacc.py::test_fixed_effects` |  |
+| `PanelNegativeBinomial` | Stata's printed output: [XT] xtnbreg, Release 19, Example 1 (random effects) | Beta random-effects negative binomial (Hausman, Hall and Griliches) with an exposure: log likelihood, incidence-rate ratios and their standard errors, r, s, their logs, and the Wald test | half a unit in the last printed digit; rate ratios, standard errors, r, s and their logs that or 5e-6 relative | `tests/test_replication_xtnbreg_airacc.py::test_random_effects` |  |
 | `PanelPoisson` | Stata's printed output: [XT] xtpoisson, Release 19, Example 1 (fixed effects) | Conditional fixed-effects Poisson with an exposure, ship accidents: log likelihood, incidence-rate ratios and their standard errors, and the Wald test | half a unit in the last printed digit | `tests/test_replication_xtpoisson_ships.py::test_fixed_effects` |  |
 | `PanelPoisson` | Stata's printed output: [XT] xtpoisson, Release 19, Example 1 (random effects) | Gamma random-effects Poisson with an exposure, ship accidents: log likelihood, incidence-rate ratios and their standard errors, alpha, ln(alpha) and the Wald test | half a unit in the last printed digit | `tests/test_replication_xtpoisson_ships.py::test_random_effects` |  |
 | `partially_linear` | Robinson's estimator by hand, and recovery | coefficients | 1e-12 | `tests/test_nonparametric.py::test_partially_linear` |  |

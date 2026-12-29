@@ -37,6 +37,7 @@ from .families import (
     OrderedLogit,
     OrderedProbit,
     OrderedCLogLog,
+    PanelNegativeBinomial,
     PanelPoisson,
     Poisson,
     Probit,
@@ -51,7 +52,7 @@ if TYPE_CHECKING:
     from .equation import Equation
     from .fitted import FittedEquation
 
-LIMITED = (NegativeBinomial, PanelPoisson, ZeroInflatedPoisson, OrderedLogit, OrderedProbit, Multinomial, Tobit, OrderedCLogLog)
+LIMITED = (NegativeBinomial, PanelPoisson, PanelNegativeBinomial, ZeroInflatedPoisson, OrderedLogit, OrderedProbit, Multinomial, Tobit, OrderedCLogLog)
 ORDERED = (OrderedLogit, OrderedProbit, OrderedCLogLog)
 _TINY = 1e-300
 
@@ -179,6 +180,82 @@ def _panel_poisson(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.nd
 
     start = np.r_[_poisson_start(y, X), np.log(0.5)]
     return _Model(names + ["alpha"], start, ll_random, lambda t: np.r_[t[:k], np.exp(t[k])], mu, inputs, {"X": names},
+                  score=score_random)
+
+
+def _panel_negbin(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.ndarray, effects: str,
+                  offset: np.ndarray | None = None) -> _Model:
+    """Hausman, Hall and Griliches's (1984) negative binomials, with l_it = exp(x_it b + offset), n_i and L_i the
+    entity's sums of y and l. Every row has sum_t [log G(l_it + y_it) - log G(l_it) - log G(y_it + 1)]; the entity
+    adds, spread over its rows as in ``_panel_poisson``: fixed effects, log G(L_i) + log G(n_i + 1) - log G(L_i + n_i)
+    (its counts given their total); random effects, with 1 / (1 + delta_i) ~ Beta(r, s), log G(r + s) + log G(r + L_i)
+    + log G(s + n_i) - log G(r) - log G(s) - log G(r + s + L_i + n_i)."""
+    if np.any(y < 0) or not np.allclose(y, np.round(y)):
+        raise SpecificationError("the panel negative binomial needs a non-negative count dependent variable")
+    k = X.shape[1]
+    G = int(groups.max()) + 1 if len(groups) else 0
+    size = np.bincount(groups, minlength=G).astype(float)
+    total = np.bincount(groups, weights=y, minlength=G)
+    rows = size[groups]
+    off = np.zeros(len(y)) if offset is None else np.asarray(offset, float)
+    inputs = {"X": X, "offset": off}
+
+    def shape(t: np.ndarray, inp: Mapping[str, np.ndarray]) -> np.ndarray:
+        return np.exp(np.clip(inp["X"] @ t[:k] + inp.get("offset", 0.0), -700, 700))
+
+    def parts(t: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        lam = np.maximum(shape(t, inputs), _TINY)
+        own = gammaln(lam + y) - gammaln(lam) - gammaln(y + 1)
+        return lam, own, np.bincount(groups, weights=lam, minlength=G)
+
+    def own_score(lam: np.ndarray) -> np.ndarray:  # d own / d b, (n, k)
+        return ((digamma(lam + y) - digamma(lam)) * lam)[:, None] * X
+
+    def entity_sum(lam: np.ndarray) -> np.ndarray:  # sum_t l_it x_it, each entity's, on its rows
+        sums = np.zeros((G, k))
+        np.add.at(sums, groups, lam[:, None] * X)
+        return sums[groups]
+
+    start = _poisson_start(y, X)
+    if effects == "fixed":
+        def ll(t: np.ndarray) -> np.ndarray:
+            _, own, L = parts(t)
+            entity = gammaln(L) + gammaln(total + 1) - gammaln(L + total)
+            return own + entity[groups] / rows
+
+        def score(t: np.ndarray) -> np.ndarray:
+            lam, _, L = parts(t)
+            return own_score(lam) + ((digamma(L) - digamma(L + total))[groups] / rows)[:, None] * entity_sum(lam)
+
+        def fitted(t: np.ndarray) -> np.ndarray:  # E[y_it | n_i] = n_i l_it / L_i
+            lam, _, L = parts(t)
+            return total[groups] * lam / L[groups]
+
+        return _Model(list(names), start, ll, lambda t: np.asarray(t, float), shape, inputs, {"X": names},
+                      fitted=fitted, score=score)
+
+    def ll_random(t: np.ndarray) -> np.ndarray:
+        _, own, L = parts(t)
+        r, s = np.exp(np.clip(t[k], -30, 30)), np.exp(np.clip(t[k + 1], -30, 30))
+        entity = (gammaln(r + s) + gammaln(r + L) + gammaln(s + total) - gammaln(r) - gammaln(s)
+                  - gammaln(r + s + L + total))
+        return own + entity[groups] / rows
+
+    def score_random(t: np.ndarray) -> np.ndarray:
+        lam, _, L = parts(t)
+        r, s = np.exp(np.clip(t[k], -30, 30)), np.exp(np.clip(t[k + 1], -30, 30))
+        last = digamma(r + s + L + total)
+        slopes = own_score(lam) + ((digamma(r + L) - last)[groups] / rows)[:, None] * entity_sum(lam)
+        d_r = r * (digamma(r + s) + digamma(r + L) - digamma(r) - last)
+        d_s = s * (digamma(r + s) + digamma(s + total) - digamma(s) - last)
+        return np.column_stack([slopes, d_r[groups] / rows, d_s[groups] / rows])
+
+    def mean(t: np.ndarray, inp: Mapping[str, np.ndarray]) -> np.ndarray:
+        r, s = np.exp(t[k]), np.exp(t[k + 1])  # E[delta] = s / (r - 1), finite for r > 1
+        return shape(t, inp) * (s / (r - 1) if r > 1 else np.nan)
+
+    return _Model(names + ["r", "s"], np.r_[start, np.log(2.0), np.log(1.0)], ll_random,
+                  lambda t: np.r_[t[:k], np.exp(t[k]), np.exp(t[k + 1])], mean, inputs, {"X": names},
                   score=score_random)
 
 
@@ -332,6 +409,10 @@ def build(family: Any, y: np.ndarray, X: np.ndarray, names: list[str], Z: np.nda
         if groups is None:
             raise SpecificationError("the panel Poisson needs each observation's entity")
         return _panel_poisson(y, X, names, groups, family.effects, offset)
+    if isinstance(family, PanelNegativeBinomial):
+        if groups is None:
+            raise SpecificationError("the panel negative binomial needs each observation's entity")
+        return _panel_negbin(y, X, names, groups, family.effects, offset)
     if isinstance(family, NegativeBinomial):
         return _negbin(y, X, names, family.form)
     if isinstance(family, ZeroInflatedPoisson):
@@ -427,7 +508,7 @@ def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np
     those of the entities' scores, white being clustered by entity. With an analytic ``score`` (each row's), the
     Hessian is its numerical derivative: a likelihood built from differences of large log-gamma terms keeps rounding
     errors near 1e-13 that a second difference with small steps magnifies (the panel Poisson's standard errors moved
-    at 1e-6), where its scores are accurate."""
+    at 1e-6, the panel negative binomial's at 2e-5), where their scores are accurate."""
     if score is not None:
         H = jacobian(lambda t: (w[:, None] * score(t)).sum(axis=0), theta)
         H = (H + H.T) / 2
@@ -511,7 +592,7 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
         d_w = d.w
     units = offset = None
     panel_notes: list[str] = []
-    if isinstance(family, PanelPoisson):
+    if isinstance(family, (PanelPoisson, PanelNegativeBinomial)):
         y, X, names, index, units, offset, panel_notes = _panel_sample(family, eq, data, y, X, names, index, d_w)
     w = d_w if d_w is not None else np.ones(len(y))
     model = build(family, y, X, names, Z, z_names, units, offset)
@@ -524,6 +605,10 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
     if isinstance(family, PanelPoisson) and family.effects == "fixed":
         ll0 = float(np.sum(_panel_poisson(y, np.zeros((len(y), 0)), [], units, "fixed", offset).loglike(np.zeros(0))))
         null_k = 0
+    elif isinstance(family, PanelNegativeBinomial) and family.effects == "fixed":
+        null = _panel_negbin(y, np.ones((len(y), 1)), ["const"], units, "fixed", offset)
+        _, ll0, _ = maximise(null.loglike, null.start, w, method.max_iter, method.tol)
+        null_k = 1
     else:
         null = _null_model(family, y, units, offset)
         _, ll0, _ = maximise(null.loglike, null.start, w, method.max_iter, method.tol, null.score if null.score_in_fit else None)
@@ -571,16 +656,18 @@ def _exposure(family: Any, eq: Equation, data: Dataset) -> pd.Series | None:
     return np.log(values.where(values > 0))
 
 
-def _panel_sample(family: PanelPoisson, eq: Equation, data: Dataset, y: np.ndarray, X: np.ndarray, names: list[str],
+def _panel_sample(family: PanelPoisson | PanelNegativeBinomial, eq: Equation, data: Dataset, y: np.ndarray, X: np.ndarray, names: list[str],
                   index: pd.Index, weights: np.ndarray | None
                   ) -> tuple[np.ndarray, np.ndarray, list[str], pd.Index, np.ndarray, np.ndarray | None, list[str]]:
-    """The rows a panel Poisson is estimated on and each one's entity (0, 1, ...). With fixed effects, entities with
-    one row or with every count zero add nothing to the conditional likelihood and are left out, as is the constant;
-    a regressor that does not vary within any entity cannot be estimated and is refused."""
+    """The rows a panel count model is estimated on and each one's entity (0, 1, ...). With fixed effects, entities
+    with one row or with every count zero add nothing to the conditional likelihood and are left out; the Poisson's
+    constant goes too, and a regressor that does not vary within any entity cannot be estimated and is refused (the
+    negative binomial of Hausman, Hall and Griliches keeps both)."""
+    what = "panel Poisson" if isinstance(family, PanelPoisson) else "panel negative binomial"
     if getattr(data, "kind", None) != "panel" or not isinstance(index, pd.MultiIndex):
-        raise SpecificationError("the panel Poisson needs a panel dataset (an entity axis and a time axis)")
+        raise SpecificationError(f"the {what} needs a panel dataset (an entity axis and a time axis)")
     if weights is not None:
-        raise SpecificationError("the panel Poisson takes no weights")
+        raise SpecificationError(f"the {what} takes no weights")
     notes: list[str] = []
     exposure = _exposure(family, eq, data)
     offset = None
@@ -603,6 +690,14 @@ def _panel_sample(family: PanelPoisson, eq: Equation, data: Dataset, y: np.ndarr
         offset = offset[keep] if offset is not None else None
         if not len(y):
             raise SpecificationError("no entity has more than one observation and a count above zero")
+    if isinstance(family, PanelNegativeBinomial):
+        notes.insert(0, {"fixed": "Negative binomial with fixed effects on the dispersion (Hausman, Hall and "
+                                  "Griliches): conditional on each entity's total; the constant and regressors that do not "
+                                  "vary within an entity stay; the fitted values are E[y | the entity's total].",
+                         "random": "Negative binomial with random effects on the dispersion (Hausman, Hall and "
+                                   "Griliches): 1 / (1 + delta) ~ Beta(r, s); the fitted values are E[y] = exp(x b) s / "
+                                   "(r - 1)."}[family.effects])
+    elif family.effects == "fixed":
         G = codes.max() + 1
         means = np.zeros((G, X.shape[1]))
         np.add.at(means, codes, X)
@@ -625,7 +720,7 @@ def _panel_sample(family: PanelPoisson, eq: Equation, data: Dataset, y: np.ndarr
 
 def _null_model(family: Any, y: np.ndarray, groups: np.ndarray | None = None, offset: np.ndarray | None = None) -> _Model:
     one = np.ones((len(y), 1))
-    if isinstance(family, PanelPoisson):
+    if isinstance(family, (PanelPoisson, PanelNegativeBinomial)):
         return build(family, y, one, ["const"], groups=groups, offset=offset)
     if isinstance(family, ZeroInflatedPoisson):
         return build(family, y, one, ["const"], one, ["const"])
@@ -712,6 +807,9 @@ def _refuse_fixed_effects(fit: FittedEquation, what: str) -> None:
     if isinstance(family, PanelPoisson) and family.effects == "fixed":
         raise SpecificationError(f"{what} need each entity's effect, which a fixed-effects Poisson conditions out: the "
                                  "coefficients are themselves the effects on log E[y] (exp(b) - 1 the proportional change)")
+    if isinstance(family, PanelNegativeBinomial) and family.effects == "fixed":
+        raise SpecificationError(f"{what} need each entity's dispersion, which this fixed-effects negative binomial "
+                                 "conditions out")
 
 
 # -- marginal effects ------------------------------------------------------------------------------------------------

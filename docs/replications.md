@@ -7,21 +7,22 @@ asserts the same numbers within a stated tolerance on every change, offline. The
 [validation register](reference/validation-register.md).
 
 Two kinds of reference are used, and each row says which. Most entries compare against tables published in a paper,
-book or manual. Eight compare against the printed output of the reference software for the method, where that output
+book or manual. Nine compare against the printed output of the reference software for the method, where that output
 is the accepted benchmark or the only complete printed record (Dynare for Smets and Wouters; Bai and Perron's own
 GAUSS program; the GARCH benchmark as rugarch and fGarch record it; quantreg, mlogit and NLOGIT as their authors
-print them; Stata's xtpoisson as its manual prints it): those check that pymetrix computes what the established
-program computes, not that it matches a paper.
+print them; Stata's xtpoisson and xtnbreg as their manuals print them): those check that pymetrix computes what the
+established program computes, not that it matches a paper.
 
-**Run weekly against fetched data.** Eleven entries cannot keep their data in the repository (a licence that does
+**Run weekly against fetched data.** Twelve entries cannot keep their data in the repository (a licence that does
 not allow it, none stated, or too large), so their tests skip in the everyday test runs: Smets and Wouters, Haldane
 and McMahon (the sketch), Hansen, McMahon and Prat, Arellano and Bond, Blundell and Bond, the GARCH benchmark, Train
 and Croissant, Greene's two on Mroz's data (probit and logit; Heckman's selection model), Greene's count models, and
-Stata's xtpoisson example. The `replication-data` workflow (`.github/workflows/replication-data.yml`, Mondays and on
-demand) fetches their data with `examples/replications/fetch_data.py`, as the notebooks do, and runs their tests
-against it. A source that is down leaves its entry's tests skipped, with the reason in the run's summary; a file
-pinned by SHA-256 that comes back different fails the run. `python examples/replications/fetch_data.py --list` gives
-each entry's sources and pins, and a local run of the script fetches them all.
+Stata's xtpoisson and xtnbreg examples. The `replication-data` workflow (`.github/workflows/replication-data.yml`,
+Mondays and on demand) fetches their data with `examples/replications/fetch_data.py`, as the notebooks do, and runs
+their tests against it. A source that is down leaves its entry's tests skipped, with the reason in the run's
+summary; a file pinned by SHA-256 that comes back different fails the run.
+`python examples/replications/fetch_data.py --list` gives each entry's sources and pins, and a local run of the
+script fetches them all.
 
 A result that does not match is recorded as a documented difference, with its cause, rather than tuned away. An entry
 labelled **Sketch** is not a replication: the paper does not publish what a replication would need (its tools, text,
@@ -49,6 +50,7 @@ comes.
 | [Greene: Heckman's selection model on Mroz (1987)](../examples/replications/greene_heckman.ipynb) | Software output (NLOGIT) | weekly, data fetched | Two steps to every printed digit; maximum likelihood to a unit ([details](#greene-heckman)) |
 | [Greene (2008): count models for doctor visits](../examples/replications/greene_count.ipynb) | Published table; NLOGIT output | weekly, data fetched | Table 2 to a unit (two misprints noted); NLOGIT's output to half a unit; Vuong's -1.63; a Murphy-Topel two-step ([details](#greene-count)) |
 | [Stata's xtpoisson: panel Poisson models of ship accidents](../examples/replications/xtpoisson_ships.ipynb) | Software output (Stata) | weekly, data fetched | Both models' log likelihoods, rate ratios, standard errors and Wald tests to the printed digits ([details](#xtpoisson-ships)) |
+| [Stata's xtnbreg: panel negative binomial models of airline incidents](../examples/replications/xtnbreg_airacc.ipynb) | Software output (Stata) | weekly, data fetched | Both models' log likelihoods and Wald tests to the printed digits, rate ratios and standard errors to 5e-6; one documented difference: Stata stops short of the maximum in the fixed-effects constant ([details](#xtnbreg-airacc)) |
 | [**Sketch:** Haldane and McMahon (2018): central bank communication](../examples/replications/haldane_mcmahon_2018.ipynb) | Sketch (no published inputs) | weekly, data fetched | Grades within a quarter of a grade; Table 1's signs as published ([details](#haldane-mcmahon-2018)) |
 | [Hansen, McMahon and Prat (2018): transparency at the FOMC](../examples/replications/hansen_mcmahon_prat_2018.ipynb) | Published table, in part | weekly, data fetched | Partial: the sample as published; six of eight transparency coefficients with the published sign ([details](#hansen-mcmahon-prat-2018)) |
 
@@ -245,6 +247,16 @@ Each entry's method in pymetrix, its data and the full account of how close it c
 **How close.** Against Stata's printed output (program output; Stata Longitudinal-Data/Panel-Data Reference Manual, Release 19): for the gamma random-effects and the conditional fixed-effects Poisson, the log likelihoods, the incidence-rate ratios, alpha and ln(alpha), the Wald tests and every standard error to half a unit in the last printed digit. The likelihood ratio test of alpha = 0 is not compared: it needs a pooled Poisson with an exposure, which `Poisson()` does not take.
 
 [The notebook, with its results](../examples/replications/xtpoisson_ships.ipynb).
+
+### Stata's xtnbreg manual, Example 1: Hausman, Hall and Griliches's (1984) random- and fixed-effects negative binomials on airline incidents {#xtnbreg-airacc}
+
+**Method in pymetrix.** `Equation(..., family=PanelNegativeBinomial(effects="random", exposure="pmiles"))` and `effects="fixed"`, with `ML()`; `wald`.
+
+**Data.** Stata Press's `airacc.dta`, fictional data (no stated licence to redistribute), **fetched by the notebook**; the test is skipped without it.
+
+**How close.** Against Stata's printed output (program output; Stata Longitudinal-Data/Panel-Data Reference Manual, Release 19): the log likelihoods and the Wald tests to half a unit in the last printed digit; the incidence-rate ratios, their standard errors, and the random effects' r, s and their logs to that or 5e-6 relative, since the likelihood is flat in the constant and the dispersion and Stata stops a little short of its maximum. One documented difference: the fixed-effects constant, where Stata's printed estimate has a score of 1.6e-5 and one Newton step from it reaches pymetrix's (rate ratio .0329030 against .0329025; its standard error moves by 4e-5). pymetrix's standard errors agree with an exact Hessian to 1e-8. The likelihood ratio test against the pooled negative binomial is not compared: it needs an exposure in `NegativeBinomial()`, which it does not take.
+
+[The notebook, with its results](../examples/replications/xtnbreg_airacc.ipynb).
 
 ### Sketch: Haldane and McMahon (2018), central bank communication and the public {#haldane-mcmahon-2018}
 

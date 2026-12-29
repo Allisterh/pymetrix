@@ -246,6 +246,7 @@ Panels & microeconometrics,nested_logit,function,pymetrix,yes
 Panels & microeconometrics,OrderedCLogLog,class,pymetrix,yes
 Panels & microeconometrics,OrderedLogit,class,pymetrix,yes
 Panels & microeconometrics,OrderedProbit,class,pymetrix,yes
+Panels & microeconometrics,PanelNegativeBinomial,class,pymetrix,yes
 Panels & microeconometrics,PanelPoisson,class,pymetrix,yes
 Panels & microeconometrics,Pedroni,class,tests registry (pymetrix),
 Panels & microeconometrics,Poisson,class,pymetrix,yes
