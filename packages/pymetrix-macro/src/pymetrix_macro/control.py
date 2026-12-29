@@ -47,6 +47,7 @@ from pymetrix.errors import SpecificationError
 from pymetrix.expr import evaluate
 from pymetrix.output import Table
 from pymetrix import ModelError
+from ._beta import maturity
 
 __all__ = ["OptimalControl", "optimal_control"]
 
@@ -209,6 +210,7 @@ class _Problem:
             S[u][pos] = X[j]
 
 
+@maturity("experimental")
 @api("pymetrix:optimal_control")
 def optimal_control(model: Any, data: Any, span: Any, instruments: Sequence[str], loss: Mapping[str, float],
                     desired: Mapping[str, Any] | None = None, control: Any = None, discount: float = 1.0,

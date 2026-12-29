@@ -22,12 +22,17 @@ import pandas as pd
 from scipy import stats
 
 from pymetrix import Dataset, Equation, toolkit
-from pymetrix.adapters import backend, require
 from pymetrix.commands import Command, command
 from pymetrix.errors import SpecificationError
-from pymetrix.forms import Widget
+from pymetrix.extension import PluginInfo, Widget, plugin_context, register, require
 from pymetrix.metadata import Provenance
-from pymetrix.plugins import PluginInfo, plugin_context, register
+
+
+def backend(module: str) -> str:
+    """``"statsmodels 0.14.4"``: the library and its version, for the provenance record."""
+    from importlib.metadata import version
+
+    return f"{module} {version(module)}"
 
 # -- who provides these extensions -------------------------------------------------------------
 

@@ -761,7 +761,7 @@ template and a formula template:
 data = data.with_each("gdp cons inv", "{x}_g", "100*d(log({x}))")   # gdp_g, cons_g, inv_g
 data = data.with_each("ip_*", "{1}_growth", "100*dlog({x})")         # ip_us -> us_growth, ip_de -> de_growth
 data = data.with_each("*_sa", "{x}_r", "{x} / cpi * 100", derived=True)
-from pymetrix.data.each import preview_each
+from pymetrix.data import preview_each
 preview_each(data, "ip_*", "{1}_growth", "100*dlog({x})")   # the rows and their checks; nothing made
 ```
 
@@ -4544,7 +4544,7 @@ tvar.summary(); tvar.regime_table(); tvar.test(draws=500)   # the threshold, eac
 bilinear(data, "y")                                         # y_t = mu + phi y_{t-1} + b y_{t-1} e_{t-1} + e_t
 fit = varma(data, ["gy", "pi"], p=1, q=1); fit.irf(20).plot()
 Equation("d ~ x", family=Logit()).fit(data, method=ML(optimizer="bhhh", cov="opg"))
-Equation("d ~ a + b*x^c", params=["a", "b", "c"], family=Logit()).fit(data, method=ML(start={"c": 1}))  # a nonlinear index
+Equation("d ~ a + b*x^c", params=["a", "b", "c"], family=Logit()).fit(data, method=ML(start_params={"c": 1}))  # a nonlinear index
 ```
 
 In the finance plugin, `mgarch(data, [...], model="deco")` gives every pair the same dynamic correlation (Engle and
@@ -4844,7 +4844,7 @@ public-domain datasets, or pymetrix's own simulations.
 
 ```python
 euler = Equation("1 ~ beta * (c / c[-1])^(-gamma) * R", params=["beta", "gamma"])
-fit = euler.fit(data, method=GMM(instruments=["c[-1]/c[-2]", "R[-1]"], cov="hac", start={"beta": 0.95, "gamma": 1}))
+fit = euler.fit(data, method=GMM(instruments=["c[-1]/c[-2]", "R[-1]"], cov="hac", start_params={"beta": 0.95, "gamma": 1}))
 fit.stats["J"], fit.stats["J_pvalue"]                       # Hansen's test of the over-identifying restrictions
 Equation("y ~ x + w").fit(data, method=GMM(instruments=["w", "z1", "z2"]))   # linear: two-step efficient IV-GMM
 ```
@@ -4863,7 +4863,7 @@ def moments(p, d):                                          # each row's contrib
     u = p["beta"] * (d.c / d.c.shift(1)) ** -p["gamma"] * d.R - 1
     return pd.DataFrame({"u": u, "u_c1": u * d.c.shift(1) / d.c.shift(2), "u_r1": u * d.R.shift(1)})
 
-fit = MomentGMM(moments, start={"beta": 0.95, "gamma": 1.0}, cov="hac").fit(data)   # steps, weights as GMM's
+fit = MomentGMM(moments, start_params={"beta": 0.95, "gamma": 1.0}, cov="hac").fit(data)   # steps, weights as GMM's
 fit.summary(); fit.J, fit.stats["J_pvalue"]; fit.contributions               # the moments at the estimates
 ```
 
@@ -7526,7 +7526,7 @@ wrapper, with a worked example in `examples/custom_wrapper.py`.
 workspace, lay out its own menu, dock a panel and add a report template (1.2):
 
 ```python
-from pymetrix.plugins import register
+from pymetrix.extension import register
 from pymetrix.extension import AppPanel, MenuLayout, Workspace   # plain classes: no window or Qt needed to register
 
 register("workspaces", Workspace("risk", "Risk", ("Risk",), ("Objects", "History", "Risk monitor"), ("ValueAtRisk",), "market risk"))
@@ -7564,7 +7564,7 @@ MCP server alike:
 
 ```python
 from pymetrix.extension import SessionObserver
-from pymetrix.plugins import register
+from pymetrix.extension import register
 
 def handle(event):                  # a SessionEvent
     if event.kind == "step":        # also "failed", "cancelled", "undone", "removed", "opened", "saving"
@@ -7653,7 +7653,10 @@ names that stay put as pymetrix changes:
   (`writes_files = True`)
 - (API 1.24) `@maturity("beta")`: a function's or recorded call's maturity tier (stable, beta or experimental), as a
   class declares its own with `maturity: ClassVar[str]`; `help()` shows it, and a recorded call writes it into its
-  result's provenance (`Provenance.maturity`)
+  result's provenance (`Provenance.maturity`). A plugin states its package's tier once, `__maturity__ = "beta"` in
+  its top-level module, which its public names without one of their own take (no API version needed: an older
+  pymetrix ignores it); its dialogs and settings classes still declare their own. A plugin that supports a pymetrix
+  before 1.24 imports `maturity` and `positional` with a fallback, as the first-party plugins' `_beta.py` does
 - (API 1.24) `@positional(n)`: the arguments a public function takes by position (default: those without a default);
   passing one of the rest by position warns `DeprecationWarning` until 0.2 makes them keyword-only. Recorded calls
   (`@api`) are checked without it, their methods taking what they work on, their data and span by position

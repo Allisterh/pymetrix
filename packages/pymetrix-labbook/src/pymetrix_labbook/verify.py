@@ -60,6 +60,7 @@ from typing import Any
 
 from ._archive import open_project
 from .chain import Chain
+from ._beta import positional
 from .recorder import (COEFFICIENTS, DATA_VALUES, FILE, KEY, OUTPUTS, SAMPLE, UNCERTAINTY, fingerprint_parts,
                        saved_history_fingerprint)
 
@@ -550,6 +551,7 @@ def _manifest(result: Verification, chain: Chain, session: Any) -> None:
                                                "replayed"))
 
 
+@positional()
 def verify(path: str | Path, replay: bool = True, trust: bool | None = None,
            sources: Mapping[str, str | Path] | Iterable[str | Path] | None = None) -> Verification:
     """Check a project's lab book (see the module docstring). ``trust`` is passed to ``load_project`` for the replay:

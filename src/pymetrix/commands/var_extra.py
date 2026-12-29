@@ -62,7 +62,7 @@ class FitBVARSV(_CallCommand):
     recursively, in the order the series are listed.
     """
 
-    maturity: ClassVar[str] = "beta"
+    maturity: ClassVar[str] = "experimental"  # BVARSV is (docs/features.md)
     topics: ClassVar[tuple[str, ...]] = ("large-and-switching-vars", "bayesian-var", "var")
 
     variables: Annotated[str, Widget("series", depends_on="data", multiple=True, ordered=True,
@@ -112,7 +112,7 @@ class FitMSVAR(_CallCommand):
     responses within a regime, as if it lasted.
     """
 
-    maturity: ClassVar[str] = "beta"
+    maturity: ClassVar[str] = "experimental"  # MSVAR is (docs/features.md)
     topics: ClassVar[tuple[str, ...]] = ("large-and-switching-vars", "markov-switching", "var")
 
     variables: Annotated[str, Widget("series", depends_on="data", multiple=True, ordered=True, help="the VAR's series; the first orders the regimes")]

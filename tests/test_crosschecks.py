@@ -47,7 +47,7 @@ def test_nonlinear_least_squares_against_scipy():
     x = rng.uniform(0, 3, 150)
     y = 2.0 + 1.5 * np.exp(0.6 * x) + rng.normal(scale=0.3, size=150)
     data = Dataset.from_frame(pd.DataFrame({"i": range(150), "x": x, "y": y}), entity="i")
-    ours = Equation("y ~ a + b*exp(c*x)", params=["a", "b", "c"]).fit(data, method=OLS(start={"a": 1, "b": 1, "c": 0.5}))
+    ours = Equation("y ~ a + b*exp(c*x)", params=["a", "b", "c"]).fit(data, method=OLS(start_params={"a": 1, "b": 1, "c": 0.5}))
     popt, pcov = curve_fit(lambda x, a, b, c: a + b * np.exp(c * x), x, y, p0=[1, 1, 0.5])
     assert np.allclose(ours.params.values, popt, rtol=1e-6)
     assert np.allclose(ours.params.se, np.sqrt(np.diag(pcov)), rtol=1e-4)
