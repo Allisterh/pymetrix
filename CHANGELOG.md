@@ -465,6 +465,7 @@
 - **`Dataset.to_freq` counts each period's sub-periods in one step**, instead of building a `pd.period_range` for every
   converted period. The result is the same; nowcast backtests, tracking and news, which convert the monthly data on
   every day they look at, are about 1.3 times faster (a bridge backtest over 2019-24: 19.5 to 15.0 s).
+- Nowcast backtests work out each dataset's release days once per run instead of on every day, and `as_of` hides unreleased values for all series in one step. The data as known on each day, and so the backtest's scores and paths, are unchanged; the bridge backtest example runs in 16.8 s instead of 19.5 s.
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
   imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the
