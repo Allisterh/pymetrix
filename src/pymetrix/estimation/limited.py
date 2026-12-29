@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 import numpy as np
 import pandas as pd
 from scipy import optimize
-from scipy.special import expit, gammaln, log_ndtr, logsumexp, ndtr
+from scipy.special import digamma, expit, gammaln, log_ndtr, logsumexp, ndtr
 
 from pymetrix._lazy import stats as sps
 
@@ -37,6 +37,7 @@ from .families import (
     OrderedLogit,
     OrderedProbit,
     OrderedCLogLog,
+    PanelPoisson,
     Poisson,
     Probit,
     Tobit,
@@ -50,7 +51,7 @@ if TYPE_CHECKING:
     from .equation import Equation
     from .fitted import FittedEquation
 
-LIMITED = (NegativeBinomial, ZeroInflatedPoisson, OrderedLogit, OrderedProbit, Multinomial, Tobit, OrderedCLogLog)
+LIMITED = (NegativeBinomial, PanelPoisson, ZeroInflatedPoisson, OrderedLogit, OrderedProbit, Multinomial, Tobit, OrderedCLogLog)
 ORDERED = (OrderedLogit, OrderedProbit, OrderedCLogLog)
 _TINY = 1e-300
 
@@ -68,6 +69,9 @@ class _Model:
     input_names: dict[str, list[str]]
     categories: list[float] = field(default_factory=list)  # ordered and multinomial outcomes
     fitted: Callable[[np.ndarray], np.ndarray] | None = None  # in-sample fitted values (default: the response)
+    # each row's analytic score (n, p) with respect to theta, where the model has one: the covariance then
+    # differentiates it rather than the log likelihood twice (see ``covariance``)
+    score: Callable[[np.ndarray], np.ndarray] | None = None
 
 
 def _label(v: float) -> str:
@@ -101,6 +105,78 @@ def _negbin(y: np.ndarray, X: np.ndarray, names: list[str], form: str = "nb2") -
         return _Model(names + ["alpha", "P"], np.r_[start, 1.5], ll, lambda t: np.r_[t[:k], np.exp(t[k]), t[k + 1]], mu,
                       {"X": X}, {"X": names})
     return _Model(names + ["alpha"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mu, {"X": X}, {"X": names})
+
+
+def _panel_poisson(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.ndarray, effects: str,
+                   offset: np.ndarray | None = None) -> _Model:
+    """Poisson counts with an entity effect u_i multiplying the mean. Each entity's log likelihood is spread over its
+    rows (its terms that are not one row's, divided equally), so the rows sum to the entity's; the covariance sums
+    the scores by entity (``units``).
+
+    Fixed effects (Hausman, Hall and Griliches 1984): given the entity's total n_i, its counts are multinomial with
+    probabilities p_it = exp(x_it b) / sum_s exp(x_is b). Random effects: u_i gamma with mean 1 and variance alpha,
+    theta = 1 / alpha: log G(theta + n_i) - log G(theta) + theta log theta - (theta + n_i) log(theta + L_i)
+    + sum_t (y_it log l_it - log y_it!), with l_it = exp(x_it b) and L_i their sum."""
+    if np.any(y < 0) or not np.allclose(y, np.round(y)):
+        raise SpecificationError("the panel Poisson needs a non-negative count dependent variable")
+    k = X.shape[1]
+    G = int(groups.max()) + 1 if len(groups) else 0
+    size = np.bincount(groups, minlength=G).astype(float)
+    total = np.bincount(groups, weights=y, minlength=G)
+    rows = size[groups]
+    off = np.zeros(len(y)) if offset is None else np.asarray(offset, float)
+    inputs = {"X": X, "offset": off}
+
+    def mu(t: np.ndarray, inp: Mapping[str, np.ndarray]) -> np.ndarray:
+        return np.exp(np.clip(inp["X"] @ t[:k] + inp.get("offset", 0.0), -700, 700))
+
+    if effects == "fixed":
+        constant = (gammaln(total + 1))[groups] / rows - gammaln(y + 1)
+
+        def ll(t: np.ndarray) -> np.ndarray:
+            eta = np.clip(X @ t[:k] + off, -700, 700)
+            top = np.full(G, -np.inf)
+            np.maximum.at(top, groups, eta)
+            log_sum = top + np.log(np.bincount(groups, weights=np.exp(eta - top[groups]), minlength=G))
+            return y * (eta - log_sum[groups]) + constant
+
+        def fitted(t: np.ndarray) -> np.ndarray:  # E[y_it | n_i] = n_i p_it, the mean with the entity's effect estimated
+            eta = X @ t[:k] + off
+            e = np.exp(eta - eta.max())
+            return total[groups] * e / np.bincount(groups, weights=e, minlength=G)[groups]
+
+        def score(t: np.ndarray) -> np.ndarray:  # y_it (x_it - sum_s p_is x_is)
+            p = fitted(t) / np.where(total > 0, total, 1.0)[groups]
+            means = np.zeros((G, k))
+            np.add.at(means, groups, p[:, None] * X)
+            return y[:, None] * (X - means[groups])
+
+        return _Model(list(names), _poisson_start(y, X), ll, lambda t: np.asarray(t, float), mu, inputs, {"X": names},
+                      fitted=fitted, score=score)
+
+    def ll_random(t: np.ndarray) -> np.ndarray:
+        eta = np.clip(X @ t[:k] + off, -700, 700)
+        theta = np.exp(-np.clip(t[k], -30, 30))
+        lam = np.bincount(groups, weights=np.exp(eta), minlength=G)
+        entity = (gammaln(theta + total) - gammaln(theta) + theta * np.log(theta)
+                  - (theta + total) * np.log(theta + lam))
+        return y * eta - gammaln(y + 1) + entity[groups] / rows
+
+    def score_random(t: np.ndarray) -> np.ndarray:  # theta's derivative times d theta / d log alpha = -theta
+        eta = np.clip(X @ t[:k] + off, -700, 700)
+        theta = np.exp(-np.clip(t[k], -30, 30))
+        lam = np.exp(eta)
+        L = np.bincount(groups, weights=lam, minlength=G)
+        sums = np.zeros((G, k))
+        np.add.at(sums, groups, lam[:, None] * X)
+        slopes = y[:, None] * X - (((theta + total) / (theta + L))[groups] / rows)[:, None] * sums[groups]
+        d_theta = (digamma(theta + total) - digamma(theta) + np.log(theta) + 1 - np.log(theta + L)
+                   - (theta + total) / (theta + L))
+        return np.column_stack([slopes, -theta * d_theta[groups] / rows])
+
+    start = np.r_[_poisson_start(y, X), np.log(0.5)]
+    return _Model(names + ["alpha"], start, ll_random, lambda t: np.r_[t[:k], np.exp(t[k])], mu, inputs, {"X": names},
+                  score=score_random)
 
 
 def _zip(y: np.ndarray, X: np.ndarray, names: list[str], Z: np.ndarray, z_names: list[str]) -> _Model:
@@ -240,7 +316,11 @@ def _poisson_start(y: np.ndarray, X: np.ndarray) -> np.ndarray:
 
 
 def build(family: Any, y: np.ndarray, X: np.ndarray, names: list[str], Z: np.ndarray | None = None,
-          z_names: list[str] | None = None) -> _Model:
+          z_names: list[str] | None = None, groups: np.ndarray | None = None, offset: np.ndarray | None = None) -> _Model:
+    if isinstance(family, PanelPoisson):
+        if groups is None:
+            raise SpecificationError("the panel Poisson needs each observation's entity")
+        return _panel_poisson(y, X, names, groups, family.effects, offset)
     if isinstance(family, NegativeBinomial):
         return _negbin(y, X, names, family.form)
     if isinstance(family, ZeroInflatedPoisson):
@@ -314,20 +394,34 @@ def maximise(loglike: Callable[[np.ndarray], np.ndarray], start: np.ndarray, w: 
 
 
 def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np.ndarray, w: np.ndarray,
-               groups: list[np.ndarray], frequency: bool = False) -> np.ndarray:
+               groups: list[np.ndarray], frequency: bool = False, units: np.ndarray | None = None,
+               score: Callable[[np.ndarray], np.ndarray] | None = None) -> np.ndarray:
     """``classic``: inverse of minus the Hessian; ``white``: the sandwich; ``opg``: the inverse of the scores' outer
     product (BHHH, as NLOGIT reports); ``Cluster(...)``: scores summed by group.
     With ``frequency`` weights the sandwich's meat is the replicated observations' sum of w s s' (as in
     ``estimation.ml``); otherwise (sampling weights, or none) that of the weighted scores, (w s)(w s)'. Clustered
-    covariances sum the rows' w s by group under either kind."""
-    H = hessian(lambda t: float(np.sum(w * loglike(t))), theta)
+    covariances sum the rows' w s by group under either kind. ``units`` (each row's entity, for a likelihood whose
+    independent contributions are entities, not rows): the scores are summed by entity first, so opg and white are
+    those of the entities' scores, white being clustered by entity. With an analytic ``score`` (each row's), the
+    Hessian is its numerical derivative: a likelihood built from differences of large log-gamma terms keeps rounding
+    errors near 1e-13 that a second difference with small steps magnifies (the panel Poisson's standard errors moved
+    at 1e-6), where its scores are accurate."""
+    if score is not None:
+        H = jacobian(lambda t: (w[:, None] * score(t)).sum(axis=0), theta)
+        H = (H + H.T) / 2
+    else:
+        H = hessian(lambda t: float(np.sum(w * loglike(t))), theta)
     try:
         inv_info = np.linalg.inv(-H)
     except np.linalg.LinAlgError:
         raise SpecificationError("the information matrix is singular (perfect prediction, or collinear regressors?)") from None
     if kind == "classic":
         return inv_info
-    S = jacobian(lambda t: w * loglike(t), theta)  # (n, p): each observation's score
+    S = w[:, None] * score(theta) if score is not None else jacobian(lambda t: w * loglike(t), theta)  # (n, p)
+    if units is not None:
+        summed = np.zeros((int(units.max()) + 1, S.shape[1]))
+        np.add.at(summed, units, S)
+        S, w = summed, np.ones(len(summed))
     if kind == "opg":
         from .ml import score_outer
 
@@ -393,14 +487,24 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
         d_w = d.w[rows] if d.w is not None else None
     else:
         d_w = d.w
+    units = offset = None
+    panel_notes: list[str] = []
+    if isinstance(family, PanelPoisson):
+        y, X, names, index, units, offset, panel_notes = _panel_sample(family, eq, data, y, X, names, index, d_w)
     w = d_w if d_w is not None else np.ones(len(y))
-    model = build(family, y, X, names, Z, z_names)
+    model = build(family, y, X, names, Z, z_names, units, offset)
     theta, ll, iterations = maximise(model.loglike, model.start, w, method.max_iter, method.tol)
     frequency = d_w is not None and getattr(method, "weight_kind", "sampling") == "frequency"
-    cov_internal = covariance(method.cov, model.loglike, theta, w, cov_groups(method.cov, data, index), frequency)
+    cov_internal = covariance(method.cov, model.loglike, theta, w, cov_groups(method.cov, data, index), frequency, units,
+                              model.score)
     values, cov = _reported(model, theta, cov_internal)
-    null = _null_model(family, y)
-    _, ll0, _ = maximise(null.loglike, null.start, w, method.max_iter, method.tol)
+    if isinstance(family, PanelPoisson) and family.effects == "fixed":
+        ll0 = float(np.sum(_panel_poisson(y, np.zeros((len(y), 0)), [], units, "fixed", offset).loglike(np.zeros(0))))
+        null_k = 0
+    else:
+        null = _null_model(family, y, units, offset)
+        _, ll0, _ = maximise(null.loglike, null.start, w, method.max_iter, method.tol)
+        null_k = len(null.start)
     n, p = len(y), len(theta)
     lr = 2 * (ll - ll0)
     fitted = model.fitted(theta) if model.fitted is not None else model.response(theta, model.inputs)
@@ -409,10 +513,12 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
     else:
         resid = y - fitted
     stats = {"nobs": float(n), "k": float(p), "loglike": float(ll), "ll_null": float(ll0), "pseudo_r2": float(1 - ll / ll0),
-             "lr": float(lr), "lr_pvalue": float(sps.chi2.sf(lr, p - len(null.start))), "aic": criteria.aic(ll, p),
+             "lr": float(lr), "lr_pvalue": float(sps.chi2.sf(lr, p - null_k)), "aic": criteria.aic(ll, p),
              "bic": criteria.bic(ll, p, n), "hq": criteria.hq(ll, p, n), "iterations": float(iterations)}
     weighted_criteria(stats, method, d_w)
-    notes = _notes(family, model, theta)
+    notes = [*_notes(family, model, theta), *panel_notes]
+    if units is not None:
+        stats["entities"] = float(units.max() + 1)
     return FittedEquation(
         equation=eq, params=point(model.names, values, cov), method=method,
         resid=pd.Series(resid, index=index, name="resid"), fitted=pd.Series(fitted, index=index, name="fitted"),
@@ -422,11 +528,82 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
         design=pd.DataFrame(model.inputs["X"], index=index, columns=model.input_names["X"]),
         weights=weights,
         extra={"converged": True, "notes": notes,
-               "limited": {"theta": theta, "cov": cov_internal, "y": y, "Z": Z, "z_names": z_names, "categories": model.categories}})
+               "limited": {"theta": theta, "cov": cov_internal, "y": y, "Z": Z, "z_names": z_names, "categories": model.categories,
+                           **({"groups": units, "offset": offset} if units is not None else {})}})
 
 
-def _null_model(family: Any, y: np.ndarray) -> _Model:
+def _exposure(family: Any, eq: Equation, data: Dataset) -> pd.Series | None:
+    """The log of a panel Poisson's exposure on every row of ``data`` (missing where it is missing or not positive),
+    or None without one."""
+    from ..expr import evaluate
+    from .equation import Equation as Eq
+
+    text = getattr(family, "exposure", "") or ""
+    if not text.strip():
+        return None
+    terms = [t for t in Eq(f"{eq.lhs} ~ {text}").terms if t.label != "const"]
+    if len(terms) != 1:
+        raise SpecificationError(f"exposure is one variable or expression, not {text!r}")
+    values = pd.Series(np.asarray(evaluate(terms[0].expr, data.lagged), float), index=data.frame.index)
+    return np.log(values.where(values > 0))
+
+
+def _panel_sample(family: PanelPoisson, eq: Equation, data: Dataset, y: np.ndarray, X: np.ndarray, names: list[str],
+                  index: pd.Index, weights: np.ndarray | None
+                  ) -> tuple[np.ndarray, np.ndarray, list[str], pd.Index, np.ndarray, np.ndarray | None, list[str]]:
+    """The rows a panel Poisson is estimated on and each one's entity (0, 1, ...). With fixed effects, entities with
+    one row or with every count zero add nothing to the conditional likelihood and are left out, as is the constant;
+    a regressor that does not vary within any entity cannot be estimated and is refused."""
+    if getattr(data, "kind", None) != "panel" or not isinstance(index, pd.MultiIndex):
+        raise SpecificationError("the panel Poisson needs a panel dataset (an entity axis and a time axis)")
+    if weights is not None:
+        raise SpecificationError("the panel Poisson takes no weights")
+    notes: list[str] = []
+    exposure = _exposure(family, eq, data)
+    offset = None
+    if exposure is not None:
+        offset = exposure.reindex(index).to_numpy(float)
+        known = np.isfinite(offset)
+        if not known.all():
+            notes.append(f"{int(np.sum(~known))} observations without a positive {family.exposure} are left out.")
+            y, X, index, offset = y[known], X[known], index[known], offset[known]
+    codes = pd.factorize(index.get_level_values(0))[0]
+    if family.effects == "fixed":
+        size = np.bincount(codes)
+        total = np.bincount(codes, weights=y)
+        keep = (size[codes] > 1) & (total[codes] > 0)
+        dropped = int(np.sum((size == 1) | (total == 0)))
+        if dropped:
+            notes.append(f"{dropped} entities with a single observation or only zero counts add nothing to the "
+                         f"conditional likelihood and are left out ({int(np.sum(~keep))} observations).")
+        y, X, index, codes = y[keep], X[keep], index[keep], pd.factorize(codes[keep])[0]
+        offset = offset[keep] if offset is not None else None
+        if not len(y):
+            raise SpecificationError("no entity has more than one observation and a count above zero")
+        G = codes.max() + 1
+        means = np.zeros((G, X.shape[1]))
+        np.add.at(means, codes, X)
+        means /= np.bincount(codes)[:, None]
+        varies = np.any(np.abs(X - means[codes]) > 1e-12 * (1 + np.abs(X)), axis=0)
+        fixed = [n for n, v in zip(names, varies) if not v and n != "const"]
+        if fixed:
+            raise SpecificationError(f"with fixed effects a regressor that does not vary within an entity cannot be "
+                                     f"estimated (the entity's effect absorbs it): {', '.join(fixed)}")
+        X, names = X[:, varies], [n for n, v in zip(names, varies) if v]
+        notes.insert(0, "Poisson with fixed effects (conditional likelihood): no constant, the entities' effects take "
+                        "its place; the fitted values are E[y | the entity's total].")
+    else:
+        notes.insert(0, "Poisson with gamma random effects: Var(u) = alpha; alpha = 0 is the pooled Poisson; "
+                        "the fitted values are E[y] = exp(x b).")
+    if offset is not None:
+        notes.append(f"Exposure: log({family.exposure}) enters the index with coefficient 1.")
+    return y, X, names, index, codes, offset, notes
+
+
+def _null_model(family: Any, y: np.ndarray, groups: np.ndarray | None = None, offset: np.ndarray | None = None) -> _Model:
     one = np.ones((len(y), 1))
+    if isinstance(family, PanelPoisson):
+        return build(family, y, one, ["const"], groups=groups, offset=offset)
     if isinstance(family, ZeroInflatedPoisson):
         return build(family, y, one, ["const"], one, ["const"])
     return build(family, y, one, ["const"])
@@ -453,7 +630,8 @@ def _notes(family: Any, model: _Model, theta: np.ndarray) -> list[str]:
 def _rebuild(fit: FittedEquation) -> tuple[_Model, np.ndarray, np.ndarray]:
     info = fit.extra["limited"]
     X = fit.design.to_numpy(float)
-    model = build(fit.equation.family, np.asarray(info["y"], float), X, list(fit.design.columns), info["Z"], info["z_names"])
+    model = build(fit.equation.family, np.asarray(info["y"], float), X, list(fit.design.columns), info["Z"], info["z_names"],
+                  info.get("groups"), info.get("offset"))
     return model, np.asarray(info["theta"], float), np.asarray(info["cov"], float)
 
 
@@ -478,13 +656,20 @@ def _inputs(fit: FittedEquation, data: Dataset) -> tuple[dict[str, np.ndarray], 
 
         family = fit.equation.family
         frames["Z"] = columns(Eq(f"{fit.equation.lhs} ~ {family.inflate or '1'}"), info["z_names"])
+    exposure = _exposure(fit.equation.family, fit.equation, data)
+    if exposure is not None:
+        frames["offset"] = exposure.to_frame()
     ok = np.logical_and.reduce([f.notna().all(axis=1).to_numpy() for f in frames.values()])
     index = data.frame.index[ok]
-    return {k: f.to_numpy(float)[ok] for k, f in frames.items()}, index
+    out = {k: f.to_numpy(float)[ok] for k, f in frames.items()}
+    if "offset" in out:
+        out["offset"] = out["offset"][:, 0]
+    return out, index
 
 
 def predict(fit: FittedEquation, data: Dataset, span: Any, kind: str) -> pd.Series | pd.DataFrame:
     """E[y] (counts, Tobit), the probabilities of each outcome (ordered, multinomial: a table), or the linear index."""
+    _refuse_fixed_effects(fit, "predictions")
     model, theta, _ = _rebuild(fit)
     inputs, index = _inputs(fit, data)
     mask = pd.Series(np.asarray(data.sample_mask(span)), index=data.frame.index).reindex(index).to_numpy(bool)
@@ -497,6 +682,13 @@ def predict(fit: FittedEquation, data: Dataset, span: Any, kind: str) -> pd.Seri
     if out.ndim == 2:
         return pd.DataFrame(out, index=index, columns=[f"P({_label(c)})" for c in model.categories])[mask]
     return pd.Series(out, index=index, name="predicted")[mask]
+
+
+def _refuse_fixed_effects(fit: FittedEquation, what: str) -> None:
+    family = fit.equation.family
+    if isinstance(family, PanelPoisson) and family.effects == "fixed":
+        raise SpecificationError(f"{what} need each entity's effect, which a fixed-effects Poisson conditions out: the "
+                                 "coefficients are themselves the effects on log E[y] (exp(b) - 1 the proportional change)")
 
 
 # -- marginal effects ------------------------------------------------------------------------------------------------

@@ -1,0 +1,49 @@
+{
+  "paper": "StataCorp, Stata Longitudinal-Data/Panel-Data Reference Manual, Release 19, xtpoisson (Fixed-effects, random-effects, and population-averaged Poisson models), Example 1, pp. 9-10; the data are McCullagh, P. and Nelder, J. A. (1989), Generalized Linear Models, 2nd ed., p. 205",
+  "where": "Stata's printed output (program output, transcribed from the manual's text): the number of accidents for five types of ship on four periods of construction and two of operation, months of service as the exposure; incidence-rate ratios (exp of the coefficients) with their standard errors (exp(b) times the coefficient's)",
+  "random": {
+    "command": "xtpoisson accident op_75_79 co_65_69 co_70_74 co_75_79, exp(service) irr",
+    "observations": "34",
+    "groups": "5",
+    "loglike": "-74.811217",
+    "wald": "50.90",
+    "irr": {
+      "op_75_79": "1.466305",
+      "co_65_69": "2.032543",
+      "co_70_74": "2.356853",
+      "co_75_79": "1.641913",
+      "_cons": ".0013724"
+    },
+    "irr_se": {
+      "op_75_79": ".1734005",
+      "co_65_69": ".304083",
+      "co_70_74": ".3999259",
+      "co_75_79": ".3811398",
+      "_cons": ".0002992"
+    },
+    "lnalpha": "-2.368406",
+    "lnalpha_se": ".8474597",
+    "alpha": ".0936298",
+    "alpha_se": ".0793475",
+    "not_compared": "The likelihood ratio test of alpha = 0 (chibar2 10.61) against the pooled Poisson with an exposure, which pymetrix's Poisson does not take"
+  },
+  "fixed": {
+    "command": "xtpoisson accident op_75_79 co_65_69 co_70_74 co_75_79, exp(service) irr fe",
+    "observations": "34",
+    "groups": "5",
+    "loglike": "-54.641859",
+    "wald": "48.44",
+    "irr": {
+      "op_75_79": "1.468831",
+      "co_65_69": "2.008002",
+      "co_70_74": "2.26693",
+      "co_75_79": "1.573695"
+    },
+    "irr_se": {
+      "op_75_79": ".1737218",
+      "co_65_69": ".3004803",
+      "co_70_74": ".384865",
+      "co_75_79": ".3669393"
+    }
+  }
+}

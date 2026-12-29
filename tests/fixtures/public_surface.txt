@@ -1451,6 +1451,8 @@ pymetrix.PanelMeanGroup class (method, y_name, names, params, cov, units, nobs=0
 pymetrix.PanelMeanGroup.se property
 pymetrix.PanelMeanGroup.summary method (self)
 pymetrix.PanelMeanGroup.to_frame method (self, view=None)
+pymetrix.PanelPoisson class (effects='fixed', exposure='')
+pymetrix.PanelPoisson.mean method (self, eta)
 pymetrix.Param class (name, label='', symbol=None, bounds=(-inf, inf), transform='none', start=None, prior=None, fixed=False)
 pymetrix.Param.limits property
 pymetrix.Param.merged method (self, other)
@@ -2577,6 +2579,7 @@ pymetrix.OrderedProbit class ()
 pymetrix.PCA class (variables, n=None, standardize=True)
 pymetrix.PLS class (components=2, folds=5, scale=True, max_iter=500, backend_options=...)
 pymetrix.PanelMeanGroup class (method, y_name, names, params, cov, units, nobs=0, provenance=None)
+pymetrix.PanelPoisson class (effects='fixed', exposure='')
 pymetrix.Param class (name, label='', symbol=None, bounds=(-inf, inf), transform='none', start=None, prior=None, fixed=False)
 pymetrix.Parameter class (name, value, status='calibrated', equation=None, se=None, spec=None)
 pymetrix.ParameterSet class (parameters=())
@@ -3293,6 +3296,7 @@ pymetrix.estimation.OLS class (cov='classic', hac_lags=None, start=None, hac_cor
 pymetrix.estimation.OrderedCLogLog class ()
 pymetrix.estimation.OrderedLogit class ()
 pymetrix.estimation.OrderedProbit class ()
+pymetrix.estimation.PanelPoisson class (effects='fixed', exposure='')
 pymetrix.estimation.Params other
 pymetrix.estimation.PointEstimate class (names, values, cov=None, aliases=None)
 pymetrix.estimation.Poisson class ()

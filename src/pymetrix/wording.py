@@ -1126,6 +1126,7 @@ CHOICE_LABELS: dict[str, dict[Any, str]] = {  # codes kept in scripts, words in 
     "family": {"gaussian": "Gaussian", "negative binomial": "negative binomial (NB2)",
                "negative binomial nb1": "negative binomial (NB1)", "negative binomial nbp": "negative binomial (NBP, P estimated)",
                "zero-inflated poisson": "zero-inflated Poisson",
+               "poisson fixed effects": "Poisson, fixed effects (panel)", "poisson random effects": "Poisson, random effects (panel)",
                "poisson": "Poisson", "t": "Student's t", "clayton": "Clayton", "gumbel": "Gumbel", "frank": "Frank", "joe": "Joe",
                "sjc": "symmetrised Joe-Clayton", "cloglog": "complementary log-log", "ordered cloglog": "ordered complementary log-log"},
     "margins": {"empirical": "empirical (ranks)", "t": "Student's t", "skewt": "skewed t", "fitted": "the copula's fitted margins"},

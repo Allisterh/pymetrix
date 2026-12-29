@@ -1633,6 +1633,96 @@ backcast["correct digits"] = -np.log10(abs(backcast["difference"]) / abs(backcas
 backcast"""),
 ], network=True)
 
+# -- Panel Poisson models: ship accidents against Stata's xtpoisson ----------------------------------------------
+
+notebook("xtpoisson_ships", "Panel Poisson models: ship accidents against Stata's xtpoisson", [
+    ("md", """\
+# Panel Poisson models: ship accidents against Stata's xtpoisson
+
+StataCorp, *Stata Longitudinal-Data/Panel-Data Reference Manual*, Release 19, xtpoisson, Example 1 (pp. 9-10). The
+data are McCullagh, P. and Nelder, J. A. (1989), *Generalized Linear Models*, 2nd ed., p. 205.
+
+The number of accidents to five types of cargo ship, by period of construction (1960-64, 1965-69, 1970-74,
+1975-79) and of operation (1960-74, 1975-79). The more months a type spent at sea, the more accidents it could
+have, so the months of service are the exposure: the expected count is proportional to them. Each type of ship is
+an entity of a panel, and its own accident-proneness an effect that multiplies the expected count. The manual fits
+two models of it. **Random effects**: the effect is drawn from a gamma distribution with mean 1 and variance alpha,
+independent of the regressors. **Fixed effects**: the effect is left free and conditioned out (Hausman, Hall and
+Griliches 1984): given a type's total accidents, how they fall across its cells is multinomial and does not depend
+on it. A constant cannot be estimated then, since the effect takes its place.
+
+**Reference.** Stata's printed output for both models, program output from the reference implementation, not a
+paper's table: `data/published/xtpoisson_ships.json`, transcribed from the manual. Stata prints incidence-rate
+ratios, exp(b), and their standard errors, exp(b) times the coefficients'.
+
+**Data.** Stata Press's `ships.dta`, which states no licence to redistribute it: **this notebook downloads it**
+(pinned by SHA-256, `stata_press.py`) into `~/.cache/pymetrix/replications/stata-press/`. The test
+(`tests/test_replication_xtpoisson_ships.py`) reads it from there and is skipped without it. pymetrix's panels need
+a time axis: each type's eight cells are numbered as the years 1961-1968, labels that neither model uses.
+
+**In pymetrix.** `Equation(..., family=PanelPoisson(effects="random", exposure="service"))` and
+`effects="fixed"`, fitted by `ML()`. The six cells with no service (ships built in 1975-79 could not sail in
+1960-74, and one type has none recorded in 1975-79) have no count and drop out, leaving Stata's 34 observations."""),
+    ("code", SETUP + """
+import stata_press
+
+stata_press.fetch("ships")
+ships = pmx.Dataset.from_frame(stata_press.ships(), entity="ship", time="cell")
+pub = published("xtpoisson_ships")
+formula = "accident ~ op_75_79 + co_65_69 + co_70_74 + co_75_79"
+slopes = "op_75_79 = 0, co_65_69 = 0, co_70_74 = 0, co_75_79 = 0"
+
+
+def as_printed(values):
+    return {name: float(text) for name, text in values.items()}
+
+
+def ratios(fit, names):
+    b, se = dict(zip(fit.params.names, fit.params.values)), dict(zip(fit.params.names, fit.params.se))
+    return ({n: np.exp(b[names.get(n, n)]) for n in names or b if names.get(n, n) in b},
+            {n: np.exp(b[names.get(n, n)]) * se[names.get(n, n)] for n in names or b if names.get(n, n) in b})
+
+
+pd.set_option("display.float_format", lambda v: f"{v:.10g}")"""),
+    ("md", """\
+**Random effects.** The log likelihood, the Wald test of the four slopes, the incidence-rate ratios with their
+standard errors, and alpha with its log: all agree to the digits Stata prints."""),
+    ("code", """\
+ref = pub["random"]
+random_fit = pmx.Equation(formula, family=pmx.PanelPoisson(effects="random", exposure="service")).fit(ships, method=pmx.ML())
+names = {n: "const" if n == "_cons" else n for n in ref["irr"]}
+irr, irr_se = ratios(random_fit, names)
+alpha, alpha_se = random_fit.params["alpha"], random_fit.params.se[-1]
+pd.concat({
+    "log likelihood": compare({"": float(ref["loglike"])}, {"": random_fit.stats["loglike"]}, label="Stata"),
+    "Wald chi2(4)": compare({"": float(ref["wald"])}, {"": random_fit.wald(slopes).statistic}, label="Stata"),
+    "IRR": compare(as_printed(ref["irr"]), irr, label="Stata"),
+    "IRR std. err.": compare(as_printed(ref["irr_se"]), irr_se, label="Stata"),
+    "alpha": compare(as_printed({"alpha": ref["alpha"], "lnalpha": ref["lnalpha"]}),
+                     {"alpha": alpha, "lnalpha": np.log(alpha)}, label="Stata"),
+    "std. err.": compare(as_printed({"alpha": ref["alpha_se"], "lnalpha": ref["lnalpha_se"]}),
+                         {"alpha": alpha_se, "lnalpha": alpha_se / alpha}, label="Stata")})"""),
+    ("md", """\
+Not compared: the manual's likelihood ratio test of alpha = 0 (10.61), against a pooled Poisson with the same
+exposure, which pymetrix's `Poisson()` does not take.
+
+**Fixed effects.** The conditional likelihood: no constant, and the same comparison."""),
+    ("code", """\
+ref = pub["fixed"]
+fixed_fit = pmx.Equation(formula, family=pmx.PanelPoisson(effects="fixed", exposure="service")).fit(ships, method=pmx.ML())
+irr, irr_se = ratios(fixed_fit, {n: n for n in ref["irr"]})
+pd.concat({
+    "log likelihood": compare({"": float(ref["loglike"])}, {"": fixed_fit.stats["loglike"]}, label="Stata"),
+    "Wald chi2(4)": compare({"": float(ref["wald"])}, {"": fixed_fit.wald(slopes).statistic}, label="Stata"),
+    "IRR": compare(as_printed(ref["irr"]), irr, label="Stata"),
+    "IRR std. err.": compare(as_printed(ref["irr_se"]), irr_se, label="Stata")})"""),
+    ("md", """\
+The two models' ratios are close. The summary of the fixed-effects fit says what was estimated and how; its
+"constant only" log likelihood, at no slopes, is the first iteration's in Stata's log (-80.738973):"""),
+    ("code", """\
+print(fixed_fit.summary())"""),
+], network=True)
+
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]
     nb = nbformat.v4.new_notebook()
