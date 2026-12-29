@@ -450,8 +450,9 @@
   sampler behind both (`pymetrix.tvpvar.ffbs`) takes each stochastic-volatility draw (one state, one series) in plain
   floats rather than 1 x 1 matrix calls, and computes the backward pass's gains and Cholesky factors for every period
   at once, since they do not depend on the draws. The arithmetic and the normals drawn are the same, so for a given
-  seed every draw is unchanged to the last bit: `BVARSV(...).fit(draws=500, burn=250)` on three series and 200
-  quarters went from 9.3 to 1.2 s, `TVPVAR(...).fit(draws=300, burn=150)` from 10.5 to 3.6 s.
+  seed every draw is unchanged: to the last bit with OpenBLAS (Linux), and to rounding on macOS, whose Accelerate
+  library rounds the old 1 x 1 matrix calls differently from plain floats. `BVARSV(...).fit(draws=500, burn=250)`
+  on three series and 200 quarters went from 9.3 to 1.2 s, `TVPVAR(...).fit(draws=300, burn=150)` from 10.5 to 3.6 s.
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
   imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the

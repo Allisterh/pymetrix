@@ -66,7 +66,9 @@ def _ffbs_by_period(y, Z, H, Q, a0, P0, rng, c=None):
                                              (1, 4, 80, False), (3, 21, 60, True), (2, 3, 1, False)])
 def test_ffbs_draws_exactly_as_the_period_by_period_recursions(n, k, T, offset):
     """The scalar path (one state, one series: each volatility draw) and the stacked backward pass give the same
-    draws, to the last bit, and leave the generator in the same state."""
+    draws and leave the generator in the same state: the stacked pass to the last bit; the scalar path to rounding,
+    since its plain floats are bit for bit the 1 x 1 matrix calls only where the linear algebra library rounds them
+    as floats do (OpenBLAS: it is exact there; macOS's Accelerate: not)."""
     rng = np.random.default_rng(7)
     y = rng.normal(size=(T, n))
     Z = rng.normal(size=(T, n, k)) if k > 1 or n > 1 else np.full((T, 1, 1), 2.0)
@@ -76,7 +78,11 @@ def test_ffbs_draws_exactly_as_the_period_by_period_recursions(n, k, T, offset):
     c = rng.normal(size=(T, n)) if offset else None
     first, second = np.random.default_rng(11), np.random.default_rng(11)
     for _ in range(3):  # successive draws, as a Gibbs sampler takes them
-        assert np.array_equal(tv.ffbs(y, Z, H, Q, a0, P0, first, c), _ffbs_by_period(y, Z, H, Q, a0, P0, second, c))
+        got, want = tv.ffbs(y, Z, H, Q, a0, P0, first, c), _ffbs_by_period(y, Z, H, Q, a0, P0, second, c)
+        if k == 1 and n == 1:
+            np.testing.assert_allclose(got, want, rtol=1e-11, atol=1e-13)
+        else:
+            assert np.array_equal(got, want)
     assert first.standard_normal() == second.standard_normal()
 
 
