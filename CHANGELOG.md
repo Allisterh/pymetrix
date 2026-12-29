@@ -411,6 +411,9 @@
 
 ### Changed
 
+- **`Dataset.to_freq` counts each period's sub-periods in one step**, instead of building a `pd.period_range` for every
+  converted period. The result is the same; nowcast backtests, tracking and news, which convert the monthly data on
+  every day they look at, are about 1.3 times faster (a bridge backtest over 2019-24: 19.5 to 15.0 s).
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'

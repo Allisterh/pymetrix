@@ -1290,8 +1290,7 @@ class Dataset:
             out = out.where(_weeks_covered(numeric, keys, old, out.index))
         else:
             counts = grouped.count()
-            expected = np.array([len(pd.period_range(p.start_time, p.end_time, freq=old.freq)) for p in target])
-            out = out.where(counts.to_numpy() >= expected[:, None])
+            out = out.where(counts.to_numpy() >= _periods_within(pd.PeriodIndex(target), old.freq)[:, None])
         axes = tuple(TimeAxis(t.name, out.index.get_level_values(t.name).freqstr, t.calendar) if a is t else a for a in self.axes)
         return Dataset(out, axes, self._static(), meta=self.meta)
 
@@ -2046,6 +2045,12 @@ class Dataset:
             for c in common
         }
         return Dataset(frame, self.axes, variables, meta=self.meta)
+
+
+def _periods_within(target: pd.PeriodIndex, freq: Any) -> np.ndarray:
+    """How many periods of ``freq`` each period of ``target`` spans (any that overlap it, as ``pd.period_range`` from
+    its start to its end counts them): the ordinal of the one at its end less the one at its start, plus one."""
+    return (target.asfreq(freq, how="end").asi8 - target.asfreq(freq, how="start").asi8 + 1).astype(int)
 
 
 def _weeks_covered(numeric: pd.DataFrame, keys: list[Any], old: pd.PeriodIndex, index: pd.Index) -> np.ndarray:
