@@ -263,6 +263,35 @@ def test_multinomial_logit_matches_statsmodels(sim):
     assert probs.shape == (1500, 3) and np.allclose(probs.sum(axis=1), 1.0)
 
 
+@pytest.mark.reference("Multinomial", ref="hand formula", what="score and standard errors",
+                       tol="1e-6 (score against finite differences), 1e-9 (s.e.)")
+def test_multinomial_score_and_standard_errors_by_the_closed_forms(sim):
+    """The multinomial logit climbs with its analytic score, (d_j - p_j) x for each outcome but the base: it equals the
+    log likelihood's finite-difference gradient, and the standard errors equal those of the closed-form information
+    matrix, sum of (diag(p) - p p') kron x x' over the rows (classic), and of the sandwich with the scores (white)."""
+    from pymetrix.estimation.limited import build
+    from pymetrix.estimation.numdiff import jacobian
+
+    f = sim.frame.reset_index(drop=True)
+    y = f["choice"].to_numpy()
+    X = np.column_stack([np.ones(len(f)), f["x1"], f["x2"]])
+    model = build(Multinomial(base=1), y, X, ["const", "x1", "x2"])
+    theta = np.random.default_rng(3).normal(scale=0.5, size=len(model.start))
+    numeric = jacobian(lambda t: np.atleast_1d(model.loglike(t).sum()), theta)[0]
+    assert model.score(theta).sum(axis=0) == pytest.approx(numeric, rel=1e-6, abs=1e-6)
+    for cov in ("classic", "white"):
+        fit = _fit(Equation("choice ~ x1 + x2", family=Multinomial(base=1)), sim, ML(cov=cov))
+        b = fit.params.values
+        P = model.response(b, {"X": X})[:, [0, 2]]  # the outcomes other than the base, in the parameters' order
+        D = (y[:, None] == np.array([0.0, 2.0])[None, :]).astype(float)
+        info = np.block([[(X * (P[:, a] * ((a == c) - P[:, c]))[:, None]).T @ X for c in range(2)] for a in range(2)])
+        bread = np.linalg.inv(info)
+        S = ((D - P)[:, :, None] * X[:, None, :]).reshape(len(y), -1)
+        V = bread if cov == "classic" else bread @ (S.T @ S) @ bread
+        assert fit.params.se == pytest.approx(np.sqrt(np.diag(V)), rel=1e-9)
+        assert np.abs(S.sum(axis=0)).max() < 1e-6  # the score is zero at the estimates
+
+
 def test_marginal_effects_by_hand_and_the_probit_formula(sim, mroz):
     probit = _fit(Equation("inlf ~ nwifeinc + educ + kidslt6", family=Probit()), mroz)
     me = probit.marginal_effects()

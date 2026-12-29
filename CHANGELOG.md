@@ -446,6 +446,7 @@
 
 ### Changed
 
+- The multinomial logit (`Multinomial()` under `ML()`) is fitted with its analytic score, (d_j - p_j) x, in place of finite differences of the log likelihood, and its probabilities use a shifted log-sum-exp written out. Fits are about 10 times faster (n = 5,000, four outcomes: 0.9 s to 0.08 s). Estimates move within the optimiser's tolerance (at most 7e-8 relative) and the log likelihood by rounding (1e-16). Standard errors move by up to 2e-6 (classic) and 2e-5 (white), toward the closed-form information matrix, which they now match to 1e-10.
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
