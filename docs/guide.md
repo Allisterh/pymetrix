@@ -731,8 +731,10 @@ abs_ = Dataset.read("abs.csv", time="year", freq="Y-JUN")                       
 
 Read the wrong way, every value lands a year early or late, and nothing else looks wrong: check the source's notes.
 In **File → Load data…**, Fiscal years named by appears for the fiscal frequencies; the choice is kept in the recorded
-call and in the load's notes (`meta.extra["loads"]`). Labels such as `2022-23` at calendar years (`Y`) are refused,
-naming the fiscal frequencies, rather than read as months.
+call and in the load's notes (`meta.extra["loads"]`). Plain years read at a fiscal frequency without it get a note
+too, saying they were named by the year they end in. Labels such as `2022-23` at calendar years (`Y`), or with no
+frequency, are refused, naming the fiscal frequencies, rather than read as months; a label whose years are not
+consecutive (`2022-24`) is refused at its row.
 
 **Data with no dates.** `Dataset.from_frame(df, start="1990Q1", freq="Q")` dates a frame that has no time column (row
 numbers, or a plain integer index, which is dropped) one period per row from 1990Q1, as R's `ts(x, start = c(1990,

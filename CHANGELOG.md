@@ -268,8 +268,11 @@
   the IMF's databases do for years ending by June; the default, `"end"` (pandas' naming), is unchanged. File → Load
   data… gets Fiscal years named by, and offers April-March (`Y-MAR`) and October-September (`Y-SEP`) years beside
   July-June, as do File → New dataset… and Convert frequency. Labels at calendar years (`Y`) are refused with the
-  fiscal frequencies named; a label whose years are not consecutive (`2022-24`) is refused with an example. A
-  chain-linking reference year may now also be written `FY2020/21`.
+  fiscal frequencies named; a label whose years are not consecutive (`2022-24`) is refused with an example, at its
+  own row (not at a good label before it), and labels with no `freq=` are refused naming the fiscal frequencies. A
+  load of plain years at a fiscal frequency says in its notes which year named them, by default as well as with
+  `fiscal_label="start"`. A chain-linking reference year may now also be written `FY2020/21` or `2020-21`
+  (`2020-12` is still December 2020).
 
 - **LDA partitions and published at-risk results rebuilt from live data (growth at risk, phase 7).**
   `partitions(data, groups, method="lda", outcome="gdp")` builds each financial conditions index as the group's first

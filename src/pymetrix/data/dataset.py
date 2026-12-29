@@ -213,6 +213,7 @@ def _dates_to_periods(raw: pd.Series, freq: str) -> pd.PeriodIndex | None:
 
 _FISCAL_LABEL = re.compile(r"^\s*(?:FY\s*)?(\d{4})\s*[/\-\u2013]\s*(\d{2}|\d{4})\s*$", re.IGNORECASE)
 _PLAIN_YEAR = re.compile(r"^\s*(\d{4})\s*$")
+_MONTH_TEXT = re.compile(r"^\s*\d{4}-(0[1-9]|1[0-2])\s*$")  # "2011-12": a month, though also shaped like a fiscal year
 FISCAL_LABELS = ("end", "start")  # how a plain year names a fiscal year: by the calendar year it ends in, or starts in
 
 
@@ -228,6 +229,19 @@ def fiscal_year_label(text: Any) -> tuple[int, int] | None:
         return int(first), int(second)
     century = int(first) // 100 * 100 + (100 if int(second) < int(first) % 100 else 0)
     return int(first), century + int(second)
+
+
+def is_month_text(text: Any) -> bool:
+    """Whether ``text`` is a month written ``YYYY-MM`` (``"2011-12"``), which a fiscal-year label can look like."""
+    return bool(_MONTH_TEXT.match(str(text)))
+
+
+def _labels_only(text: pd.Series) -> bool:
+    """Whether every value of ``text`` is a fiscal-year label naming two consecutive years, and they are not all
+    months written ``YYYY-MM``."""
+    pairs = [fiscal_year_label(v) for v in text]
+    return (all(p is not None and p[1] == p[0] + 1 for p in pairs) and len(pairs) > 0
+            and not all(is_month_text(v) for v in text))
 
 
 def is_fiscal_frequency(freq: str) -> bool:
@@ -252,6 +266,13 @@ def _fiscal_years(raw: pd.Series, freq: str, fiscal_label: str | None, column: A
             raise DataError(f"{name} holds fiscal years ({text.iloc[0]!r}...), not calendar years: choose the fiscal "
                             "year's frequency (Y-JUN for July-June, Y-MAR for April-March, Y-SEP for October-September)")
         return None
+    if all(p is not None for p in pairs) and not all(is_month_text(v) for v in text):
+        # labels, one or more not naming consecutive years ("2022-24"): refused at that row, not at a good label
+        # pandas also cannot read
+        pos = next(k for k, p in enumerate(pairs) if p is not None and p[1] != p[0] + 1)
+        first = pairs[pos][0]  # type: ignore[index]
+        raise TimeKeyError(column, pos, raw.iloc[pos], f" at frequency {freq} (a fiscal year is written with two "
+                                                       f"consecutive years, e.g. {first}-{(first + 1) % 100:02d})")
     if fiscal_label != "start":
         return None
     if not fiscal:
@@ -292,6 +313,10 @@ def to_periods(values: pd.Series | pd.Index, freq: str | None, *, dayfirst: bool
         idx = pd.PeriodIndex(values)
         return idx if freq is None else idx.asfreq(freq)
     if freq is None:
+        if not dates and _labels_only(raw.astype(str)):
+            name = f"the time column {column!r}" if column is not None else "the time column"
+            raise DataError(f"{name} holds fiscal years ({raw.iloc[0]!r}...): give freq= with the month they end, "
+                            "e.g. Y-JUN (July-June), Y-MAR (April-March) or Y-SEP (October-September)")
         raise DataError("freq= is required to convert the time column to periods")
     if fiscal_label not in (None, *FISCAL_LABELS):
         raise DataError(f"fiscal_label={fiscal_label!r}: give 'end' (a plain year is the fiscal year ending in it) or "
