@@ -31,6 +31,9 @@ from pymetrix.extension import PluginInfo, plugin_context
 
 from ._version import __version__
 
+# the tier of this plugin's public names that state none of their own: an experimental plugin (docs/design/beta-plan.md, decision 8)
+__maturity__ = "experimental"
+
 PLUGIN = PluginInfo(
     name="pymetrix-text",
     version=__version__,

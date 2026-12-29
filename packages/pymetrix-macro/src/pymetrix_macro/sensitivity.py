@@ -41,6 +41,7 @@ import pandas as pd
 from pymetrix.extension import api
 from pymetrix.output import Table
 from pymetrix import ModelError
+from ._beta import maturity
 
 __all__ = ["OUTCOMES", "StabilityMapping", "classify", "stability_mapping"]
 
@@ -199,6 +200,7 @@ class StabilityMapping:
         return f"<StabilityMapping: {len(self.draws)} draws, {share:.1%} determinate, {len(self.names)} parameters>"
 
 
+@maturity("experimental")
 @api("pymetrix:stability_mapping")
 def stability_mapping(source: Any, draws: int = 2000, seed: int | None = 0, priors: Mapping[str, Any] | None = None,
                       params: Sequence[str] | None = None, pvalue_ks: float = 0.001) -> StabilityMapping:

@@ -118,6 +118,10 @@ FIELD_ALIASES: dict[str, dict[str, Any]] = {  # type name -> {old field name: cu
     "pymetrix:SpecificationResults": {"level": "diagnostics_alpha"},
     "pymetrix:NowcastDensity": {"level": "coverage"},
     "pymetrix:DoubleMLSensitivity": {"level": ("alpha", _complement)},
+    "pymetrix:OLS": {"start": "start_params"},
+    "pymetrix:IV": {"start": "start_params"},
+    "pymetrix:ML": {"start": "start_params"},
+    "pymetrix:GMM": {"start": "start_params"},
 }
 _CODECS: dict[type, tuple[str, Callable[[Any], Any], Callable[[Any], Any]]] = {}  # cls -> (name, encode, decode)
 _DECODERS: dict[str, Callable[[Any], Any]] = {}

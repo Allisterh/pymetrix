@@ -27,6 +27,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from ._beta import positional
 
 __all__ = ["ARCHIVED", "Comparison", "Run", "blocked_reason", "branch_verdict", "compare_runs", "recorded_run", "run_of"]
 
@@ -380,6 +381,7 @@ class Comparison:
         return "\n".join(lines)
 
 
+@positional()
 def compare_runs(a: Any, b: Any, tolerance: float = 1e-8, fits: list[str] | None = None,
                  trust: bool | None = None) -> Comparison:
     """Compare two runs (projects, sessions or ``Run`` records; see the module docstring) under an absolute numerical

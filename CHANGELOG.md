@@ -447,6 +447,19 @@
 ### Changed
 
 - Real-time gap studies with vintages no longer recompute every derived series over the whole sample before cutting the data at each end, which recomputes them all again, and derived series' formulas are parsed once rather than at every recomputation. The data as of each end, and so every real-time estimate, are unchanged; the check 5 real-time studies use about 9% less CPU time.
+- **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
+  `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
+  imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the
+  public surface's pin missed them. They are now listed beside `ADF` and the others, and check their arguments as
+  those do: the variable or variables by position, the rest by keyword (a `DeprecationWarning` now, keyword-only
+  from 0.2).
+
+- **Experimental commands are marked in the menus** (docs/design/beta-plan.md, section 4). A dialog whose tier is
+  experimental is listed in italics, with an amber mark and a tooltip saying what experimental means, as its title bar
+  and help already say; its text is unchanged, so the menu paths in the docs and help still read the same. Three
+  dialogs now take the tier of what they run, as features.md has it: Estimate → BVAR with stochastic volatility… and
+  Markov-switching VAR… (`BVARSV`, `MSVAR`) and Test → Weak-instrument tests… are experimental, not beta.
+
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
@@ -470,12 +483,15 @@
 - **The public modules are declared.** `pymetrix._public.PUBLIC_MODULES` lists them: the public modules for plugins
   (`pymetrix.extension.STABLE`) and the modules users are taught (`pymetrix.stats`, `pymetrix.models`,
   `pymetrix.calls`, `pymetrix.codec`, `pymetrix.saved`, `pymetrix.build`, `pymetrix.estimation.priors`,
-  `pymetrix.nowcast`, `pymetrix.sensitivity`, `pymetrix.report`, `pymetrix.testing` and `pymetrix.exercises`). A
+  `pymetrix.nowcast`, `pymetrix.sensitivity`, `pymetrix.report`, `pymetrix.testing`, `pymetrix.exercises` and
+  `pymetrix.io`, which the guide teaches for `scan`). A
   module's public names are its `__all__`; anything else is internal and may change in any release (GOVERNANCE.md,
   Decided 8; docs/design/beta-plan.md). `pymetrix.metadata`, `pymetrix.output` and `pymetrix.estimation.priors` gain
   an `__all__` with every public name they define, so `from pymetrix.metadata import *` no longer also brings the
   module's own imports (`dataclass`, `Enum`, ...). A test keeps each public module's `__all__` honest, and the docs
-  and examples to public modules, except the few still listed for the next alpha. The API pages of the documentation
+  and examples to public modules, with no exceptions left: the plugin examples import `Widget`, `register`,
+  `PluginInfo`, `plugin_context` and `require` from `pymetrix.extension`, and `preview_each` is now also in
+  `pymetrix.data`. The API pages of the documentation
   site are built from the same list, so the modules users are taught are documented there too (`pymetrix.models`'
   `Block` and `ModelEquation` gain docstrings for it).
 - **The public surface is pinned** (docs/design/beta-plan.md, item 9). `tests/test_public_surface_pin.py` compares each
@@ -494,11 +510,12 @@
   `pymetrix>=0.1.0a31,<0.2`, as `new_plugin` now writes it.
 
 - **Every deprecation is listed with the version that removes it** (docs/design/beta-plan.md, item 11).
-  `tests/fixtures/deprecations.json` holds the 84: the 79 arguments, fields and attributes renamed in 0.1.0a23
-  that a scan of the public surface finds (`alpha=` as `coverage=`, `reps=` as `draws=`...),
+  `tests/fixtures/deprecations.json` holds each one: the 87 arguments, fields and attributes renamed in 0.1.0a23
+  that a scan of the public surface and of the tests run by name finds (`alpha=` as `coverage=`, `reps=` as
+  `draws=`, the panel tests' `replications=` as `draws=`...),
   `pymetrix.simulation.Bootstrap`
   and `DoubleMLSensitivity.level` (all going in 0.1.0b1), and `Matrix`'s `**` as the matrix power, `PlannedError`
-  and arguments by position after a function's lead (in 0.2). `tests/test_deprecations.py` fails on a deprecation
+  and arguments by position after a function's lead (in 0.2), and the optimisers' `start` (in 0.2, below). `tests/test_deprecations.py` fails on a deprecation
   not listed, on a listed one that no longer warns, on a removal that breaks the policy, and once a release reaches
   a name's removal version with it still there. The CHANGELOG's sections take a fixed order (Added, Changed,
   Deprecated, Removed (breaking), Results that change, Fixed, then Validation, Plugins, Development), which
@@ -560,6 +577,15 @@
   `DeprecationWarning`; importing it and catching it stay silent, so code that catches it keeps working until 0.2
   (docs/design/beta-plan.md, decision 17). The package docstring no longer says unbuilt features are exported as
   placeholders raising `NotImplementedError`.
+
+- **The optimisers' starting values are `start_params`** (`start` is deprecated, to be removed in 0.2; P1 of
+  docs/notes/api-conventions.md, docs/design/beta-plan.md decision 15). On the settings classes `OLS`, `IV`, `ML`, `GMM`
+  and `MomentGMM` (`OLS(start_params={"b0": 0.5})`), and on `StateSpace.fit` and `System.fit`: `start` reads as a
+  sample's first period everywhere else in pymetrix, so the starting values of an optimiser now say what they are.
+  `start=` still works with a `DeprecationWarning` naming `start_params`; saved settings, recorded calls
+  (`pymetrix:state_space.fit` and `pymetrix:system.fit`, now version 2) and the Estimate dialog's method settings
+  (`start=b0=0.5`) written before read as before. A parameter's own starting value stays `Param(name, start=...)`. No
+  result changes.
 
 ### Results that change
 
@@ -875,6 +901,22 @@
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
   `pip install "pymetrix[all]"` now installs it.
+- **Every first-party plugin's public names have a tier, and its functions check their positional arguments**
+  (docs/design/beta-plan.md, phase 2's item 5 for the plugins and decision 5). A plugin states its package's tier once,
+  `__maturity__` in its top-level module, which its names without one of their own take
+  (`pymetrix._maturity.plugin_tier`; the plugin template writes `"experimental"`): pymetrix-finance, -macro, -psets
+  and -seasonal are beta; -eviews, -r, -guide, -labbook and -assistant, and the five plugins outside the beta's promise
+  (-mixedfreq, -text, -official-stats, -fiscal and -ha), experimental. pymetrix-macro's experimental functions
+  (`occbin`, `occbin_filter`, `optimal_control`, `optimal_policy`, `osr`, `particle_filter`, `second_order`,
+  `third_order`, `stability_mapping`, `regime_filter`, `parse_regimes`, `read_iris`, `sweep`) and `Regime` say so
+  themselves, and the 51 untiered dialogs of pymetrix-finance (beta), -macro (by their row of docs/features.md: the
+  sweeps, OccBin, optimal policy and control, second-order and IRIS dialogs experimental, the rest beta) and -eviews
+  (experimental) now declare theirs, as X13 and TramoSeats do. The plugins' 35 unrecorded public functions and their
+  settings classes (`ModelSource`, `Regime`, `X13`, `TramoSeats`) take `@positional`, each leading with what its docs
+  pass by position (`second_order(model, shocks, shock_sd)`, `Regime(start, params, equations)`,
+  `translate_r(source, data)`), and warn past it with a pymetrix that has the extension API 1.24; with 0.1.0a31,
+  which they still support, each plugin's `_beta.py` stands in and checks nothing. The plugins' own calls pass the
+  rest by keyword (`particle_filter`'s three internal calls). No result changes.
 
 ## 0.1.0a31: at risk, a race of learners, temporal disaggregation with constraints, vintages and more data (22 December 2026)
 
