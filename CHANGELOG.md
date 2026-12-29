@@ -265,7 +265,9 @@
   years it names; before, such labels were refused (or, for `2000-01, 2001-02...`, read as January and February at
   `Y-JUN`, a year early). `Dataset.read`, `read_csv`, `read_excel`, `Dataset.from_frame`
   and `to_periods` take `fiscal_label="start"` for files that name a fiscal year by the calendar year it starts in, as
-  the IMF's databases do for years ending by June; the default, `"end"` (pandas' naming), is unchanged. File → Load
+  the IMF's WEO does for India; the default, `"end"` (pandas' naming), is unchanged. The IMF has no single rule:
+  the WEO names Pakistan's and Egypt's July-June years by the year they end, and states each country's mapping in its
+  methodology notes. File → Load
   data… gets Fiscal years named by, and offers April-March (`Y-MAR`) and October-September (`Y-SEP`) years beside
   July-June, as do File → New dataset… and Convert frequency. Labels at calendar years (`Y`) are refused with the
   fiscal frequencies named; a label whose years are not consecutive (`2022-24`) is refused with an example, at its

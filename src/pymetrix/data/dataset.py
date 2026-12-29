@@ -294,8 +294,8 @@ def to_periods(values: pd.Series | pd.Index, freq: str | None, *, dayfirst: bool
     Fiscal years (a frequency such as ``Y-JUN``, ``Y-MAR`` or ``Y-SEP``) may be written as labels naming both
     calendar years: ``2022-23``, ``2022/23``, ``2022/2023`` or ``FY2022/23``. A plain year (``2023``) names the fiscal
     year that ends in it, as pandas names them (``Y-JUN`` 2023 is July 2022 to June 2023); ``fiscal_label="start"``
-    reads it as the fiscal year that starts in it, as the IMF's databases name a fiscal year that ends by June
-    (India's April 2023 to March 2024 is 2023 there)."""
+    reads it as the fiscal year that starts in it, as some sources name them: the IMF's WEO names India's April 2023
+    to March 2024 as 2023, though it names Pakistan's and Egypt's July-June years by the year they end."""
     column = getattr(values, "name", None)
     raw = pd.Series(values).reset_index(drop=True)
     # datetime.date objects (a Parquet or Arrow date column read into pandas) or an Arrow date column: no text among

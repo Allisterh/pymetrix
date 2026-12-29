@@ -323,7 +323,7 @@ def _dataset(path: str, df: pd.DataFrame, notes: list[str], kw: dict[str, Any], 
           and df[time].astype(str).str.fullmatch(r"\s*\d{4}\s*").all()):  # pandas' rule, said so: data named by start year come out a year early
         notes.append(f"plain years in {time!r} read as the fiscal year ending in them (2023 is the {freq} year from "
                      f"{pd.Period('2023', freq=freq).start_time:%B %Y}); for years named by the year they start in "
-                     "(the IMF's rule for years ending by June), give fiscal_label='start'")
+                     "(the IMF's WEO names India's so; check the source's notes), give fiscal_label='start'")
     if notes:
         ds = Dataset(ds.frame, ds.axes, ds.variables, ds.flags,
                      replace(ds.meta, extra={**dict(ds.meta.extra or {}), "_notes": [*ds.meta.extra.get("_notes", []), *notes]}))

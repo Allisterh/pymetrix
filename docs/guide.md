@@ -720,9 +720,11 @@ differ:
 
 - pymetrix, like pandas, names a fiscal year by the calendar year it **ends** in: `Y-MAR` 2023 is April 2022 to March
   2023. This is the default.
-- The IMF's databases name a fiscal year that ends by June by the year it **starts** in (India's April 2023 to March
-  2024 is 2023 in the WEO), and one that ends later by the year it ends in. For such a file give
-  `fiscal_label="start"`:
+- Other sources name some fiscal years by the year they **start** in, and there is no general rule, even within one
+  source. The IMF's WEO names India's April 2023 to March 2024 as 2023, but Pakistan's and Egypt's July 2022 to June
+  2023 as 2023, and it converts Australia's and New Zealand's to calendar years. The WEO states each country's mapping in
+  its methodology notes (`FY(t/t+1) = CY(t)`: by the start year; `FY(t-1/t) = CY(t)`: by the end year). For data
+  named by the start year, give `fiscal_label="start"`:
 
 ```python
 imf = Dataset.read("weo_india.csv", time="year", freq="Y-MAR", fiscal_label="start")   # 2023 is April 2023 - March 2024
