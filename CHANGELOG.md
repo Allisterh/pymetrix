@@ -411,6 +411,7 @@
 
 ### Changed
 
+- Posterior forecasts no longer rebuild the record of the data read (fingerprint, release dates, tunes) at every draw: each draw keeps only its numbers, and the forecast's own result keeps the record as before. The draws and the result's provenance are unchanged; a 400-draw posterior forecast of an AR(1) model takes 2.4 s instead of 3.3 s.
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'

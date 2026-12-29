@@ -283,8 +283,10 @@ class StateSpaceSystem(SystemMatrices):
             e = self._shocks(system, out)
             for j, s in enumerate(self.shocks):
                 frame[s] = e[:, j]
-        from ._lineage import filter_lineage, with_lineage
+        from ._lineage import filter_lineage, recording, with_lineage
 
+        if not recording():  # a draw of a loop that keeps only the estimates' numbers
+            return _Dataset.from_frame(frame)
         record = filter_lineage(data, self._read(data), "StateSpaceSystem.filter", tunes, tune_sd, tune_source)
         return with_lineage(_Dataset.from_frame(frame), data, record)
 

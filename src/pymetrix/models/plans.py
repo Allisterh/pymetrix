@@ -340,14 +340,15 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
     if held:
         method["conditions"] = held["conditions"]
     from .._capture import model_record
-    from .._lineage import release_vintages, solution_record
+    from .._lineage import recording, release_vintages, solution_record
 
-    if data is not None:  # what the path started from: the data's cutoff, release dates and, for a filter's estimates, its tunes
+    recorded = recording()  # not for the draws of a loop that keeps only the path's numbers
+    if data is not None and recorded:  # what the path started from: the data's cutoff, release dates and, for a filter's estimates, its tunes
         method["forecast"] = solution_record(data, observed, shocks, periods, "LinearSolution.solve")
     request = getattr(getattr(data, "meta", None), "vintage", None)
     provenance = Provenance(
         data_vintages={**{v: data.variables[v].vintage for v in data.names if v in data.variables}, **release_vintages(data)}
-        if data is not None else {},
+        if data is not None and recorded else {},
         vintage_request=(dict(request) if request else {"policy": "unknown"}) if data is not None else None,
         spec={"variables": observed, "shocks": shocks, "scenario": sc.name, "unanticipated": list(sc.unanticipated),
               "targets": list(sc.hold), "free": list(sc.free),
@@ -356,7 +357,7 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
               "model": model_record(getattr(sol, "model", sol))},
         method=method,
         sample=(str(periods[0]), str(periods[-1])), nobs=T, dropped=0, package_version=__version__,
-        data_fingerprint=data_fingerprint(data),
+        data_fingerprint=data_fingerprint(data) if recorded else None,
         resolved={"start": record, **({"conditioning": diagnostics} if diagnostics is not None else {})},
         labels=_labels(sol, data, [*observed, *shocks]) or None,
     )
