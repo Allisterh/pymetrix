@@ -55,6 +55,7 @@ scipy,scipy.sparse.linalg.spsolve,and 2 internal helpers,_conditional.minimum; f
 scipy,scipy.sparse.vstack,and 3 internal helpers,_conditional._feasible_near; _conditional.relaxation; estimation.quantile.quantile_lp
 scipy,scipy.spatial.distance.cdist,and 1 internal helper,clusters.silhouette_samples
 scipy,scipy.spatial.distance.squareform,and 1 internal helper,heatmap._cluster_order
+scipy,scipy.special.digamma,and 1 internal helper,estimation.limited._panel_poisson.score_random
 scipy,scipy.special.erf,and 1 internal helper,expr.functions.numeric
 scipy,scipy.special.erfc,and 2 internal helpers,estimation.weak_iv_robust.clr_pvalue.integrand; expr.functions.numeric
 scipy,scipy.special.expit,Logit (mean); and 5 internal helpers,clogit_effects._panel.change; clogit_effects._panel.effects; estimation.limited._zip.mean; estimation.ml._score_hessian; stats.predictive._nu

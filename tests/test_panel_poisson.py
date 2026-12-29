@@ -48,7 +48,7 @@ def test_fixed_effects_are_the_dummy_variable_poisson(panel):
     reference, keep = _dummies(frame)
     assert fit.params.names == ("x", "z")  # the constant drops out
     np.testing.assert_allclose(fit.params.values, reference.params[["x", "z"]], rtol=1e-9)
-    np.testing.assert_allclose(fit.params.se, reference.bse[["x", "z"]], rtol=1e-6)
+    np.testing.assert_allclose(fit.params.se, reference.bse[["x", "z"]], rtol=1e-8)
     # the fitted values are the dummy model's: each entity's effect at its estimate
     np.testing.assert_allclose(fit.fitted.to_numpy(), reference.fittedvalues.to_numpy(), rtol=1e-6)
     assert fit.stats["nobs"] == keep.sum() and fit.stats["entities"] == frame["firm"][keep].nunique()
@@ -60,7 +60,7 @@ def test_fixed_effects_sandwich_is_clustered_by_entity(panel):
     fit = pmx.Equation("yfe ~ x + z", family=FIXED).fit(data, method=pmx.ML(cov="white"))
     keep = (frame.groupby("firm")["yfe"].transform("sum") > 0).to_numpy()
     reference, _ = _dummies(frame, "cluster", cov_kwds={"groups": frame["firm"][keep].to_numpy(), "use_correction": False})
-    np.testing.assert_allclose(fit.params.se, reference.bse[["x", "z"]], rtol=1e-6)
+    np.testing.assert_allclose(fit.params.se, reference.bse[["x", "z"]], rtol=1e-8)
 
 
 def test_random_effects_likelihood_is_the_gamma_mixture(panel):
@@ -125,3 +125,21 @@ def test_from_the_equation_dialog(panel):
     for choice, effects in (("poisson fixed effects", "fixed"), ("poisson random effects", "random")):
         family = FitEquation(name="m", formula="yre ~ x + z", method="ML", family=choice)._family()
         assert family == pmx.PanelPoisson(effects=effects)
+
+
+@pytest.mark.parametrize("effects", ["fixed", "random"])
+def test_scores_are_the_likelihood_s_derivatives(panel, effects):
+    """The analytic scores the covariance differentiates, against central differences of each row's likelihood."""
+    from pymetrix.estimation.limited import build
+    from pymetrix.estimation.numdiff import jacobian
+
+    frame, _ = panel
+    keep = (frame.groupby("firm")["yfe"].transform("sum") > 0).to_numpy()
+    rows = frame[keep]
+    y, groups = rows["yfe"].to_numpy(float), pd.factorize(rows["firm"])[0]
+    X = rows[["x", "z"]].to_numpy() if effects == "fixed" else np.column_stack([np.ones(len(rows)), rows[["x", "z"]]])
+    offset = np.random.default_rng(5).normal(size=len(rows))
+    model = build(pmx.PanelPoisson(effects=effects), y, X, ["x", "z"] if effects == "fixed" else ["const", "x", "z"],
+                  groups=groups, offset=offset)
+    theta = np.r_[model.start[:-1], np.log(0.3)] if effects == "random" else model.start + 0.1
+    np.testing.assert_allclose(model.score(theta), jacobian(model.loglike, theta), rtol=1e-6, atol=1e-7)

@@ -48,7 +48,7 @@ comes.
 | [Greene: probit and logit on Mroz (1987)](../examples/replications/greene_mroz.ipynb) | Software output (NLOGIT) | weekly, data fetched | To half a unit in the last printed digit; the partial effects' standard errors to a unit ([details](#greene-mroz)) |
 | [Greene: Heckman's selection model on Mroz (1987)](../examples/replications/greene_heckman.ipynb) | Software output (NLOGIT) | weekly, data fetched | Two steps to every printed digit; maximum likelihood to a unit ([details](#greene-heckman)) |
 | [Greene (2008): count models for doctor visits](../examples/replications/greene_count.ipynb) | Published table; NLOGIT output | weekly, data fetched | Table 2 to a unit (two misprints noted); NLOGIT's output to half a unit; Vuong's -1.63; a Murphy-Topel two-step ([details](#greene-count)) |
-| [Stata's xtpoisson: panel Poisson models of ship accidents](../examples/replications/xtpoisson_ships.ipynb) | Software output (Stata) | weekly, data fetched | Both models' log likelihoods, rate ratios and Wald tests to the printed digits; standard errors to 1e-6 ([details](#xtpoisson-ships)) |
+| [Stata's xtpoisson: panel Poisson models of ship accidents](../examples/replications/xtpoisson_ships.ipynb) | Software output (Stata) | weekly, data fetched | Both models' log likelihoods, rate ratios, standard errors and Wald tests to the printed digits ([details](#xtpoisson-ships)) |
 | [**Sketch:** Haldane and McMahon (2018): central bank communication](../examples/replications/haldane_mcmahon_2018.ipynb) | Sketch (no published inputs) | weekly, data fetched | Grades within a quarter of a grade; Table 1's signs as published ([details](#haldane-mcmahon-2018)) |
 | [Hansen, McMahon and Prat (2018): transparency at the FOMC](../examples/replications/hansen_mcmahon_prat_2018.ipynb) | Published table, in part | weekly, data fetched | Partial: the sample as published; six of eight transparency coefficients with the published sign ([details](#hansen-mcmahon-prat-2018)) |
 
@@ -242,7 +242,7 @@ Each entry's method in pymetrix, its data and the full account of how close it c
 
 **Data.** Stata Press's `ships.dta` (no stated licence to redistribute), **fetched by the notebook**; the test is skipped without it.
 
-**How close.** Against Stata's printed output (program output; Stata Longitudinal-Data/Panel-Data Reference Manual, Release 19): for the gamma random-effects and the conditional fixed-effects Poisson, the log likelihoods, the incidence-rate ratios, alpha and ln(alpha), and the Wald tests to half a unit in the last printed digit; the standard errors to that or 2e-6 relative (Stata's and pymetrix's numerical second derivatives differ at about 1e-6, nine units in the seventh digit for ln(alpha)'s). The likelihood ratio test of alpha = 0 is not compared: it needs a pooled Poisson with an exposure, which `Poisson()` does not take.
+**How close.** Against Stata's printed output (program output; Stata Longitudinal-Data/Panel-Data Reference Manual, Release 19): for the gamma random-effects and the conditional fixed-effects Poisson, the log likelihoods, the incidence-rate ratios, alpha and ln(alpha), the Wald tests and every standard error to half a unit in the last printed digit. The likelihood ratio test of alpha = 0 is not compared: it needs a pooled Poisson with an exposure, which `Poisson()` does not take.
 
 [The notebook, with its results](../examples/replications/xtpoisson_ships.ipynb).
 

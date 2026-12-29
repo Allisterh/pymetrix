@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 import numpy as np
 import pandas as pd
 from scipy import optimize
-from scipy.special import expit, gammaln, log_ndtr, logsumexp, ndtr
+from scipy.special import digamma, expit, gammaln, log_ndtr, logsumexp, ndtr
 
 from pymetrix._lazy import stats as sps
 
@@ -69,6 +69,9 @@ class _Model:
     input_names: dict[str, list[str]]
     categories: list[float] = field(default_factory=list)  # ordered and multinomial outcomes
     fitted: Callable[[np.ndarray], np.ndarray] | None = None  # in-sample fitted values (default: the response)
+    # each row's analytic score (n, p) with respect to theta, where the model has one: the covariance then
+    # differentiates it rather than the log likelihood twice (see ``covariance``)
+    score: Callable[[np.ndarray], np.ndarray] | None = None
 
 
 def _label(v: float) -> str:
@@ -142,8 +145,14 @@ def _panel_poisson(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.nd
             e = np.exp(eta - eta.max())
             return total[groups] * e / np.bincount(groups, weights=e, minlength=G)[groups]
 
+        def score(t: np.ndarray) -> np.ndarray:  # y_it (x_it - sum_s p_is x_is)
+            p = fitted(t) / np.where(total > 0, total, 1.0)[groups]
+            means = np.zeros((G, k))
+            np.add.at(means, groups, p[:, None] * X)
+            return y[:, None] * (X - means[groups])
+
         return _Model(list(names), _poisson_start(y, X), ll, lambda t: np.asarray(t, float), mu, inputs, {"X": names},
-                      fitted=fitted)
+                      fitted=fitted, score=score)
 
     def ll_random(t: np.ndarray) -> np.ndarray:
         eta = np.clip(X @ t[:k] + off, -700, 700)
@@ -153,8 +162,21 @@ def _panel_poisson(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.nd
                   - (theta + total) * np.log(theta + lam))
         return y * eta - gammaln(y + 1) + entity[groups] / rows
 
+    def score_random(t: np.ndarray) -> np.ndarray:  # theta's derivative times d theta / d log alpha = -theta
+        eta = np.clip(X @ t[:k] + off, -700, 700)
+        theta = np.exp(-np.clip(t[k], -30, 30))
+        lam = np.exp(eta)
+        L = np.bincount(groups, weights=lam, minlength=G)
+        sums = np.zeros((G, k))
+        np.add.at(sums, groups, lam[:, None] * X)
+        slopes = y[:, None] * X - (((theta + total) / (theta + L))[groups] / rows)[:, None] * sums[groups]
+        d_theta = (digamma(theta + total) - digamma(theta) + np.log(theta) + 1 - np.log(theta + L)
+                   - (theta + total) / (theta + L))
+        return np.column_stack([slopes, -theta * d_theta[groups] / rows])
+
     start = np.r_[_poisson_start(y, X), np.log(0.5)]
-    return _Model(names + ["alpha"], start, ll_random, lambda t: np.r_[t[:k], np.exp(t[k])], mu, inputs, {"X": names})
+    return _Model(names + ["alpha"], start, ll_random, lambda t: np.r_[t[:k], np.exp(t[k])], mu, inputs, {"X": names},
+                  score=score_random)
 
 
 def _zip(y: np.ndarray, X: np.ndarray, names: list[str], Z: np.ndarray, z_names: list[str]) -> _Model:
@@ -372,22 +394,30 @@ def maximise(loglike: Callable[[np.ndarray], np.ndarray], start: np.ndarray, w: 
 
 
 def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np.ndarray, w: np.ndarray,
-               groups: list[np.ndarray], frequency: bool = False, units: np.ndarray | None = None) -> np.ndarray:
+               groups: list[np.ndarray], frequency: bool = False, units: np.ndarray | None = None,
+               score: Callable[[np.ndarray], np.ndarray] | None = None) -> np.ndarray:
     """``classic``: inverse of minus the Hessian; ``white``: the sandwich; ``opg``: the inverse of the scores' outer
     product (BHHH, as NLOGIT reports); ``Cluster(...)``: scores summed by group.
     With ``frequency`` weights the sandwich's meat is the replicated observations' sum of w s s' (as in
     ``estimation.ml``); otherwise (sampling weights, or none) that of the weighted scores, (w s)(w s)'. Clustered
     covariances sum the rows' w s by group under either kind. ``units`` (each row's entity, for a likelihood whose
     independent contributions are entities, not rows): the scores are summed by entity first, so opg and white are
-    those of the entities' scores, white being clustered by entity."""
-    H = hessian(lambda t: float(np.sum(w * loglike(t))), theta)
+    those of the entities' scores, white being clustered by entity. With an analytic ``score`` (each row's), the
+    Hessian is its numerical derivative: a likelihood built from differences of large log-gamma terms keeps rounding
+    errors near 1e-13 that a second difference with small steps magnifies (the panel Poisson's standard errors moved
+    at 1e-6), where its scores are accurate."""
+    if score is not None:
+        H = jacobian(lambda t: (w[:, None] * score(t)).sum(axis=0), theta)
+        H = (H + H.T) / 2
+    else:
+        H = hessian(lambda t: float(np.sum(w * loglike(t))), theta)
     try:
         inv_info = np.linalg.inv(-H)
     except np.linalg.LinAlgError:
         raise SpecificationError("the information matrix is singular (perfect prediction, or collinear regressors?)") from None
     if kind == "classic":
         return inv_info
-    S = jacobian(lambda t: w * loglike(t), theta)  # (n, p): each observation's score
+    S = w[:, None] * score(theta) if score is not None else jacobian(lambda t: w * loglike(t), theta)  # (n, p)
     if units is not None:
         summed = np.zeros((int(units.max()) + 1, S.shape[1]))
         np.add.at(summed, units, S)
@@ -465,7 +495,8 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
     model = build(family, y, X, names, Z, z_names, units, offset)
     theta, ll, iterations = maximise(model.loglike, model.start, w, method.max_iter, method.tol)
     frequency = d_w is not None and getattr(method, "weight_kind", "sampling") == "frequency"
-    cov_internal = covariance(method.cov, model.loglike, theta, w, cov_groups(method.cov, data, index), frequency, units)
+    cov_internal = covariance(method.cov, model.loglike, theta, w, cov_groups(method.cov, data, index), frequency, units,
+                              model.score)
     values, cov = _reported(model, theta, cov_internal)
     if isinstance(family, PanelPoisson) and family.effects == "fixed":
         ll0 = float(np.sum(_panel_poisson(y, np.zeros((len(y), 0)), [], units, "fixed", offset).loglike(np.zeros(0))))
