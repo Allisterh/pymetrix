@@ -446,6 +446,7 @@
 
 ### Changed
 
+- A step run from the window returns as soon as it is done, instead of at the window's next 100 ms check: up to 0.1 s less waiting on every step longer than 50 ms (2–4 ms of extra wait instead of 50–90 ms). Results are unchanged.
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
