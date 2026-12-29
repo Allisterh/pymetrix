@@ -146,8 +146,14 @@ def _panel_poisson(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.nd
             e = np.exp(eta - eta.max())
             return total[groups] * e / np.bincount(groups, weights=e, minlength=G)[groups]
 
+        def score(t: np.ndarray) -> np.ndarray:  # y_it (x_it - sum_s p_is x_is)
+            p = fitted(t) / np.where(total > 0, total, 1.0)[groups]
+            means = np.zeros((G, k))
+            np.add.at(means, groups, p[:, None] * X)
+            return y[:, None] * (X - means[groups])
+
         return _Model(list(names), _poisson_start(y, X), ll, lambda t: np.asarray(t, float), mu, inputs, {"X": names},
-                      fitted=fitted)
+                      fitted=fitted, score=score)
 
     def ll_random(t: np.ndarray) -> np.ndarray:
         eta = np.clip(X @ t[:k] + off, -700, 700)
@@ -157,8 +163,21 @@ def _panel_poisson(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.nd
                   - (theta + total) * np.log(theta + lam))
         return y * eta - gammaln(y + 1) + entity[groups] / rows
 
+    def score_random(t: np.ndarray) -> np.ndarray:  # theta's derivative times d theta / d log alpha = -theta
+        eta = np.clip(X @ t[:k] + off, -700, 700)
+        theta = np.exp(-np.clip(t[k], -30, 30))
+        lam = np.exp(eta)
+        L = np.bincount(groups, weights=lam, minlength=G)
+        sums = np.zeros((G, k))
+        np.add.at(sums, groups, lam[:, None] * X)
+        slopes = y[:, None] * X - (((theta + total) / (theta + L))[groups] / rows)[:, None] * sums[groups]
+        d_theta = (digamma(theta + total) - digamma(theta) + np.log(theta) + 1 - np.log(theta + L)
+                   - (theta + total) / (theta + L))
+        return np.column_stack([slopes, -theta * d_theta[groups] / rows])
+
     start = np.r_[_poisson_start(y, X), np.log(0.5)]
-    return _Model(names + ["alpha"], start, ll_random, lambda t: np.r_[t[:k], np.exp(t[k])], mu, inputs, {"X": names})
+    return _Model(names + ["alpha"], start, ll_random, lambda t: np.r_[t[:k], np.exp(t[k])], mu, inputs, {"X": names},
+                  score=score_random)
 
 
 def _panel_negbin(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.ndarray, effects: str,
@@ -466,8 +485,8 @@ def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np
     independent contributions are entities, not rows): the scores are summed by entity first, so opg and white are
     those of the entities' scores, white being clustered by entity. With an analytic ``score`` (each row's), the
     Hessian is its numerical derivative: a likelihood built from differences of large log-gamma terms keeps rounding
-    errors near 1e-13 that a second difference with small steps magnifies (the panel negative binomial's standard
-    errors moved at 2e-5), where its digamma scores are accurate."""
+    errors near 1e-13 that a second difference with small steps magnifies (the panel Poisson's standard errors moved
+    at 1e-6, the panel negative binomial's at 2e-5), where their scores are accurate."""
     if score is not None:
         H = jacobian(lambda t: (w[:, None] * score(t)).sum(axis=0), theta)
         H = (H + H.T) / 2

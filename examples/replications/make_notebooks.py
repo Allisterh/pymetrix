@@ -1686,9 +1686,7 @@ def ratios(fit, names):
 pd.set_option("display.float_format", lambda v: f"{v:.10g}")"""),
     ("md", """\
 **Random effects.** The log likelihood, the Wald test of the four slopes, the incidence-rate ratios with their
-standard errors, and alpha with its log. All agree to the printed digits, but for a few standard errors a unit or
-so away in the seventh significant digit (nine for ln(alpha)'s): Stata's numerical second derivatives and
-pymetrix's differ at about 1e-6."""),
+standard errors, and alpha with its log: all agree to the digits Stata prints."""),
     ("code", """\
 ref = pub["random"]
 random_fit = pmx.Equation(formula, family=pmx.PanelPoisson(effects="random", exposure="service")).fit(ships, method=pmx.ML())

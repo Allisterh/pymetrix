@@ -233,7 +233,9 @@
   offers both as families. Fixed effects are checked against the Poisson with a dummy for each entity (estimates,
   standard errors and the entity-clustered sandwich), random effects against numerical integration of the gamma
   mixture and, with one observation per entity, the NB2 negative binomial; both reproduce Stata's xtpoisson manual
-  on McCullagh and Nelder's ship accidents in the replication gallery.
+  on McCullagh and Nelder's ship accidents, standard errors included, to every printed digit, in the replication
+  gallery. Their standard errors differentiate the models' analytic scores: a second difference of the log
+  likelihood, which sums large log-gamma terms, lost digits to rounding (about 1e-6 here).
 - **Murphy-Topel standard errors for two-step estimation.** `murphy_topel(first, second, generated)` corrects the
   standard errors of a model with a regressor that another model estimated (its fitted values, index or residuals):
   the second fit comes back with Murphy and Topel's (1985) covariance, and its summary says so. Each fit is least
