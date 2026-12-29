@@ -720,9 +720,11 @@ differ:
 
 - pymetrix, like pandas, names a fiscal year by the calendar year it **ends** in: `Y-MAR` 2023 is April 2022 to March
   2023. This is the default.
-- The IMF's databases name a fiscal year that ends by June by the year it **starts** in (India's April 2023 to March
-  2024 is 2023 in the WEO), and one that ends later by the year it ends in. For such a file give
-  `fiscal_label="start"`:
+- Other sources name some fiscal years by the year they **start** in, and there is no general rule, even within one
+  source. The IMF's WEO names India's April 2023 to March 2024 as 2023, but Pakistan's and Egypt's July 2022 to June
+  2023 as 2023, and it converts Australia's and New Zealand's to calendar years. The WEO states each country's mapping in
+  its methodology notes (`FY(t/t+1) = CY(t)`: by the start year; `FY(t-1/t) = CY(t)`: by the end year). For data
+  named by the start year, give `fiscal_label="start"`:
 
 ```python
 imf = Dataset.read("weo_india.csv", time="year", freq="Y-MAR", fiscal_label="start")   # 2023 is April 2023 - March 2024
@@ -730,9 +732,13 @@ abs_ = Dataset.read("abs.csv", time="year", freq="Y-JUN")                       
 ```
 
 Read the wrong way, every value lands a year early or late, and nothing else looks wrong: check the source's notes.
+Read through `sdmx://IMF`, the WEO's own statement of each country's rule is used (`fiscal=1`; see *Data from FRED, the
+World Bank and SDMX services*).
 In **File → Load data…**, Fiscal years named by appears for the fiscal frequencies; the choice is kept in the recorded
-call and in the load's notes (`meta.extra["loads"]`). Labels such as `2022-23` at calendar years (`Y`) are refused,
-naming the fiscal frequencies, rather than read as months.
+call and in the load's notes (`meta.extra["loads"]`). Plain years read at a fiscal frequency without it get a note
+too, saying they were named by the year they end in. Labels such as `2022-23` at calendar years (`Y`), or with no
+frequency, are refused, naming the fiscal frequencies, rather than read as months; a label whose years are not
+consecutive (`2022-24`) is refused at its row.
 
 **Data with no dates.** `Dataset.from_frame(df, start="1990Q1", freq="Q")` dates a frame that has no time column (row
 numbers, or a plain integer index, which is dropped) one period per row from 1990Q1, as R's `ts(x, start = c(1990,
@@ -1561,6 +1567,7 @@ Dataset.read("fred://GDPC1?start=1990Q1&end=2019Q4")               # the periods
 Dataset.read("worldbank://NY.GDP.MKTP.CD?country=WSM;TON;FJI&date=2000:2023")   # a panel by country
 Dataset.read("sdmx://ECB/EXR/M.USD+GBP.EUR.SP00.A?startPeriod=2015-01")
 Dataset.read("sdmx://IMF/IMF.STA,CPI/USA+WSM.CPI.CP01.IX.M?entity=COUNTRY")      # a panel by a dimension
+Dataset.read("sdmx://IMF/IMF.RES,WEO/IND.NGDP.A?fiscal=1")         # India's GDP on its April-March years (Y-MAR)
 register_sdmx_provider("MYCB", "https://data.mycb.org/sdmx/data/{flow}/{key}")  # your own warehouse
 Dataset.read("statcan://v62305752,v41690914?start=2000-01")       # Statistics Canada vectors (one frequency a read)
 Dataset.read("boc://V39079,FXUSDCAD?start=2024-01-01")             # the Bank of Canada's Valet series
@@ -1591,6 +1598,20 @@ vintage. The connectors use only the standard library and the providers' public 
 services (`pymetrix.ext.connectors`, a bundled reference plugin; Statistics Canada's Web Data Service and the Bank of
 Canada's Valet in `pymetrix.ext.canada`, neither needing a key: a StatCan vector is labelled with its title, unit and
 scale and dated by its latest release, a Valet series by the Bank's label and unit).
+
+**Fiscal years in the IMF's WEO.** The World Economic Outlook publishes some countries' annual data in fiscal years
+under calendar-year labels, and it states each one: on each country and indicator, the months of the year
+(`START_END_MONTHS_OF_REPORTING_YEAR`, "April/March") and, in the methodology notes, the calendar year a fiscal year is
+published under. `FY(t/t+1) = CY(t)` means it is named by the year it starts (India: 2023 is April 2023 to March 2024);
+`FY(t-1/t) = CY(t)` means by the year it ends (Pakistan and Egypt: 2023 is July 2022 to June 2023). `sdmx://` keeps
+these in each series' `extra["fiscal_year"]` (`months`, `freq`, `named_by`) and says what the periods mean in its
+`description`. The periods stay as published, so a read gives what it gave before. Add `fiscal=1` (in the address, as
+`fiscal=True` to `Dataset.read`, or in Get data's options) to put the annual series on their fiscal-year frequency,
+labelled as pandas labels fiscal years, by the year they end: India's published 2023 becomes `Y-MAR` 2024, and
+Pakistan's 2023 stays `Y-JUN` 2023. A dataset has one frequency, so series with different fiscal years (India's and
+Pakistan's, or India's and a calendar-year country's) are refused with `fiscal=1`, naming each group: read them
+separately. A series whose notes give the months but not the mapping is described, and refused with `fiscal=1`.
+The Fiscal Monitor (`IMF.FAD,FM`) states no fiscal years.
 
 The **Pacific Data Hub** (the Pacific Community's .Stat service, `sdmx://SPC/...`, also `PDH`) is an SDMX provider
 like the others: national accounts, prices, trade and more for the Pacific Island countries, its dataflows searchable
@@ -4396,6 +4417,27 @@ selection_stability(lasso_fit, bootstrap=Bootstrap("pairs", block_length=8), cv=
 choosing the penalty by 10-fold cross-validation in each, as Byrne, Goodhead, McMahon and Parle (2023);
 `scale_outcome=True` penalises as R's glmnet does. In the app: **Estimate → After estimation → Shapley R-squared…** and **Estimate →
 Model selection → Selection stability…**, also in a fitted equation's Next menu.
+
+## Markov chains: discretised processes and transition matrices
+
+```python
+income = rouwenhorst(7, rho=0.966, sigma=0.13)     # log income on 7 states: exact mean, variance and autocorrelation
+income.stationary(); income.moments()              # long-run shares of the states; the chain's moments
+tauchen(15, 0.9, 0.1); tauchen_hussey(9, 0.95, 0.1, floden=True)
+tauchen_var(5, A, cov, variables=["y", "pi"])      # a VAR(1) on a 5 x 5 grid
+mc = MarkovChain(P, states=["E", "U", "N"])        # any chain: classes, period, ergodicity, spectral gap, mixing time
+mc.is_ergodic, mc.communication_classes(), mc.spectral_gap, mc.mixing_time()
+mc.simulate(200, seed=1)                           # a seeded path of states
+tm = transition_matrix(ratings, "rating", homogeneity="period")   # credit-rating migrations from a panel
+tm.summary(); tm.chain.recurrent_classes()         # probabilities with standard errors; default absorbs
+```
+
+`rouwenhorst`, `tauchen` and `tauchen_hussey` discretise y' = (1 - rho) mean + rho y + e, with sigma the innovation's
+standard deviation; `tauchen_var` a VAR(1), its innovations first made independent by the Cholesky factor. Each gives a
+`MarkovChain` whose `values` are the states' levels. `transition_matrix` counts moves between consecutive periods (a
+gap or a missing state breaks an entity's sequence) and estimates each probability by maximum likelihood with its
+standard error; `homogeneity=` tests that the matrix is the same by period, in blocks of periods or across the groups a
+series defines. In the app: **Estimate → Time series → Transition matrix…** and **Discretise AR(1)…**.
 
 ## Robust regression and restricted least squares
 

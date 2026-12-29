@@ -142,7 +142,8 @@ blocking you, say so: that is how priorities get set.
   function given the wrong arguments) fails at OK, with the step not recorded.
 - **Fiscal years in files**: a plain year at a fiscal frequency (`Y-MAR`, `Y-JUN`, `Y-SEP`) is the year the fiscal
   year *ends*, as pandas names it (with `Y-MAR`, 2023 is April 2022 to March 2023), and no warning is given. Data
-  labelled by the start year, as the IMF labels fiscal years that end by 30 June, need `fiscal_label="start"`
+  labelled by the start year (the IMF's WEO does so for India, though not for Pakistan or Egypt, whose July-June years
+  it names by the end year; its methodology notes state each country's rule) need `fiscal_label="start"`
   (File → Load data…: Fiscal years named by). Labels such as `2021-22` say both years and are read as written. The
   Bank of Japan's fiscal years (`boj://`) follow the end-year rule and say so in their description.
 

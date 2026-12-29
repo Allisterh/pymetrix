@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Finite Markov chains** (experimental). `rouwenhorst`, `tauchen` and `tauchen_hussey` (with Flodén's base,
+  `floden=True`) discretise an AR(1), and `tauchen_var` a VAR(1), into a `MarkovChain` whose states carry the
+  process's values. `MarkovChain(P)` gives the stationary distribution (one per recurrent class), communication and
+  recurrent classes, periods, irreducibility, aperiodicity and ergodicity, the spectral gap, the mixing time, the
+  chain's moments and seeded simulation. `transition_matrix(data, state)` estimates a transition matrix by maximum
+  likelihood from one sequence of states or a panel (credit-rating migrations, labour-market flows), counting only
+  moves between consecutive periods, with standard errors and an optional likelihood-ratio test of time-homogeneity
+  (`homogeneity="period"`, a number of blocks or a series). Dialogs: Estimate → Time series → Transition matrix… and
+  Discretise AR(1)…. pymetrix-ha's household income processes now take Rouwenhorst's matrix from core pymetrix (with
+  sequence-jacobian's own function on a core without it), its numbers unchanged.
 - **Explicit refit instructions for an 0.1.0a30 growth-at-risk step, and a compatibility table** (#21).
   `inspect_project(path)` gives a step of `growth_at_risk` or of the Growth at risk dialog (removed in 0.1.0a31) a
   `refit` entry, written from the step's own fields without running anything: the `at_risk(...)` call that refits it
@@ -305,16 +315,29 @@
   they match R urca's `ca.jo` and, without the options, statsmodels' `coint_johansen`. The defaults, and their
   results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
   an unrestricted constant unless `rank_test_terms=True`).
+- **The WEO's fiscal years, read through `sdmx://IMF`.** The IMF's World Economic Outlook states, for each country and
+  indicator, the months of its fiscal year and the calendar year it is published under (`FY(t/t+1) = CY(t)`: by the
+  year it starts, as for India; `FY(t-1/t) = CY(t)`: by the year it ends, as for Pakistan and Egypt). SDMX-ML group
+  attributes are now read, and each series keeps that statement in `extra["fiscal_year"]` (`months`, `freq`,
+  `named_by`) with a `description` saying what its periods mean; the periods stay as published. `fiscal=1` (in the
+  address or as `fiscal=True`) puts the annual series on their fiscal-year frequency, each labelled by the year it ends
+  (India's published 2023 is `Y-MAR` 2024); series with different fiscal years, or a fiscal year whose mapping the
+  notes do not give, are refused with it. Tested on the WEO's answer recorded on 29 December 2026.
 - **Fiscal-year labels and the year a plain fiscal year is named by.** A time column of fiscal years written as
   `2022-23`, `2022/23`, `2022/2023` or `FY2022/23` is read at a fiscal frequency (`Y-JUN`, `Y-MAR`, `Y-SEP`) as the
   years it names; before, such labels were refused (or, for `2000-01, 2001-02...`, read as January and February at
   `Y-JUN`, a year early). `Dataset.read`, `read_csv`, `read_excel`, `Dataset.from_frame`
   and `to_periods` take `fiscal_label="start"` for files that name a fiscal year by the calendar year it starts in, as
-  the IMF's databases do for years ending by June; the default, `"end"` (pandas' naming), is unchanged. File → Load
+  the IMF's WEO does for India; the default, `"end"` (pandas' naming), is unchanged. The IMF has no single rule:
+  the WEO names Pakistan's and Egypt's July-June years by the year they end, and states each country's mapping in its
+  methodology notes. File → Load
   data… gets Fiscal years named by, and offers April-March (`Y-MAR`) and October-September (`Y-SEP`) years beside
   July-June, as do File → New dataset… and Convert frequency. Labels at calendar years (`Y`) are refused with the
-  fiscal frequencies named; a label whose years are not consecutive (`2022-24`) is refused with an example. A
-  chain-linking reference year may now also be written `FY2020/21`.
+  fiscal frequencies named; a label whose years are not consecutive (`2022-24`) is refused with an example, at its
+  own row (not at a good label before it), and labels with no `freq=` are refused naming the fiscal frequencies. A
+  load of plain years at a fiscal frequency says in its notes which year named them, by default as well as with
+  `fiscal_label="start"`. A chain-linking reference year may now also be written `FY2020/21` or `2020-21`
+  (`2020-12` is still December 2020).
 
 - **LDA partitions and published at-risk results rebuilt from live data (growth at risk, phase 7).**
   `partitions(data, groups, method="lda", outcome="gdp")` builds each financial conditions index as the group's first

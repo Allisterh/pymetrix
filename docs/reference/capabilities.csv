@@ -326,6 +326,7 @@ Causal inference & treatment effects,ShiftShareIV,dialog,Estimate → Shift-shar
 "Time series: ARIMA, volatility, state space, local projections",PerronBreak,class,tests registry (pymetrix),
 "Time series: ARIMA, volatility, state space, local projections",PhillipsPerron,class,tests registry (pymetrix-arch),
 "Time series: ARIMA, volatility, state space, local projections",poisson_autoregression,function,pymetrix,yes
+"Time series: ARIMA, volatility, state space, local projections",rouwenhorst,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",SARIMA,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",semiparametric_garch,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",SmoothTransitionAR,class,pymetrix,yes
@@ -334,17 +335,22 @@ Causal inference & treatment effects,ShiftShareIV,dialog,Estimate → Shift-shar
 "Time series: ARIMA, volatility, state space, local projections",stationarity_table,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",STLForecast,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",TARCH,class,pymetrix,yes
+"Time series: ARIMA, volatility, state space, local projections",tauchen,function,pymetrix,yes
+"Time series: ARIMA, volatility, state space, local projections",tauchen_hussey,function,pymetrix,yes
+"Time series: ARIMA, volatility, state space, local projections",tauchen_var,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",terasvirta,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",Theta,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",ThresholdAR,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",Transfer,class,pymetrix,
 "Time series: ARIMA, volatility, state space, local projections",TransferFunction,class,pymetrix,yes
+"Time series: ARIMA, volatility, state space, local projections",transition_matrix,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",UnobservedComponents,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",VarianceRatio,class,tests registry (pymetrix-arch),
 "Time series: ARIMA, volatility, state space, local projections",ZivotAndrews,class,tests registry (pymetrix-arch),
 "Time series: ARIMA, volatility, state space, local projections",Correlogram,dialog,Test → Correlogram…,
 "Time series: ARIMA, volatility, state space, local projections",CrossCorrelogram,dialog,Test → Cross-correlogram…,
 "Time series: ARIMA, volatility, state space, local projections",DateBusinessCycles,dialog,Data → Date business cycles…,
+"Time series: ARIMA, volatility, state space, local projections",DiscretiseAR,dialog,Estimate → Discretise AR(1)…,
 "Time series: ARIMA, volatility, state space, local projections",FitARDL,dialog,Estimate → ARDL and bounds test…,
 "Time series: ARIMA, volatility, state space, local projections",FitBilinear,dialog,Estimate → Bilinear model…,
 "Time series: ARIMA, volatility, state space, local projections",FitCointegratingRegression,dialog,Estimate → Cointegrating regression…,
@@ -358,6 +364,7 @@ Causal inference & treatment effects,ShiftShareIV,dialog,Estimate → Shift-shar
 "Time series: ARIMA, volatility, state space, local projections",FitTheta,dialog,Estimate → Theta method…,
 "Time series: ARIMA, volatility, state space, local projections",FitThresholdAR,dialog,Estimate → Threshold autoregression…,
 "Time series: ARIMA, volatility, state space, local projections",FitTransferFunction,dialog,Estimate → Transfer function (intervention model)…,
+"Time series: ARIMA, volatility, state space, local projections",FitTransitionMatrix,dialog,Estimate → Transition matrix…,
 "Time series: ARIMA, volatility, state space, local projections",FitUnobservedComponents,dialog,Estimate → Unobserved components…,
 "Time series: ARIMA, volatility, state space, local projections",GregoryHansenTest,dialog,Test → Gregory-Hansen cointegration test…,
 "Time series: ARIMA, volatility, state space, local projections",LongMemory,dialog,Estimate → Long memory…,
