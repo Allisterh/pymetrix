@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Finite Markov chains** (experimental). `rouwenhorst`, `tauchen` and `tauchen_hussey` (with Flodén's base,
+  `floden=True`) discretise an AR(1), and `tauchen_var` a VAR(1), into a `MarkovChain` whose states carry the
+  process's values. `MarkovChain(P)` gives the stationary distribution (one per recurrent class), communication and
+  recurrent classes, periods, irreducibility, aperiodicity and ergodicity, the spectral gap, the mixing time, the
+  chain's moments and seeded simulation. `transition_matrix(data, state)` estimates a transition matrix by maximum
+  likelihood from one sequence of states or a panel (credit-rating migrations, labour-market flows), counting only
+  moves between consecutive periods, with standard errors and an optional likelihood-ratio test of time-homogeneity
+  (`homogeneity="period"`, a number of blocks or a series). Dialogs: Estimate → Time series → Transition matrix… and
+  Discretise AR(1)…. pymetrix-ha's household income processes now take Rouwenhorst's matrix from core pymetrix (with
+  sequence-jacobian's own function on a core without it), its numbers unchanged.
 - **Explicit refit instructions for an 0.1.0a30 growth-at-risk step, and a compatibility table** (#21).
   `inspect_project(path)` gives a step of `growth_at_risk` or of the Growth at risk dialog (removed in 0.1.0a31) a
   `refit` entry, written from the step's own fields without running anything: the `at_risk(...)` call that refits it

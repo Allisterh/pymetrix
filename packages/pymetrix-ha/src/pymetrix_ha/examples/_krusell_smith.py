@@ -11,6 +11,8 @@ from __future__ import annotations
 import numpy as np
 from sequence_jacobian import grids, het, interpolate, misc, simple
 
+from .._income import rouwenhorst_income
+
 
 def household_init(a_grid, e_grid, r, w, eis):
     coh = (1 + r) * a_grid[np.newaxis, :] + w * e_grid[:, np.newaxis]
@@ -34,7 +36,7 @@ def household(Va_p, a_grid, e_grid, r, w, beta, eis):
 
 def make_grid(rho_e, sd_e, nE, amin, amax, nA):
     """The income process (Rouwenhorst's discretisation of an AR(1) in log income) and the asset grid."""
-    e_grid, _, Pi = grids.markov_rouwenhorst(rho=rho_e, sigma=sd_e, N=nE)
+    e_grid, _, Pi = rouwenhorst_income(rho_e, sd_e, nE)
     a_grid = grids.agrid(amin=amin, amax=amax, n=nA)
     return e_grid, Pi, a_grid
 
