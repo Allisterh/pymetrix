@@ -9,6 +9,8 @@ keeping the release's own numbers as they were."""
 
 from __future__ import annotations
 
+import dataclasses
+
 import importlib.util
 import json
 from pathlib import Path
@@ -63,5 +65,8 @@ def test_a_releases_project_opens_with_the_same_results(path, tmp_path):
     numbers = _maker().numbers
     session = load_project(path.with_suffix(".pymx"), trust=True)  # its typed code is ours
     _compare(numbers(session), _expected(saved), path.stem)
+    # the steps as quick ones: a slow runner can take EXPENSIVE seconds over a step as it opens, and the project saved
+    # again would then be reopened (Manual) with that step deferred rather than computed
+    session.history[:] = [dataclasses.replace(r, seconds=0.0) for r in session.history]
     save_project(session, tmp_path / "again.pymx")  # and it saves again, in this release's format, and reopens
     _compare(numbers(load_project(tmp_path / "again.pymx", trust=True)), _expected(saved), f"{path.stem}, saved again")
