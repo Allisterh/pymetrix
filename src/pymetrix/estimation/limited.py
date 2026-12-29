@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 import numpy as np
 import pandas as pd
 from scipy import optimize
-from scipy.special import digamma, expit, gammaln, log_ndtr, logsumexp, ndtr
+from scipy.special import digamma, expit, gammaln, log_ndtr, ndtr
 
 from pymetrix._lazy import stats as sps
 
@@ -73,6 +73,9 @@ class _Model:
     # each row's analytic score (n, p) with respect to theta, where the model has one: the covariance then
     # differentiates it rather than the log likelihood twice (see ``covariance``)
     score: Callable[[np.ndarray], np.ndarray] | None = None
+    # the optimiser also climbs with ``score`` (BFGS's gradient, and the Newton polish's gradient and, from the score's
+    # derivative, Hessian), in place of finite differences of the log likelihood
+    score_in_fit: bool = False
 
 
 def _label(v: float) -> str:
@@ -329,10 +332,13 @@ def _multinomial(y: np.ndarray, X: np.ndarray, names: list[str], family: Multino
     base_index = cats.index(base)
     order = [base_index] + [cats.index(c) for c in others]  # columns of eta: the base (zeros), then the others
 
+    chosen = (code[:, None] == np.array(order[1:])[None, :]).astype(float)  # (n, J-1): the outcome, by other outcome
+
     def probs(t: np.ndarray, inp: Mapping[str, np.ndarray]) -> np.ndarray:
-        B = t.reshape(len(others), k)
-        eta = np.column_stack([np.zeros(len(inp["X"]))] + [inp["X"] @ b for b in B])
-        logp = eta - logsumexp(eta, axis=1, keepdims=True)
+        eta = np.zeros((len(inp["X"]), len(others) + 1))
+        eta[:, 1:] = inp["X"] @ t.reshape(len(others), k).T
+        top = eta.max(axis=1, keepdims=True)  # log-sum-exp, shifted by each row's largest index
+        logp = eta - (top + np.log(np.exp(eta - top).sum(axis=1, keepdims=True)))
         out = np.empty_like(logp)
         out[:, order] = np.exp(logp)
         return out
@@ -340,10 +346,15 @@ def _multinomial(y: np.ndarray, X: np.ndarray, names: list[str], family: Multino
     def ll(t: np.ndarray) -> np.ndarray:
         return np.log(np.clip(probs(t, {"X": X})[np.arange(len(y)), code], _TINY, 1.0))
 
+    def score(t: np.ndarray) -> np.ndarray:
+        """Each row's derivative of log P(y) with respect to theta: (d_j - p_j) x for every outcome j but the base."""
+        resid = chosen - probs(t, {"X": X})[:, order[1:]]
+        return (resid[:, :, None] * X[:, None, :]).reshape(len(y), -1)
+
     values = np.asarray(cats, float)
     labels = [f"{_label(c)}: {n}" for c in others for n in names]
     return _Model(labels, np.zeros(len(others) * k), ll, lambda t: np.asarray(t, float), probs, {"X": X}, {"X": names}, list(cats),
-                  fitted=lambda t: values[np.argmax(probs(t, {"X": X}), axis=1)])
+                  fitted=lambda t: values[np.argmax(probs(t, {"X": X}), axis=1)], score=score, score_in_fit=True)
 
 
 def _tobit(y: np.ndarray, X: np.ndarray, names: list[str], family: Tobit) -> _Model:
@@ -431,8 +442,10 @@ def _gradient(f: Callable[[np.ndarray], float], x: np.ndarray) -> np.ndarray:
 
 
 def maximise(loglike: Callable[[np.ndarray], np.ndarray], start: np.ndarray, w: np.ndarray, max_iter: int = 100,
-             tol: float = 1e-10) -> tuple[np.ndarray, float, int]:
-    """The maximum of sum(w * loglike(theta)): BFGS from ``start``, then Newton steps with a numerical Hessian."""
+             tol: float = 1e-10, score: Callable[[np.ndarray], np.ndarray] | None = None) -> tuple[np.ndarray, float, int]:
+    """The maximum of sum(w * loglike(theta)): BFGS from ``start``, then Newton steps with a numerical Hessian. With
+    ``score`` (each row's analytic score), the gradient is the weighted sum of the scores and the Hessian its
+    numerical derivative, in place of finite differences of the log likelihood."""
     from ..progress import check
 
     def total(t: np.ndarray) -> float:
@@ -443,12 +456,21 @@ def maximise(loglike: Callable[[np.ndarray], np.ndarray], start: np.ndarray, w: 
         check()  # Cancel in the app stops here
         return -total(t)
 
-    found = optimize.minimize(objective, np.asarray(start, float), jac=lambda t: -_gradient(total, t), method="BFGS",
+    def gradient(t: np.ndarray) -> np.ndarray:
+        return _gradient(total, t) if score is None else (w[:, None] * score(t)).sum(axis=0)
+
+    def curvature(t: np.ndarray) -> np.ndarray:
+        if score is None:
+            return hessian(total, t)
+        H = jacobian(gradient, t)
+        return (H + H.T) / 2
+
+    found = optimize.minimize(objective, np.asarray(start, float), jac=lambda t: -gradient(t), method="BFGS",
                               options={"gtol": 1e-7, "maxiter": max(200, 20 * max_iter)})
     theta, ll, iterations = found.x, total(found.x), int(found.nit)
     for _ in range(max_iter):  # Newton polish: the BFGS result to full precision
-        g = _gradient(total, theta)
-        H = hessian(total, theta)
+        g = gradient(theta)
+        H = curvature(theta)
         try:
             step = np.linalg.solve(-H, g)
         except np.linalg.LinAlgError:
@@ -574,7 +596,8 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
         y, X, names, index, units, offset, panel_notes = _panel_sample(family, eq, data, y, X, names, index, d_w)
     w = d_w if d_w is not None else np.ones(len(y))
     model = build(family, y, X, names, Z, z_names, units, offset)
-    theta, ll, iterations = maximise(model.loglike, model.start, w, method.max_iter, method.tol)
+    theta, ll, iterations = maximise(model.loglike, model.start, w, method.max_iter, method.tol,
+                                     model.score if model.score_in_fit else None)
     frequency = d_w is not None and getattr(method, "weight_kind", "sampling") == "frequency"
     cov_internal = covariance(method.cov, model.loglike, theta, w, cov_groups(method.cov, data, index), frequency, units,
                               model.score)
@@ -588,7 +611,7 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
         null_k = 1
     else:
         null = _null_model(family, y, units, offset)
-        _, ll0, _ = maximise(null.loglike, null.start, w, method.max_iter, method.tol)
+        _, ll0, _ = maximise(null.loglike, null.start, w, method.max_iter, method.tol, null.score if null.score_in_fit else None)
         null_k = len(null.start)
     n, p = len(y), len(theta)
     lr = 2 * (ll - ll0)
