@@ -1,6 +1,6 @@
 # PyMetrix command and function reference
 
-Generated from the code at version 0.1.0a31: 312 dialog commands, 508 API calls, 117 settings classes, 262 other public names and 164 external library functions (`python scripts/make_api_reference.py`).
+Generated from the code at version 0.1.0a31: 312 dialog commands, 508 API calls, 117 settings classes, 263 other public names and 164 external library functions (`python scripts/make_api_reference.py`).
 
 **How to read it.** *UI* means a dialog in the desktop app records it; everything here can also be used headlessly (scripts, notebooks, the MCP server), since every dialog step is recorded as the Python call shown. *Wrapper* means PyMetrix passes the work to one library function, mapping its settings to that function's arguments (the adapter); *PyMetrix* means PyMetrix's own code, with the library functions it calls listed. The library functions are found by scanning the source, following calls up to two steps through PyMetrix's own functions and methods.
 
@@ -1149,6 +1149,7 @@ Passed to a call (`Equation(...).fit(data, method=GMM(...))`) or chosen in a dia
 | `OrderedProbit` | class | `OrderedProbit()` | pymetrix | Ordered outcomes: P(y <= j) = Phi(cut_j - x b). |
 | `OSRResult` | class | `OSRResult(values, loss, template, weights, converged=True, provenance=None)` | pymetrix | An optimal simple rule: the coefficients, the loss, and the model with them. |
 | `PanelMeanGroup` | class | `PanelMeanGroup(method, y_name, names, params, cov, units, nobs=0, provenance=None)` | PyMetrix; uses `scipy.stats.norm.sf` | A mean-group or CCE estimate: average coefficients with their standard errors, and each unit's coefficients. |
+| `PanelNegativeBinomial` | class | `PanelNegativeBinomial(effects='random', exposure='')` | pymetrix | Hausman, Hall and Griliches's (1984) negative binomial models for counts on a panel (Stata's xtnbreg). Given an entity's dispersion delta_i, y_it is negative binomial with shape l_it = exp(x_it b) and scale delta_i, so its mean is l_it delta_i and its varia… |
 | `PanelPoisson` | class | `PanelPoisson(effects='fixed', exposure='')` | pymetrix | Counts on a panel with a person (entity) effect that multiplies the mean, E[y_it \| u_i] = u_i exp(x_it b). ``effects="fixed"`` (the default) leaves u_i free and conditions it out (Hausman, Hall and Griliches 1984): each entity's counts given their total are… |
 | `Param` | class | `Param(name, label='', symbol=None, bounds=(-inf, inf), transform='none', start=None, prior=None, fixed=False)` | pymetrix | Metadata for a model or equation parameter, or a model's shock size (``sd_<shock>``) or measurement error (``sd_<series>``): its description (``label``), its symbol in algebraic notation (``"φ_π"``), bounds, the transform estimation works on (``"log"``: pos… |
 | `Parameter` | class | `Parameter(name, value, status='calibrated', equation=None, se=None, spec=None)` | pymetrix | One parameter of a model: its value, where it came from, and its metadata. |
@@ -1347,12 +1348,12 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.sparse.vstack` | and 3 internal helpers |
 | `scipy.spatial.distance.cdist` | and 1 internal helper |
 | `scipy.spatial.distance.squareform` | and 1 internal helper |
-| `scipy.special.digamma` | and 1 internal helper |
+| `scipy.special.digamma` | and 4 internal helpers |
 | `scipy.special.erf` | and 1 internal helper |
 | `scipy.special.erfc` | and 2 internal helpers |
 | `scipy.special.expit` | Logit (mean); and 5 internal helpers |
 | `scipy.special.gamma` | FittedDurationModel (predict); acd (per) |
-| `scipy.special.gammaln` | and 18 internal helpers |
+| `scipy.special.gammaln` | and 21 internal helpers |
 | `scipy.special.log_ndtr` | and 6 internal helpers |
 | `scipy.special.logsumexp` | BMA.fit; and 2 internal helpers |
 | `scipy.special.multigammaln` | and 2 internal helpers |

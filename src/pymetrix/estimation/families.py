@@ -91,6 +91,30 @@ class PanelPoisson:
 
 @positional()
 @dataclass(frozen=True)
+class PanelNegativeBinomial:
+    """Hausman, Hall and Griliches's (1984) negative binomial models for counts on a panel (Stata's xtnbreg). Given
+    an entity's dispersion delta_i, y_it is negative binomial with shape l_it = exp(x_it b) and scale delta_i, so its
+    mean is l_it delta_i and its variance l_it delta_i (1 + delta_i): the entity's effect is on the dispersion, not on
+    the mean as in ``PanelPoisson``. ``effects="fixed"`` leaves delta_i free and conditions it out (an entity's counts
+    given their total), ``effects="random"`` takes 1 / (1 + delta_i) from a Beta(r, s) distribution. Either way the
+    constant and regressors that do not vary within an entity can be estimated, so the fixed-effects model is not a
+    fixed-effects model in the usual sense: it does not remove an effect on the mean correlated with the regressors
+    (Allison and Waterman 2002). ``exposure`` is as for ``PanelPoisson``. The fit needs a panel dataset."""
+    maturity: ClassVar[str] = "beta"
+
+    effects: Literal["fixed", "random"] = "random"
+    exposure: str = ""
+
+    def __post_init__(self) -> None:
+        if self.effects not in ("fixed", "random"):
+            raise SpecificationError(f"effects is 'fixed' or 'random', not {self.effects!r}")
+
+    def mean(self, eta: np.ndarray) -> np.ndarray:
+        return np.exp(eta)
+
+
+@positional()
+@dataclass(frozen=True)
 class ZeroInflatedPoisson:
     """Counts with extra zeros: a structural zero with probability logistic(inflate terms), else a Poisson count.
     ``inflate`` lists the regressors of that probability ("" = a constant only)."""
@@ -132,7 +156,7 @@ class Multinomial:
     base: float | None = None
 
 
-Family = Gaussian | Logit | Probit | Poisson | NegativeBinomial | PanelPoisson | ZeroInflatedPoisson | OrderedLogit | OrderedProbit | Tobit | Multinomial
+Family = Gaussian | Logit | Probit | Poisson | NegativeBinomial | PanelPoisson | PanelNegativeBinomial | ZeroInflatedPoisson | OrderedLogit | OrderedProbit | Tobit | Multinomial
 
 
 @positional()

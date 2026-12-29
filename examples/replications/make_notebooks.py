@@ -1723,6 +1723,115 @@ The two models' ratios are close. The summary of the fixed-effects fit says what
 print(fixed_fit.summary())"""),
 ], network=True)
 
+# -- Panel negative binomial models: airline incidents against Stata's xtnbreg -------------------------------------
+
+notebook("xtnbreg_airacc", "Panel negative binomial models: airline incidents against Stata's xtnbreg", [
+    ("md", """\
+# Panel negative binomial models: airline incidents against Stata's xtnbreg
+
+StataCorp, *Stata Longitudinal-Data/Panel-Data Reference Manual*, Release 19, xtnbreg, Example 1 (pp. 6-8). The
+models are Hausman, J. A., Hall, B. H. and Griliches, Z. (1984), Econometric models for count data with an
+application to the patents-R&D relationship, *Econometrica* 52(4), 909-938.
+
+Stata's fictional data: injury incidents at 20 airlines in each of 4 years, some of which took part in a safety
+training programme in some years, with passenger miles as the exposure. Given an airline's dispersion delta_i, its
+count in a year is negative binomial with mean exp(x b) delta_i (times the miles) and variance that mean times
+(1 + delta_i): the airline's effect is on the dispersion, not on the mean as in the panel Poisson. The manual fits
+two models of it. **Random effects**: 1 / (1 + delta_i) is drawn from a Beta(r, s) distribution. **Fixed effects**:
+delta_i is left free and conditioned out, through each airline's counts given their total. Unlike the fixed-effects
+Poisson, this model keeps a constant: it is not a fixed-effects model in the usual sense, and does not remove an
+effect on the mean correlated with the regressors (Allison and Waterman 2002, *Sociological Methodology* 32).
+
+**Reference.** Stata's printed output for both models, program output from the reference implementation, not a
+paper's table: `data/published/xtnbreg_airacc.json`, transcribed from the manual. Stata prints incidence-rate
+ratios, exp(b), and their standard errors, exp(b) times the coefficients'.
+
+**Data.** Stata Press's `airacc.dta`, which states no licence to redistribute it: **this notebook downloads it**
+(pinned by SHA-256, `stata_press.py`) into `~/.cache/pymetrix/replications/stata-press/`. The test
+(`tests/test_replication_xtnbreg_airacc.py`) reads it from there and is skipped without it.
+
+**In pymetrix.** `Equation(..., family=PanelNegativeBinomial(effects="random", exposure="pmiles"))` and
+`effects="fixed"`, fitted by `ML()`."""),
+    ("code", SETUP + """
+import stata_press
+
+stata_press.fetch("airacc")
+airlines = pmx.Dataset.from_frame(stata_press.airacc(), entity="airline", time="year")
+pub = published("xtnbreg_airacc")
+formula = "i_cnt ~ inprog"
+
+
+def as_printed(values):
+    return {name: float(text) for name, text in values.items()}
+
+
+def ratios(fit):
+    b, se = dict(zip(fit.params.names, fit.params.values)), dict(zip(fit.params.names, fit.params.se))
+    names = {"inprog": "inprog", "_cons": "const"}
+    return {n: np.exp(b[m]) for n, m in names.items()}, {n: np.exp(b[m]) * se[m] for n, m in names.items()}
+
+
+pd.set_option("display.float_format", lambda v: f"{v:.10g}")"""),
+    ("md", """\
+**Random effects.** The log likelihood, the Wald test of the programme's effect, the incidence-rate ratios with
+their standard errors, and the Beta distribution's r and s with their logs. The likelihood is flat in the constant
+and in r and s, and Stata's iterations stop a little short of its maximum: those estimates differ by up to 3e-6
+relative, a unit or two in the seventh digit. pymetrix's score is below 1e-6 at its estimates."""),
+    ("code", """\
+ref = pub["random"]
+random_fit = pmx.Equation(formula, family=pmx.PanelNegativeBinomial(effects="random", exposure="pmiles")).fit(
+    airlines, method=pmx.ML())
+irr, irr_se = ratios(random_fit)
+r, s = random_fit.params["r"], random_fit.params["s"]
+r_se, s_se = random_fit.params.se[-2:]
+pd.concat({
+    "log likelihood": compare({"": float(ref["loglike"])}, {"": random_fit.stats["loglike"]}, label="Stata"),
+    "Wald chi2(1)": compare({"": float(ref["wald"])}, {"": random_fit.wald("inprog = 0").statistic}, label="Stata"),
+    "IRR": compare(as_printed(ref["irr"]), irr, label="Stata"),
+    "IRR std. err.": compare(as_printed(ref["irr_se"]), irr_se, label="Stata"),
+    "Beta(r, s)": compare(as_printed({k: ref[k] for k in ("r", "s", "ln_r", "ln_s")}),
+                          {"r": r, "s": s, "ln_r": np.log(r), "ln_s": np.log(s)}, label="Stata"),
+    "std. err.": compare(as_printed({k: ref[f"{k}_se"] for k in ("r", "s", "ln_r", "ln_s")}),
+                         {"r": r_se, "s": s_se, "ln_r": r_se / r, "ln_s": s_se / s}, label="Stata")})"""),
+    ("md", """\
+Not compared: the manual's likelihood ratio test against the pooled negative binomial with constant dispersion
+(19.03), which needs an exposure in pymetrix's `NegativeBinomial()`, which it does not take.
+
+**Fixed effects.** The conditional likelihood, with its constant. Its estimate is the one documented difference:
+Stata's printed rate ratio for the constant, .0329025, is short of the maximum. pymetrix's score is checked at both
+points below, and one Newton step from Stata's goes to pymetrix's estimate (.0329030); the constant's standard
+error moves with it, by 4e-5."""),
+    ("code", """\
+ref = pub["fixed"]
+fixed_fit = pmx.Equation(formula, family=pmx.PanelNegativeBinomial(effects="fixed", exposure="pmiles")).fit(
+    airlines, method=pmx.ML())
+irr, irr_se = ratios(fixed_fit)
+pd.concat({
+    "log likelihood": compare({"": float(ref["loglike"])}, {"": fixed_fit.stats["loglike"]}, label="Stata"),
+    "Wald chi2(1)": compare({"": float(ref["wald"])}, {"": fixed_fit.wald("inprog = 0").statistic}, label="Stata"),
+    "IRR": compare(as_printed(ref["irr"]), irr, label="Stata"),
+    "IRR std. err.": compare(as_printed(ref["irr_se"]), irr_se, label="Stata")})"""),
+    ("code", """\
+from pymetrix.estimation.limited import build
+from pymetrix.estimation.numdiff import jacobian
+
+frame = stata_press.airacc()
+model = build(pmx.PanelNegativeBinomial(effects="fixed"), frame["i_cnt"].to_numpy(float),
+              np.column_stack([np.ones(len(frame)), frame["inprog"]]), ["const", "inprog"],
+              groups=pd.factorize(frame["airline"])[0], offset=np.log(frame["pmiles"].to_numpy()))
+stata = np.log([float(ref["irr"]["_cons"]), float(ref["irr"]["inprog"])])
+gradient = model.score(stata).sum(axis=0)
+hessian = jacobian(lambda t: model.score(t).sum(axis=0), stata)
+newton = stata - np.linalg.solve(hessian, gradient)  # one Newton step from Stata's estimates
+pd.DataFrame({"score at Stata's estimates": gradient, "at pymetrix's": model.score(fixed_fit.params.values).sum(axis=0),
+              "IRR, Stata": np.exp(stata), "after one Newton step": np.exp(newton),
+              "pymetrix": np.exp(fixed_fit.params.values)}, index=["const", "inprog"])"""),
+    ("md", """\
+The summary of the fixed-effects fit says what was estimated:"""),
+    ("code", """\
+print(fixed_fit.summary())"""),
+], network=True)
+
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]
     nb = nbformat.v4.new_notebook()

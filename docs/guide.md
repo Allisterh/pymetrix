@@ -5024,6 +5024,7 @@ Equation("visits ~ age + income", family=NegativeBinomial()).fit(data, method=ML
 Equation("visits ~ age", family=NegativeBinomial(form="nbp")).fit(data, method=ML())       # variance mu + alpha mu^P
 Equation("visits ~ age", family=ZeroInflatedPoisson(inflate="age")).fit(data, method=ML())  # extra zeros
 Equation("visits ~ age + income", family=PanelPoisson(effects="fixed")).fit(panel, method=ML())  # a person effect
+Equation("visits ~ age + income", family=PanelNegativeBinomial()).fit(panel, method=ML())  # on the dispersion
 Equation("rating ~ x1 + x2", family=OrderedProbit()).fit(data, method=ML())                 # cut points, no constant
 Equation("rating ~ x1 + x2", family=OrderedCLogLog()).fit(data, method=ML())                # extreme-value errors
 Equation("inlf ~ educ + kidslt6", family=CLogLog()).fit(mroz, method=ML())                  # complementary log-log
@@ -5034,24 +5035,31 @@ tob.marginal_effects(); tob.marginal_effects(at="mean")
 ```
 
 The likelihoods are pymetrix's own (checked against statsmodels, and against Wooldridge's Mroz examples for Tobit
-and Heckman). Parameters with a range are reported on their own scale: the negative binomial's alpha, Tobit's
-sigma, the ordered cut points, Heckman's rho and sigma. The negative binomial's `form` sets how its variance grows
-with the mean: `"nb2"` (the default) mu + alpha mu^2, `"nb1"` mu (1 + alpha), and `"nbp"` mu + alpha mu^P with P
-estimated too (Greene 2008's NEGBIN P, which nests the other two). `PanelPoisson` takes counts on a panel with an
-effect for each entity that multiplies the mean: `effects="fixed"` conditions the effects out (Hausman, Hall and
-Griliches 1984: an entity's counts given their total are multinomial), so the slopes stay consistent when the
-effects are correlated with the regressors, but there is no constant, a regressor that does not vary within an
-entity cannot be estimated, and entities with one observation or only zeros add nothing; `effects="random"` draws
-them from a gamma with mean 1 and variance alpha, independent of the regressors (alpha = 0 is the pooled Poisson).
-`exposure="months"` makes the mean proportional to a variable (its log enters with coefficient 1, as Stata's
-`exposure()`). With `cov="white"` the scores are summed by entity, so the standard errors are clustered by it. A
-fixed-effects fit has no predictions or marginal effects (they need the effects; exp(b) - 1 is the proportional
-change in E[y]). Both reproduce Stata's xtpoisson manual in the replication gallery. `predict` gives E[y], or each outcome's probability for
-ordered and multinomial models. Marginal effects are the change in E[y] or in the probabilities for a unit change
-in each regressor (0 to 1 for a dummy), averaged over the sample or at the means, with delta-method standard
-errors; logit, probit and Poisson fits have them too, and the result window shows them. In the app: the family
-choice under ML in **Estimate → Equation…** (the negative binomial as NB2, NB1 or NBP; the Poisson with fixed or
-random effects on a panel, without an exposure), and Heckman among the methods.
+and Heckman). Parameters with a range are reported on their own scale: the negative binomial's alpha, Tobit's sigma,
+the ordered cut points, Heckman's rho and sigma. The negative binomial's `form` sets how its variance grows with the
+mean: `"nb2"` (the default) mu + alpha mu^2, `"nb1"` mu (1 + alpha), and `"nbp"` mu + alpha mu^P with P estimated
+too (Greene 2008's NEGBIN P, which nests the other two). `PanelPoisson` takes counts on a panel with an effect for
+each entity that multiplies the mean: `effects="fixed"` conditions the effects out (Hausman, Hall and Griliches
+1984: an entity's counts given their total are multinomial), so the slopes stay consistent when the effects are
+correlated with the regressors, but there is no constant, a regressor that does not vary within an entity cannot be
+estimated, and entities with one observation or only zeros add nothing; `effects="random"` draws them from a gamma
+with mean 1 and variance alpha, independent of the regressors (alpha = 0 is the pooled Poisson). `exposure="months"`
+makes the mean proportional to a variable (its log enters with coefficient 1, as Stata's `exposure()`). With
+`cov="white"` the scores are summed by entity, so the standard errors are clustered by it. A fixed-effects fit has
+no predictions or marginal effects (they need the effects; exp(b) - 1 is the proportional change in E[y]). Both
+reproduce Stata's xtpoisson manual in the replication gallery. `PanelNegativeBinomial` is Hausman, Hall and
+Griliches's negative binomial on a panel (Stata's xtnbreg): the entity's effect is on the dispersion, not the mean
+(given it, Var(y) / E[y] = 1 + delta_i), left free and conditioned out with `effects="fixed"`, or with
+`effects="random"` (the default) drawn so that 1 / (1 + delta_i) is Beta(r, s). Its fixed-effects model is not a
+fixed-effects model in the usual sense: the constant and regressors that do not vary within an entity can still be
+estimated, and an effect on the mean that is correlated with the regressors is not removed (Allison and Waterman
+2002); use `PanelPoisson(effects="fixed")` for that. It takes `exposure=` too, and reproduces Stata's xtnbreg manual
+in the gallery. `predict` gives E[y], or each outcome's probability for ordered and multinomial models. Marginal
+effects are the change in E[y] or in the probabilities for a unit change in each regressor (0 to 1 for a dummy),
+averaged over the sample or at the means, with delta-method standard errors; logit, probit and Poisson fits have
+them too, and the result window shows them. In the app: the family choice under ML in **Estimate → Equation…** (the
+negative binomial as NB2, NB1 or NBP; the Poisson with fixed or random effects on a panel, and the panel negative
+binomial, without an exposure), and Heckman among the methods.
 
 Margins, as Stata's `margins` (**Estimate → After estimation → Margins…**, also for linear equations):
 
