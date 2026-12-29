@@ -14,6 +14,7 @@ are then flagged out of date by the session.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING, Any, Literal
@@ -29,6 +30,15 @@ if TYPE_CHECKING:
 __all__ = ["Filtered", "Formula", "Recipe", "SeasonallyAdjusted", "recipe_from_dict"]
 
 
+@functools.lru_cache(maxsize=512)
+def _parsed(expr: str) -> Any:
+    """A recipe's expression, parsed once: the nodes are immutable, and recomputing derived series asks a recipe for
+    its inputs many times (each recomputation orders every recipe)."""
+    from ..expr import parse_expression
+
+    return parse_expression(expr)
+
+
 @dataclass(frozen=True)
 class Formula:
     """A series computed from an expression of other series, e.g. ``dlog(y)`` or ``c / y``."""
@@ -36,11 +46,9 @@ class Formula:
     expr: str
 
     def inputs(self, data: Dataset) -> frozenset[str]:
-        from ..expr import parse_expression
-
         from ..expr import Level
 
-        node = parse_expression(self.expr)
+        node = _parsed(self.expr)
         groups = {n.id for n in node.walk() if isinstance(n, Level) and n.id in data.names}  # grouping series
         return node.variables() | groups
 

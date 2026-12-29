@@ -103,12 +103,12 @@ def spy():
         del entries[key]
 
 
-def _vintages(y: pd.Series) -> VintageTable:
+def _vintages(y: pd.Series, name: str = "y") -> VintageTable:
     """Four vintages of y: each adds a quarter, and each revises every earlier value (scaled by 1 + k/100)."""
     days = pd.to_datetime(["2023-05-01", "2023-08-01", "2023-11-01", "2024-02-01"])
     last = [pd.Period(p) for p in ("2023Q1", "2023Q2", "2023Q3", "2023Q4")]
     frame = pd.DataFrame({d: (y * (1 + k / 100)).where(y.index <= q) for k, (d, q) in enumerate(zip(days, last), start=1)})
-    return VintageTable("y", frame, "synthetic")
+    return VintageTable(name, frame, "synthetic")
 
 
 def test_real_time_uses_only_what_was_published_by_each_ends_first_release(data, spy):
@@ -282,3 +282,40 @@ def test_coverage_of_a_series_derived_from_the_vintages_and_strict(data):
     with pytest.raises(RealTimeError, match="strict: ly would come from the latest data"):
         real_time(HP(), data, ("2023Q1", "2023Q4"), variable="ly", strict=True)
     assert "coverage" not in real_time(HP(), data, ("2023Q1", "2023Q4"), variable="ly").estimates
+
+
+def test_each_ends_data_are_those_of_recomputing_every_derived_series_twice(data, monkeypatch):
+    """The data as of each end skip the recomputation over the whole sample that the vintaged data once had before the
+    cut: frames, variables and their records are those of the full path. A series that is itself vintaged becomes a
+    plain one, as before, and a recipe that carries its last run's notes (X-13) still takes the full path."""
+    from pymetrix.data.derived import Filtered
+    from pymetrix.nowcast_backtest import _Known
+    from pymetrix.real_time_study import _as_of, _cut
+
+    y = data.frame["y"]
+    rich = data.derive(dly="ly - ly[-1]", z="2*y", trend=Filtered("ly", HP(), "trend"), gap="ly - trend")
+    tables = {"y": _vintages(y), "z": _vintages(2 * y, "z")}
+
+    def full(source: Dataset, end: str) -> tuple[Dataset, str]:
+        day = pd.Timestamp(_as_of(source, tables, pd.Period(end))[1])
+        used: list[str] = []
+        return _cut(_Known(vintages=dict(tables))._vintage(source, day, used), pd.Period(end)), "; ".join(used)
+
+    def same(got: Dataset, want: Dataset) -> None:
+        assert got.frame.equals(want.frame) and list(got.frame.columns) == list(want.frame.columns)
+        assert got.variables == want.variables and got.meta == want.meta
+        assert (got.flags is None and want.flags is None) or got.flags.equals(want.flags)
+
+    for end in ("2023Q1", "2023Q2", "2023Q3", "2023Q4"):
+        known, _, used = _as_of(rich, tables, pd.Period(end))
+        want, want_used = full(rich, end)
+        same(known, want)
+        assert used == want_used and known.variables["z"].recipe is None and known.variables["gap"].recipe is not None
+    calls = []
+    original = _Known._vintage
+    monkeypatch.setattr(_Known, "_vintage", lambda self, d, *a: calls.append(d.derived) or original(self, d, *a))
+    monkeypatch.setattr(Filtered, "compute_noted", lambda self, d, extra: (self.compute(d), dict(extra)), raising=False)
+    known, _, _ = _as_of(rich, tables, pd.Period("2023Q4"))
+    assert calls == [rich.derived]  # the full path, recipes and all
+    monkeypatch.undo()
+    same(known, full(rich, "2023Q4")[0])
