@@ -108,3 +108,18 @@ def test_refusals_and_the_dialog(panel):
     for choice, effects in (("negative binomial fixed effects", "fixed"), ("negative binomial random effects", "random")):
         family = FitEquation(name="m", formula="y ~ x", method="ML", family=choice)._family()
         assert family == pmx.PanelNegativeBinomial(effects=effects)
+
+
+@pytest.mark.parametrize("effects", ["fixed", "random"])
+def test_scores_are_the_likelihood_s_derivatives(panel, effects):
+    """The analytic scores the covariance differentiates, against central differences of each row's likelihood."""
+    from pymetrix.estimation.limited import build
+    from pymetrix.estimation.numdiff import jacobian
+
+    frame, _ = panel
+    y, groups = frame["y"].to_numpy(float), frame["firm"].to_numpy()
+    X = np.column_stack([np.ones(len(frame)), frame[["x", "size"]]])
+    offset = np.random.default_rng(5).normal(size=len(frame))
+    model = build(pmx.PanelNegativeBinomial(effects=effects), y, X, ["const", "x", "size"], groups=groups, offset=offset)
+    theta = model.start + 0.1
+    np.testing.assert_allclose(model.score(theta), jacobian(model.loglike, theta), rtol=1e-6, atol=1e-7)
