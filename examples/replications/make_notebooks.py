@@ -1399,8 +1399,8 @@ of Greene (2008), Poisson, NB1, NB2 and NBP for men with Riphahn, Wambach and Mi
 coefficients and t ratios. And Greene's NLOGIT output as his slides print it, program output from the textbook's
 author: Poisson, NB2 and NBP on all person-years, with average partial effects for the first two; a Poisson with
 three regressors and its likelihood ratio and Wald tests; Poissons for men and women apart; and a Poisson for the
-number of children on Mroz's data. Not compared: the zero-inflated Poisson (below) and the Murphy-Topel correction
-on the Mroz slides (pymetrix has none).
+number of children on Mroz's data, then a logit of participation with the fitted count as a regressor and Murphy
+and Topel's corrected standard errors. Not compared: the zero-inflated Poisson (below).
 
 **Data.** The Journal of Applied Econometrics data archive's file, whose readme restricts its use to scientific
 studies: **this notebook downloads it** (pinned by SHA-256, `jae.py`) into `~/.cache/pymetrix/replications/jae/`,
@@ -1410,7 +1410,8 @@ age squared over 1,000: neither is stated, both are what reproduce his estimates
 
 **In pymetrix.** `Equation(..., family=Poisson())` and `family=NegativeBinomial()` (NB2; `form="nb1"` and
 `form="nbp"` for the others) fitted by `ML()`; the negative binomial's standard errors as NLOGIT computes them by
-`ML(cov="opg")`, the outer product of the scores (BHHH); average partial effects by `marginal_effects()`."""),
+`ML(cov="opg")`, the outer product of the scores (BHHH); average partial effects by `marginal_effects()`; Vuong's test by `vuong()`;
+Murphy and Topel's standard errors by `murphy_topel()`."""),
     ("code", SETUP + """
 import greene
 import jae
@@ -1492,6 +1493,18 @@ for model, family in (("poisson", pmx.Poisson()), ("negbin1", pmx.estimation.Neg
                              "log likelihood": compare(as_printed({"": ref["loglike"]}), {"": fitted.stats["loglike"]})})
 pd.concat(rows)"""),
     ("md", """\
+**NB1 or NB2?** The two do not nest, so Greene compares them with Vuong's (1989) statistic: each man's log likelihood
+under NB2 less that under NB1, summed and scaled to a standard normal. He reports -1.63: NB1 fits better, but not
+by enough to choose at 5 per cent. NBP, which nests both, is the way out, and its likelihood ratio against NB1 (the
+text's 207.8, from the rounded log likelihoods; 207.7 from pymetrix's) rejects NB1 decisively. pymetrix's `vuong()`
+gives the same statistic."""),
+    ("code", """\
+nb2, nb1 = (fit(men, table_2, pmx.estimation.NegativeBinomial(form=form)) for form in ("nb2", "nb1"))
+v = pmx.vuong(nb2, nb1)
+print(v)
+compare(as_printed({"Vuong, NB2 against NB1": pub["table_2"]["vuong"]["nb2_against_nb1"]}),
+        {"Vuong, NB2 against NB1": v.statistic})"""),
+    ("md", """\
 **Tests, and men and women apart** (*Econometrics I*, part 20): a Poisson on gender, income and education, with the
 likelihood ratio and Wald statistics for its three slopes, and the Poisson of slides 20-23 fitted to everyone and to
 men and women apart."""),
@@ -1516,8 +1529,7 @@ pd.concat(rows)"""),
     ("md", """\
 **The number of children** (slides 20-36 and 20-37): a Poisson for Mroz's 753 women, on the wife's age and
 education, family income in tens of thousands of dollars and her own earnings in thousands, to all eight printed
-decimals. The slides go on to put the fitted count into a logit of participation with Murphy and Topel's corrected
-standard errors, which pymetrix does not compute."""),
+decimals."""),
     ("code", """\
 greene.fetch("mroz")
 mroz = greene.mroz()
@@ -1528,6 +1540,22 @@ pd.set_option("display.float_format", lambda v: f"{v:.10g}")
 pd.concat({"log likelihood": compare(as_printed({"": ref["loglike"]}), {"": kids.stats["loglike"]}),
            "coefficient": compare(as_printed(ref["values"]), table(kids)),
            "standard error": compare(as_printed(ref["standard_errors"]), table(kids, "se"))})"""),
+    ("md", """\
+**Two steps** (slides 20-36 and 20-38): the fitted number of children, `LAMBDA`, becomes a regressor in a logit of
+labour force participation. The logit's usual standard errors treat `LAMBDA` as known, when it was estimated, so they
+are too small; `murphy_topel()` corrects them (Murphy and Topel 1985), with the C and R matrices built from outer
+products of the scores as on slide 20-35. The estimates do not change; the corrected standard errors are up to
+nearly three times the uncorrected ones, and income's coefficient is no longer significant. All to every printed
+digit."""),
+    ("code", """\
+data = pmx.Dataset.from_frame(mroz.reset_index(drop=True), entity="obs").with_series(LAMBDA=kids.fitted)
+lfp = pmx.Equation("LFP ~ WA + WE + HA + HE + INCOME + LAMBDA", family=pmx.Logit()).fit(data, method=pmx.ML())
+corrected = pmx.murphy_topel(kids, lfp, generated="LAMBDA")
+ref = pub["econometrics_i"]["mroz_two_step"]
+pd.concat({"log likelihood": compare(as_printed({"": ref["loglike"]}), {"": lfp.stats["loglike"]}),
+           "coefficient": compare(as_printed(ref["values"]), table(lfp)),
+           "standard error": compare(as_printed(ref["standard_errors"]), table(lfp, "se")),
+           "Murphy-Topel standard error": compare(as_printed(ref["corrected_standard_errors"]), table(corrected, "se"))})"""),
     ("md", """\
 **The zero-inflated Poisson** on the course slides is not compared. pymetrix's estimates are the maximum of the
 usual zero-inflated Poisson likelihood with a logit for the always-zero regime (log likelihood -84190.28; another
@@ -1603,6 +1631,96 @@ default = pmx.Equation("r ~ 1", variance=pmx.GARCH(1, 1)).fit(data).params.as_di
 backcast = compare(pub["values"], {k: default[v] for k, v in names.items()}, label="benchmark")
 backcast["correct digits"] = -np.log10(abs(backcast["difference"]) / abs(backcast["benchmark"]))
 backcast"""),
+], network=True)
+
+# -- Panel Poisson models: ship accidents against Stata's xtpoisson ----------------------------------------------
+
+notebook("xtpoisson_ships", "Panel Poisson models: ship accidents against Stata's xtpoisson", [
+    ("md", """\
+# Panel Poisson models: ship accidents against Stata's xtpoisson
+
+StataCorp, *Stata Longitudinal-Data/Panel-Data Reference Manual*, Release 19, xtpoisson, Example 1 (pp. 9-10). The
+data are McCullagh, P. and Nelder, J. A. (1989), *Generalized Linear Models*, 2nd ed., p. 205.
+
+The number of accidents to five types of cargo ship, by period of construction (1960-64, 1965-69, 1970-74,
+1975-79) and of operation (1960-74, 1975-79). The more months a type spent at sea, the more accidents it could
+have, so the months of service are the exposure: the expected count is proportional to them. Each type of ship is
+an entity of a panel, and its own accident-proneness an effect that multiplies the expected count. The manual fits
+two models of it. **Random effects**: the effect is drawn from a gamma distribution with mean 1 and variance alpha,
+independent of the regressors. **Fixed effects**: the effect is left free and conditioned out (Hausman, Hall and
+Griliches 1984): given a type's total accidents, how they fall across its cells is multinomial and does not depend
+on it. A constant cannot be estimated then, since the effect takes its place.
+
+**Reference.** Stata's printed output for both models, program output from the reference implementation, not a
+paper's table: `data/published/xtpoisson_ships.json`, transcribed from the manual. Stata prints incidence-rate
+ratios, exp(b), and their standard errors, exp(b) times the coefficients'.
+
+**Data.** Stata Press's `ships.dta`, which states no licence to redistribute it: **this notebook downloads it**
+(pinned by SHA-256, `stata_press.py`) into `~/.cache/pymetrix/replications/stata-press/`. The test
+(`tests/test_replication_xtpoisson_ships.py`) reads it from there and is skipped without it. pymetrix's panels need
+a time axis: each type's eight cells are numbered as the years 1961-1968, labels that neither model uses.
+
+**In pymetrix.** `Equation(..., family=PanelPoisson(effects="random", exposure="service"))` and
+`effects="fixed"`, fitted by `ML()`. The six cells with no service (ships built in 1975-79 could not sail in
+1960-74, and one type has none recorded in 1975-79) have no count and drop out, leaving Stata's 34 observations."""),
+    ("code", SETUP + """
+import stata_press
+
+stata_press.fetch("ships")
+ships = pmx.Dataset.from_frame(stata_press.ships(), entity="ship", time="cell")
+pub = published("xtpoisson_ships")
+formula = "accident ~ op_75_79 + co_65_69 + co_70_74 + co_75_79"
+slopes = "op_75_79 = 0, co_65_69 = 0, co_70_74 = 0, co_75_79 = 0"
+
+
+def as_printed(values):
+    return {name: float(text) for name, text in values.items()}
+
+
+def ratios(fit, names):
+    b, se = dict(zip(fit.params.names, fit.params.values)), dict(zip(fit.params.names, fit.params.se))
+    return ({n: np.exp(b[names.get(n, n)]) for n in names or b if names.get(n, n) in b},
+            {n: np.exp(b[names.get(n, n)]) * se[names.get(n, n)] for n in names or b if names.get(n, n) in b})
+
+
+pd.set_option("display.float_format", lambda v: f"{v:.10g}")"""),
+    ("md", """\
+**Random effects.** The log likelihood, the Wald test of the four slopes, the incidence-rate ratios with their
+standard errors, and alpha with its log: all agree to the digits Stata prints."""),
+    ("code", """\
+ref = pub["random"]
+random_fit = pmx.Equation(formula, family=pmx.PanelPoisson(effects="random", exposure="service")).fit(ships, method=pmx.ML())
+names = {n: "const" if n == "_cons" else n for n in ref["irr"]}
+irr, irr_se = ratios(random_fit, names)
+alpha, alpha_se = random_fit.params["alpha"], random_fit.params.se[-1]
+pd.concat({
+    "log likelihood": compare({"": float(ref["loglike"])}, {"": random_fit.stats["loglike"]}, label="Stata"),
+    "Wald chi2(4)": compare({"": float(ref["wald"])}, {"": random_fit.wald(slopes).statistic}, label="Stata"),
+    "IRR": compare(as_printed(ref["irr"]), irr, label="Stata"),
+    "IRR std. err.": compare(as_printed(ref["irr_se"]), irr_se, label="Stata"),
+    "alpha": compare(as_printed({"alpha": ref["alpha"], "lnalpha": ref["lnalpha"]}),
+                     {"alpha": alpha, "lnalpha": np.log(alpha)}, label="Stata"),
+    "std. err.": compare(as_printed({"alpha": ref["alpha_se"], "lnalpha": ref["lnalpha_se"]}),
+                         {"alpha": alpha_se, "lnalpha": alpha_se / alpha}, label="Stata")})"""),
+    ("md", """\
+Not compared: the manual's likelihood ratio test of alpha = 0 (10.61), against a pooled Poisson with the same
+exposure, which pymetrix's `Poisson()` does not take.
+
+**Fixed effects.** The conditional likelihood: no constant, and the same comparison."""),
+    ("code", """\
+ref = pub["fixed"]
+fixed_fit = pmx.Equation(formula, family=pmx.PanelPoisson(effects="fixed", exposure="service")).fit(ships, method=pmx.ML())
+irr, irr_se = ratios(fixed_fit, {n: n for n in ref["irr"]})
+pd.concat({
+    "log likelihood": compare({"": float(ref["loglike"])}, {"": fixed_fit.stats["loglike"]}, label="Stata"),
+    "Wald chi2(4)": compare({"": float(ref["wald"])}, {"": fixed_fit.wald(slopes).statistic}, label="Stata"),
+    "IRR": compare(as_printed(ref["irr"]), irr, label="Stata"),
+    "IRR std. err.": compare(as_printed(ref["irr_se"]), irr_se, label="Stata")})"""),
+    ("md", """\
+The two models' ratios are close. The summary of the fixed-effects fit says what was estimated and how; its
+"constant only" log likelihood, at no slopes, is the first iteration's in Stata's log (-80.738973):"""),
+    ("code", """\
+print(fixed_fit.summary())"""),
 ], network=True)
 
 def build(name: str) -> nbformat.NotebookNode:

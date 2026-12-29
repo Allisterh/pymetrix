@@ -49,6 +49,7 @@ import numpy as np
 
 from pymetrix._lazy import stats as sps
 
+from .._positional import positional
 from ..results import deprecated_alias
 from .._api import renamed_arguments
 from .._random import generator as make_rng
@@ -77,6 +78,7 @@ def _by_entity(data: Dataset, name: str, test: str) -> list[tuple[str, np.ndarra
     return out
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class FisherADF(Test):
@@ -142,6 +144,7 @@ class FisherADF(Test):
         )
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class Hadri(Test):
@@ -267,6 +270,7 @@ def _ips_moments(T: int, p: int, trend: str, replications: int, seed: int) -> tu
     return float(t.mean()), float(t.var(ddof=1))
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class ImPesaranShin(Test):
@@ -351,6 +355,7 @@ def _llc_adjustment(T_tilde: float, trend: str) -> tuple[float, float]:
     return next(row[col] for row in _LLC_TABLE if row[0] >= T_tilde)
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class LevinLinChu(Test):
@@ -417,6 +422,7 @@ class LevinLinChu(Test):
         )
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class Breitung(Test):
@@ -593,6 +599,7 @@ def _cips_null(N: int, T: int, p: int, trend: str, truncated: bool, replications
     return np.sort(np.concatenate(out))
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class CIPS(Test):

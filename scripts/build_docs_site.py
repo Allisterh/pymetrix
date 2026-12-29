@@ -88,7 +88,11 @@ COURSES = {
     "examples/course": ("teaching/course", "Example course"),
     "examples/forecasting": ("teaching/forecasting", "Forecasting course"),
 }
-COURSE_SKIP = ("00_start_here.ipynb",)  # the forecasting pack's README as a notebook: the README is its page already
+COURSE_SKIP = ("00_start_here.ipynb",)
+# the replication gallery's notebooks, published as pages under Reference, Replication gallery, after its overview
+# (docs/replications.md, whose table orders them). Unlike the courses' they are saved with their results, which are
+# the point (the published value beside pymetrix's), so their pages show them.
+REPLICATIONS = ("examples/replications", "replications")  # the forecasting pack's README as a notebook: the README is its page already
 HOWTO_PREFIX = "howto-"
 
 # the help topics' groups in the navigation, in order; a topic in none of them goes under "Other topics"
@@ -145,6 +149,7 @@ WALKTHROUGH_TIP = """!!! tip "Follow this step by step in the app"
 API_INDEX = "reference/reference.md"
 API_NAV = "API by area"  # the navigation's section for the API pages, under Reference
 CLASS_NAV = "API by object"  # its section for the class pages' index and families (scripts/make_class_pages.py)
+GALLERY_NAV = "Replication gallery"  # the replication gallery: its overview, then a page per entry (REPLICATIONS)
 _ROW_NAME = re.compile(r"^(\|(?:[^|`]*\|)?\s*)`([\w.]+)`(\s*\|)")
 
 IMAGE_SUFFIXES = {".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp"}
@@ -201,7 +206,39 @@ def page_map() -> dict[str, str]:
                 out[rel] = f"{site_dir}/{path.stem}-notes.md"
             else:
                 out[rel] = f"{site_dir}/{path.stem}.md"
+    repo_dir, site_dir = REPLICATIONS
+    for path in sorted((ROOT / repo_dir).glob("*.ipynb")):
+        out[path.relative_to(ROOT).as_posix()] = f"{site_dir}/{path.stem}.md"
     return out
+
+
+def replication_nav(pages: dict[str, str]) -> list[dict[str, str]]:
+    """The gallery's entries for the navigation, in the order of the overview's table (a notebook it does not link
+    comes last, by name)."""
+    repo_dir, _ = REPLICATIONS
+    table = (ROOT / "docs" / "replications.md").read_text(encoding="utf-8")
+    order = {name: i for i, name in enumerate(re.findall(r"examples/replications/([\w-]+)\.ipynb\)", table))}
+    entries = sorted((repo for repo in pages if repo.startswith(repo_dir + "/") and repo.endswith(".ipynb")),
+                     key=lambda repo: (order.get(Path(repo).stem, len(order)), repo))
+    return [{_notebook_title(ROOT / repo): pages[repo]} for repo in entries]
+
+
+def _output(output: dict) -> str:
+    """A code cell's output on its page: a table (pandas' HTML) as it is, in a box that scrolls sideways when it is
+    wide; printed text and anything else as plain text. Empty for what a page cannot show (an image, an error)."""
+    data = output.get("data", {})
+    if output.get("output_type") == "stream":
+        text = "".join(output.get("text", ""))
+    elif "text/html" in data:
+        table = "\n".join(line for line in "".join(data["text/html"]).splitlines() if line.strip())
+        return f'<div class="pmx-output" markdown="0">\n{table}\n</div>'
+    else:
+        text = "".join(data.get("text/plain", ""))
+    text = text.strip("\n")
+    if not text:
+        return ""
+    fence = "````" if "```" in text else "```"
+    return f"{fence}text\n{text}\n{fence}"
 
 
 def _notebook_title(path: Path) -> str:
@@ -385,10 +422,12 @@ class Assembler:
 
     def notebook_page(self, repo_path: str, site_path: str) -> None:
         """A notebook as a page: its Markdown cells as they are and its code cells as Python blocks, after a note that
-        says how to get and run it. The notebooks are saved without outputs, so the page shows none."""
+        says how to get and run it. The courses' notebooks are saved without outputs, so their pages show none; the
+        replication gallery's are saved with them, and their pages show each code cell's output after it."""
         path = ROOT / repo_path
         cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
         blob, raw = f"{GITHUB}/blob/main/{repo_path}", f"{GITHUB}/raw/main/{repo_path}"
+        replication = repo_path.startswith(REPLICATIONS[0] + "/")
         parts = []
         for cell in cells:
             source = "".join(cell["source"]).strip("\n")
@@ -398,16 +437,27 @@ class Assembler:
                 parts.append(source)
             elif cell["cell_type"] == "code":
                 parts.append(f"```python\n{source}\n```")
+                if replication:
+                    parts += [_output(o) for o in cell.get("outputs", [])]
         if parts and parts[0].startswith("# "):  # the title first, then the note
             title, _, rest = parts[0].partition("\n")
             parts[0] = rest.strip("\n")
         else:
             title = f"# {path.stem}"
-        note = (f'!!! note "A notebook: run it to see the results"\n\n'
-                f"    This page is the notebook [`{path.name}`]({blob}) as text: its explanations and its code, without "
-                f"the results, which appear when it runs. [Download it]({raw}), then open it with `jupyter lab "
-                f"{path.name}` in an environment with pymetrix installed ([Install](../../docs/install.md)), or open the "
-                f"repository in GitHub Codespaces, where it runs with nothing to install.")
+        if replication:
+            note = (f'!!! note "A notebook, with the results of its last run"\n\n'
+                    f"    This page is the notebook [`{path.name}`]({blob}): its explanations, its code and what the code "
+                    f"printed when it was last run (`examples/replications/make_notebooks.py` builds and runs each one). "
+                    f"A test, `tests/test_replication_*.py`, checks the same numbers on every change, or weekly for an "
+                    f"entry whose data cannot be kept in the repository. [Download it]({raw}) to run it yourself in an "
+                    f"environment with pymetrix installed ([Install](../../docs/install.md)). "
+                    f"[All the entries](../../docs/replications.md).")
+        else:
+            note = (f'!!! note "A notebook: run it to see the results"\n\n'
+                    f"    This page is the notebook [`{path.name}`]({blob}) as text: its explanations and its code, without "
+                    f"the results, which appear when it runs. [Download it]({raw}), then open it with `jupyter lab "
+                    f"{path.name}` in an environment with pymetrix installed ([Install](../../docs/install.md)), or open the "
+                    f"repository in GitHub Codespaces, where it runs with nothing to install.")
         text = "\n\n".join([title, note, *[p for p in parts if p]]) + "\n"
         self.write(site_path, self.rewrite_links(text, repo_path, site_path))
 
@@ -642,6 +692,7 @@ class Assembler:
             "help": [{title: [{name: path} for name, path in members]} for title, members in groups],
             "api": self.api_nav,
             "teaching": course_nav(self.pages),
+            "replications": replication_nav(self.pages),
             "classes": self.class_nav,
         }
         self.nav_file.write_text(json.dumps(nav, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -745,8 +796,8 @@ def assemble(staging: Path = STAGING, nav_file: Path = NAV_FILE, verbose: bool =
 # the MkDocs hook (mkdocs.yml: hooks) ---------------------------------------------------------------------------
 
 def on_config(config, **kwargs):
-    """Fill the "How do I" and "Help topics" sections of the navigation, "API by area" and "API by object" under
-    Reference, and each course under Teaching, from build/docs-nav.json."""
+    """Fill the "How do I" and "Help topics" sections of the navigation, "API by area", "API by object" and the
+    replication gallery's entries under Reference, and each course under Teaching, from build/docs-nav.json."""
     if not NAV_FILE.exists():
         raise SystemExit("build/docs-nav.json is missing: run python scripts/build_docs_site.py first")
     nav = json.loads(NAV_FILE.read_text(encoding="utf-8"))
@@ -761,7 +812,9 @@ def on_config(config, **kwargs):
                                 if isinstance(x, dict) and next(iter(x)) in courses else x for x in item["Teaching"]]
         if isinstance(item, dict) and "Reference" in item:
             item["Reference"] = [{API_NAV: nav["api"]} if isinstance(x, dict) and API_NAV in x else
-                                 {CLASS_NAV: nav["classes"]} if isinstance(x, dict) and CLASS_NAV in x else x
+                                 {CLASS_NAV: nav["classes"]} if isinstance(x, dict) and CLASS_NAV in x else
+                                 {GALLERY_NAV: [{"Overview": x[GALLERY_NAV]}, *nav.get("replications", [])]}
+                                 if isinstance(x, dict) and GALLERY_NAV in x else x
                                  for x in item["Reference"]]
     return config
 

@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from .recorder import lab_book
+from ._beta import positional
 
 __all__ = ["active_objectives", "brief", "briefs", "commit_brief", "current_brief", "current_objectives", "note", "objective",
            "reveal_brief", "set_active_objectives", "skip_brief"]
@@ -182,6 +183,7 @@ def skip_brief(session: Any, reason: str) -> dict[str, Any]:
     return _append(session, "brief_skipped", {"reason": reason})
 
 
+@positional()
 def note(session: Any, text: str, about: str = "", step: int | None = None) -> dict[str, Any]:
     """Record a note: the reasoning behind a choice. ``about``: the objective or hypothesis it concerns; ``step``: the
     lab-book entry (its number) it concerns, such as the step it explains."""

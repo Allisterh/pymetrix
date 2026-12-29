@@ -676,8 +676,10 @@ class LinearSolution:
         ``pymetrix.models.particle``."""
         from .particle import particle_filter
 
-        return particle_filter(self, data, measurement, shock_sd, span, particles, seed, resample, proposal, burn, presample,
-                               quantiles, shock_corr, measurement_sd, smooth_paths, candidates)
+        return particle_filter(self, data, measurement, shock_sd=shock_sd, span=span, particles=particles, seed=seed,
+                               resample=resample, proposal=proposal, burn=burn, presample=presample, quantiles=quantiles,
+                               shock_corr=shock_corr, measurement_sd=measurement_sd, smooth_paths=smooth_paths,
+                               candidates=candidates)
 
     def plot(self, periods: int = 20, shock_sd: Mapping[str, float] | None = None, shock_corr: Mapping[Any, float] | None = None,
              **kw: Any) -> Any:

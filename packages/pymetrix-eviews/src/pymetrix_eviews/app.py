@@ -37,6 +37,7 @@ with plugin_context(PLUGIN):
         supported way in until it has been checked; Get the export program saves a copy with every point to check
         marked (verify).
         """
+        maturity: ClassVar[str] = "experimental"
 
         topics: ClassVar[tuple[str, ...]] = ("eviews-import",)
         # the export program's copy, or the pages' Parquet copies: never written while a project opens
@@ -164,6 +165,7 @@ with plugin_context(PLUGIN):
         follows its name in EViews's exec (exec macro.prg us 2020q1): they become %0, %1, ..., the script's
         parameters.
         """
+        maturity: ClassVar[str] = "experimental"
 
         topics: ClassVar[tuple[str, ...]] = ("eviews-programs",)
 
