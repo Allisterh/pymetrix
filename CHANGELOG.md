@@ -456,6 +456,7 @@
 
 ### Changed
 
+- Tobit (`Tobit()` under `ML()`) is fitted with its analytic score (inverse Mills ratios for the censored rows, taken in logs to stay finite far in a tail), as the multinomial logit is, in place of finite differences: 2.7 to 4.5 times faster at n = 5,000, with the same estimates (3e-10) and log likelihood. The classic and robust standard errors move by up to 6e-7 relative, toward the closed-form information matrix, which they now match to 1e-10; the outer-product ones are unchanged.
 - The multinomial logit (`Multinomial()` under `ML()`) is fitted with its analytic score, (d_j - p_j) x, in place of finite differences of the log likelihood, and its probabilities use a shifted log-sum-exp written out. Fits are about 10 times faster (n = 5,000, four outcomes: 0.9 s to 0.08 s). Estimates move within the optimiser's tolerance (at most 7e-8 relative) and the log likelihood by rounding (1e-16). Standard errors move by up to 2e-6 (classic) and 2e-5 (white), toward the closed-form information matrix, which they now match to 1e-10.
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were

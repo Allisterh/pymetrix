@@ -292,6 +292,72 @@ def test_multinomial_score_and_standard_errors_by_the_closed_forms(sim):
         assert np.abs(S.sum(axis=0)).max() < 1e-6  # the score is zero at the estimates
 
 
+def _tobit_closed_forms(y, X, b, log_s, left, right):
+    """Tobit's scores and Hessian in (beta, log sigma), by hand: for a censored row with log likelihood log Phi(c),
+    the score is lambda dc and the Hessian lambda' dc dc' + lambda d2c, lambda = phi(c) / Phi(c), lambda' = -lambda
+    (c + lambda); for an observed row, z = (y - x'b) / sigma, the score (z x / sigma, z^2 - 1) and the Hessian
+    [[-x x' / sigma^2, -2 z x / sigma], [., -2 z^2]]."""
+    from scipy.stats import norm
+
+    s, xb = np.exp(log_s), X @ b
+    n, k = X.shape
+    S, H = np.zeros((n, k + 1)), np.zeros((k + 1, k + 1))
+    for i in range(n):
+        x = X[i]
+        if y[i] <= left or y[i] >= right:
+            sign = -1.0 if y[i] <= left else 1.0
+            c = sign * (xb[i] - (left if sign < 0 else right)) / s
+            lam = norm.pdf(c) / norm.cdf(c)
+            dc = np.r_[sign * x / s, -c]
+            d2c = np.zeros((k + 1, k + 1))
+            d2c[:k, k] = d2c[k, :k] = -sign * x / s
+            d2c[k, k] = c
+            S[i] = lam * dc
+            H += -lam * (c + lam) * np.outer(dc, dc) + lam * d2c
+        else:
+            z = (y[i] - xb[i]) / s
+            S[i] = np.r_[z * x / s, z * z - 1]
+            block = np.zeros((k + 1, k + 1))
+            block[:k, :k] = -np.outer(x, x) / s**2
+            block[:k, k] = block[k, :k] = -2 * z * x / s
+            block[k, k] = -2 * z * z
+            H += block
+    return S, H
+
+
+@pytest.mark.reference("Tobit", ref="hand formula", what="score and standard errors (left, right and two-sided censoring)",
+                       tol="1e-6 (score against finite differences), 1e-8 (s.e.)")
+@pytest.mark.parametrize("left, right", [(0.0, None), (None, 1.5), (-1.0, 1.0)])
+def test_tobit_score_and_standard_errors_by_the_closed_forms(left, right):
+    """Tobit climbs with its analytic score: it equals the log likelihood's finite-difference gradient, also far in
+    a censored tail, and the standard errors (classic, white, opg) equal those of the closed-form Hessian and scores."""
+    from pymetrix.estimation.limited import build
+    from pymetrix.estimation.numdiff import jacobian
+
+    rng = np.random.default_rng(5)
+    n = 800
+    x1, x2 = rng.normal(size=n), rng.normal(size=n)
+    star = 0.2 + 0.9 * x1 - 0.6 * x2 + rng.normal(size=n)
+    lo, hi = (-np.inf if left is None else left), (np.inf if right is None else right)
+    y = np.clip(star, lo, hi)
+    X = np.column_stack([np.ones(n), x1, x2])
+    model = build(Tobit(left=left, right=right), y, X, ["const", "x1", "x2"])
+    for theta in (np.r_[0.1, 0.8, -0.5, 0.05], np.r_[3.0, 4.0, -4.0, np.log(0.2)]):  # the second: censored rows deep in a tail
+        numeric = jacobian(lambda t: np.atleast_1d(model.loglike(t).sum()), theta)[0]
+        assert model.score(theta).sum(axis=0) == pytest.approx(numeric, rel=1e-6, abs=1e-6)
+        assert np.all(np.isfinite(model.score(theta)))
+    data = Dataset.from_frame(pd.DataFrame({"obs": range(n), "y": y, "x1": x1, "x2": x2}), entity="obs")
+    for cov in ("classic", "white", "opg"):
+        fit = _fit(Equation("y ~ x1 + x2", family=Tobit(left=left, right=right)), data, ML(cov=cov))
+        b, s = fit.params.values[:3], fit.params.values[3]
+        S, H = _tobit_closed_forms(y, X, b, np.log(s), lo, hi)
+        assert np.abs(S.sum(axis=0)).max() < 1e-6  # the score is zero at the estimates
+        bread = np.linalg.inv(-H)
+        V = {"classic": bread, "white": bread @ (S.T @ S) @ bread, "opg": np.linalg.inv(S.T @ S)}[cov]
+        J = np.diag(np.r_[np.ones(3), s])  # sigma's standard error from log sigma's, by the delta method
+        assert fit.params.se == pytest.approx(np.sqrt(np.diag(J @ V @ J)), rel=1e-8)
+
+
 def test_marginal_effects_by_hand_and_the_probit_formula(sim, mroz):
     probit = _fit(Equation("inlf ~ nwifeinc + educ + kidslt6", family=Probit()), mroz)
     me = probit.marginal_effects()
