@@ -198,19 +198,20 @@
   logit of married women's labour force participation on Mroz's (1987) data against Greene's NLOGIT output, partial
   effects included, and Heckman's (1979) selection model for their hours of work against the same (the two steps to
   every printed digit; maximum likelihood with the new `Heckman(cov="opg")`), and random- and fixed-effects Poisson
-  models of McCullagh and Nelder's ship accidents against Stata's xtpoisson manual (the new `PanelPoisson`). **A
-  sketch** (labelled as such, not a replication, since the paper does not publish its tools, text or samples) of
-  Haldane and McMahon's (2018) readability grades and survey regressions on central bank communication
-  (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes Survey). Documented differences:
-  the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano and Bond's two-step m2 (-0.416
-  against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the printed values differ by a unit
-  in the last decimal from those implied by the printed eigenvalues; everything else in their Tables 2 and 3 agrees
-  to the printed decimals), and Haldane and McMahon's, whose paper does not give its readability tool or text,
-  knowledge index or samples: each grade is within a quarter of a grade under one of two sets of counters, and Table
-  1's coefficients have the published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts
-  were never released: the rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the
-  eight transparency coefficients and all eight on the PhD control have the published signs, and the effects on
-  words are about twice the paper's.
+  models of McCullagh and Nelder's ship accidents against Stata's xtpoisson manual (the new `PanelPoisson`), and
+  Hausman, Hall and Griliches's negative binomials of airline incidents against its xtnbreg manual (the new
+  `PanelNegativeBinomial`). **A sketch** (labelled as such, not a replication, since the paper does not publish its
+  tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey regressions on central bank
+  communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes Survey). Documented
+  differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano and Bond's two-step
+  m2 (-0.416 against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the printed values
+  differ by a unit in the last decimal from those implied by the printed eigenvalues; everything else in their
+  Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its
+  readability tool or text, knowledge index or samples: each grade is within a quarter of a grade under one of two
+  sets of counters, and Table 1's coefficients have the published signs, two of them within 0.003; and Hansen,
+  McMahon and Prat's, whose counts were never released: the rebuilt sample is the paper's (19 members, 919
+  member-meetings against 920), six of the eight transparency coefficients and all eight on the PhD control have the
+  published signs, and the effects on words are about twice the paper's.
 - **The replication gallery on the documentation site.** Each entry's notebook is a page of its own under Reference,
   Replication gallery, with the results it printed (the published value beside pymetrix's), where before the gallery
   linked to the notebooks on GitHub. The gallery's page opens with a table that fits on screen: each entry, what it
@@ -227,6 +228,15 @@
   `"nb2"`, is unchanged. **Estimate → Equation…** offers both as families beside the negative binomial (NB2), so
   projects saved before keep their steps as they were. NB1 is checked against statsmodels, and both against Greene's
   Table 2 and his NLOGIT output in the gallery.
+- **Panel negative binomial models.** `PanelNegativeBinomial(effects="random")` and `effects="fixed"` are Hausman,
+  Hall and Griliches's (1984) negative binomials on a panel (Stata's xtnbreg, re and fe), the entity's effect on the
+  dispersion: Beta-distributed, or conditioned out through each entity's total, keeping the constant. With
+  `exposure=`, and offered in **Estimate → Equation…**. The likelihoods are checked against scipy's negative
+  binomial (integrated over the Beta dispersion; the conditional probability at two dispersions), the estimates and
+  standard errors against maximising that likelihood, and the scores against its derivatives; the estimates are
+  unbiased, with standard errors matching their spread, over 200 simulated panels. Both reproduce Stata's xtnbreg
+  manual in the replication gallery, where Stata stops short of the maximum in the fixed-effects constant (a
+  documented difference).
 - **Panel Poisson models.** `PanelPoisson(effects="fixed")` is the conditional fixed-effects Poisson (Hausman, Hall
   and Griliches 1984) and `effects="random"` the gamma random-effects Poisson, fitted by `ML()` on a panel, with
   `exposure=` for a variable the mean is proportional to (Stata's xtpoisson, fe and re). **Estimate → Equation…**
