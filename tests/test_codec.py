@@ -45,7 +45,7 @@ def test_nan_and_arrays_round_trip():
 
 
 @pytest.mark.parametrize("obj", [
-    OLS(cov="hac", hac_lags=4), OLS(cov=Cluster("country", "year")), OLS(start={"b0": 0.5}),
+    OLS(cov="hac", hac_lags=4), OLS(cov=Cluster("country", "year")), OLS(start_params={"b0": 0.5}),
     Equation("c ~ y + c[-1]"), Equation("y ~ x", errors=ARMA(ar=[1, 4], ma=1)), Equation("dlog(c) ~ b0 + b1*dlog(y)", params=["b0", "b1"]),
     VAR(["a", "b"], lags=2), Cholesky(), Sample(("1990Q1", "2019Q4"), country=["DEU", "FRA"]), Sample(where="x > 0") & Sample(end="2007Q4"),
     Selection(("c", "i", "g"), name="demand"),
@@ -84,11 +84,15 @@ def test_every_registered_setting_round_trips_and_matches_its_schema(entry):
 
 
 def test_defaults_are_recorded():
-    assert encode(OLS()) == {"$type": "pymetrix:OLS", "cov": "classic", "hac_lags": None, "start": None, "hac_correction": True,
-                             "restrictions": None}
-    # a record written before hac_correction (or restrictions) existed reads with its default, so it computes as it did
+    assert encode(OLS()) == {"$type": "pymetrix:OLS", "cov": "classic", "hac_lags": None, "start_params": None,
+                             "hac_correction": True, "restrictions": None}
+    # a record written before hac_correction (or restrictions) existed reads with its default, so it computes as it did;
+    # and one written before P1 has the starting values under their old name, start
     old = decode({"$type": "pymetrix:OLS", "cov": "hac", "hac_lags": 4, "start": None})
     assert old.hac_correction is True and old.restrictions is None
+    for name in ("OLS", "ML", "GMM"):
+        assert decode({"$type": f"pymetrix:{name}", "start": {"b": 0.5}}).start_params == {"b": 0.5}
+    assert decode({"$type": "pymetrix:IV", "endog": ["x"], "instruments": ["z"], "start": {"x": 1.0}}).start_params == {"x": 1.0}
     assert decode(encode(OLS(restrictions="a + b = 1, c = 0"))).restrictions == ("a + b = 1", "c = 0")
 
 

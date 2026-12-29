@@ -40,6 +40,7 @@ import pandas as pd
 from pymetrix.extension import api
 from pymetrix.output import Table
 from pymetrix import ModelError
+from ._beta import maturity
 
 __all__ = ["OccBinFilter", "occbin_filter"]
 
@@ -424,6 +425,7 @@ def iterated_smoother(pw: Any, system: Any, y: np.ndarray, run: Mapping[str, Any
     raise ModelError(f"the smoother's regimes do not settle in {max_iter} iterations")
 
 
+@maturity("experimental")
 @api("pymetrix:occbin_filter")
 def occbin_filter(obj: Any, data: Any, measurement: Any = None, shock_sd: Mapping[str, float] | None = None, span: Any = None,
                   start: str = "auto", horizon: int = 40, presample: int = 0, shocks: Sequence[str] | None = None,

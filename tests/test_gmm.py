@@ -75,7 +75,7 @@ def test_a_consumption_euler_equation():
     c = np.cumprod(g)
     data = Dataset.from_frame(pd.DataFrame({"c": c, "R": R}, index=pd.period_range("1000Q1", periods=T, freq="Q", name="time")))
     euler = Equation("1 ~ beta * (c / c[-1])^(-gamma) * R", params=["beta", "gamma"])  # ~: estimated (= is an identity)
-    fit = euler.fit(data, method=GMM(instruments=["c[-1]/c[-2]", "R[-1]", "c[-2]/c[-3]"], cov="hac", start={"beta": 0.95, "gamma": 1.0}))
+    fit = euler.fit(data, method=GMM(instruments=["c[-1]/c[-2]", "R[-1]", "c[-2]/c[-3]"], cov="hac", start_params={"beta": 0.95, "gamma": 1.0}))
     assert fit.params["beta"] == pytest.approx(beta, abs=0.01) and fit.params["gamma"] == pytest.approx(gamma, abs=0.5)
     assert fit.stats["J_pvalue"] > 0.01 and fit.stats["J_df"] == 2  # the restrictions hold
     assert any("Hansen's J" in note for note in fit.summary().notes)

@@ -34,7 +34,7 @@ from scipy.optimize import least_squares
 
 from pymetrix._lazy import stats as sps
 
-from .._api import api
+from .._api import api, renamed_arguments
 from ..errors import SpecificationError
 from ..forms import Widget
 from ..plugins import register
@@ -101,7 +101,7 @@ class GMM:
     hac_lags: Annotated[int | None, Widget("number", min=0, max=100, advanced=True,
                                            help="Newey-West lags; empty = automatic, 4(n/100)^(2/9); 0 = none (White)")] = None
     constant: Annotated[bool, Widget("checkbox", advanced=True, help="a constant among the instruments")] = True
-    start: Annotated[Mapping[str, float] | None, Widget("", help="starting values for explicit-form equations, e.g. beta=0.99, "
+    start_params: Annotated[Mapping[str, float] | None, Widget("", help="starting values for explicit-form equations, e.g. beta=0.99, "
                                                                 "gamma=2; empty = 0.1 or the Param's")] = None
     max_iter: Annotated[int, Widget("number", min=1, max=1000, advanced=True, help="iterations of the iterated estimator")] = 100
     tol: Annotated[float, Widget("number", min=1e-14, max=1e-2, advanced=True,
@@ -158,7 +158,7 @@ def _moments(m: GMM, eq: Equation, data: Dataset, span: Any, where: Any, weights
         nl = _Nonlinear(eq, d)
         u, G = nl.f, nl.jac
         Zx, z_names, index, names, lhs, dropped = d.Z, list(d.z_names), d.index, list(nl.names), nl.lhs(eq), d.dropped
-        start = _start(eq, m.start)
+        start = _start(eq, m.start_params)
         bounds = (np.array([p.bounds[0] for p in eq.param_specs]), np.array([p.bounds[1] for p in eq.param_specs]))
     n = len(index)
     parts = ([np.ones((n, 1))] if m.constant else []) + ([Zx] if Zx is not None else [])
@@ -233,7 +233,7 @@ def _minimise(mo: _Moments, W: np.ndarray, theta0: np.ndarray, linear: bool, sol
     lo, hi = mo.bounds
     bounded = bool(np.isfinite(lo).any() or np.isfinite(hi).any())
     if not np.all(np.isfinite(r(theta0))):
-        raise SpecificationError("the equation cannot be evaluated at the starting values; set start={...}")
+        raise SpecificationError("the equation cannot be evaluated at the starting values; set start_params={...}")
     found = least_squares(r, theta0, jac=jac, bounds=(lo, hi) if bounded else (-np.inf, np.inf), method="trf",
                           xtol=1e-12, ftol=1e-12, gtol=1e-12, max_nfev=5000)
     if solved is not None:
@@ -375,7 +375,7 @@ class MomentGMM:
             u = p["beta"] * (d.c / d.c.shift(1)) ** -p["gamma"] * d.r - 1
             return np.column_stack([u, u * d.c.shift(1) / d.c.shift(2), u * d.r.shift(1)])
 
-        MomentGMM(euler, start={"beta": 0.99, "gamma": 2.0}).fit(data)
+        MomentGMM(euler, start_params={"beta": 0.99, "gamma": 2.0}).fit(data)
 
     The function gets the whole frame (so lags reach before the span), on every period of its calendar: a period
     omitted from the index comes as a blank row, so ``shift`` counts periods, and its moments are left out; the rows used are those in ``span`` whose
@@ -387,7 +387,7 @@ class MomentGMM:
     maturity: ClassVar[str] = "experimental"
 
     moments: Any
-    start: Mapping[str, float]
+    start_params: Mapping[str, float]
     weights: Literal["optimal", "identity"] = "optimal"
     steps: Literal["two", "iterated", "cue"] = "two"
     cov: Literal["white", "hac"] = "white"
@@ -400,11 +400,11 @@ class MomentGMM:
     def __post_init__(self) -> None:
         if not callable(self.moments):
             raise SpecificationError("moments is a function: moments(params, frame) -> an n x L array of moment contributions")
-        if not self.start:
-            raise SpecificationError("give the parameters' starting values: start={'beta': 0.99, ...}")
-        unknown = sorted(set(self.bounds) - set(self.start))
+        if not self.start_params:
+            raise SpecificationError("give the parameters' starting values: start_params={'beta': 0.99, ...}")
+        unknown = sorted(set(self.bounds) - set(self.start_params))
         if unknown:
-            raise SpecificationError(f"bounds name {', '.join(unknown)}, which are not parameters (start)")
+            raise SpecificationError(f"bounds name {', '.join(unknown)}, which are not parameters (start_params)")
         if self.weights not in ("optimal", "identity") or self.steps not in ("two", "iterated", "cue"):
             raise SpecificationError("weights is 'optimal' or 'identity'; steps 'two', 'iterated' or 'cue'")
         if self.steps == "cue" and self.weights != "optimal":
@@ -467,8 +467,8 @@ def _moment_gmm(m: MomentGMM, data: Any, span: Any) -> FittedGMM:
     dataset = data if isinstance(data, Dataset) else None  # a plain DataFrame (a cross-section, say) is used as it is
     frame = dataset.frame if dataset is not None else pd.DataFrame(data)
     timed = dataset.time_axis is not None if dataset is not None else isinstance(frame.index, pd.PeriodIndex)
-    names = list(m.start)
-    theta0 = np.array([float(m.start[k]) for k in names])
+    names = list(m.start_params)
+    theta0 = np.array([float(m.start_params[k]) for k in names])
 
     # a period omitted from the index is given to the function as a blank row, so that its shifts count periods (an
     # omitted period is then the same gap as a blank one); its rows are taken back from what it returns
@@ -926,3 +926,8 @@ def minimum_distance(estimates: Sequence[float], cov: Any, restriction: Any, the
                             {"type": "classical minimum distance (Chamberlain 1982)", "weight": "inverse covariance of the estimates",
                              "solver": "least squares, then Gauss-Newton steps"}, converged=bool(found.success), wraps="pymetrix.minimum_distance")
     return MinimumDistance(names, theta, cov_theta, float(d @ np.linalg.solve(V, d)), len(pi) - len(theta), prov)
+
+
+# P1 (docs/notes/api-conventions.md): the starting values were `start` until this release, which deprecates it
+GMM.__init__ = renamed_arguments(start="start_params")(GMM.__init__)  # type: ignore[method-assign]
+MomentGMM.__init__ = renamed_arguments(start="start_params")(MomentGMM.__init__)  # type: ignore[method-assign]

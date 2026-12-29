@@ -91,6 +91,7 @@ from pymetrix.extension import safe_eval
 from pymetrix import ModelError
 # the check's results are the core's (pymetrix.models.source_check), shared with the EViews reader and the extension
 from pymetrix.extension import Diagnostic, SourceCheck, Symbol, line_and_column as _place
+from ._beta import positional
 
 __all__ = ["Diagnostic", "ModelSource", "SolutionCheck", "SourceCheck", "Symbol", "check_solution"]
 
@@ -160,6 +161,7 @@ class SolutionCheck:
         return f"<SolutionCheck: {self.verdict}>"
 
 
+@positional(3)
 @dataclass(frozen=True)
 class ModelSource:
     """A model as text in a syntax: see the module docstring."""
