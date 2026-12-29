@@ -25,6 +25,7 @@ from livecheck import (
     expect_series,
 )
 
+from bis_sweep import sweep as bis_sweep
 from replications import abg_growth_at_risk, lsl_inflation_at_risk
 
 FRED_KEY = ("FRED_API_KEY",)
@@ -502,6 +503,8 @@ CHECKS: list[Check] = [
     Check("emerging", "BCRP Peru", "read bcrp://PD04637PD,PD04638PD (January 2024)", bcrp_read),
     Check("emerging", "HKMA", "read hkma://hibor_overnight,hibor_3m,efb_91d (January 2024)", hkma_read),
     Check("emerging", "Emerging markets", "catalogue search finds IPCA and BCRPData's exchange rate", emerging_catalogue),
+    Check("bis-sweep", "BIS", "every dataflow: its structure, a series with data (found by availability), its last "
+          "observations read (bis_sweep.py)", bis_sweep),
     Check("replications", "FRED", "growth at risk: Adrian, Boyarchenko and Giannone's findings on FRED's GDP and NFCI",
           abg_growth_at_risk, needs=FRED_KEY),
     Check("replications", "FRED, Federal Reserve Board", "inflation at risk: Lopez-Salido and Loria's figure 2, with "

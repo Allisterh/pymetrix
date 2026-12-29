@@ -106,3 +106,46 @@ def test_chain_linking_reference_reads_a_label():
     assert _year_of(Vol(), "2020/21") == _year_of(Vol(), "FY2020/21") == 2021
     with pytest.raises(Exception, match="not a year"):
         _year_of(Vol(), "2020/22")
+
+
+@pytest.mark.parametrize("bad", ["2022-24", "2022/21", "FY2022/2024"])
+def test_a_bad_label_is_refused_at_its_own_row(tmp_path, bad):
+    # the good label before it is not blamed: pandas cannot read it either, but it is not the problem
+    path = tmp_path / "data.csv"
+    path.write_text(f"year,y\n2021-22,1\n{bad},2\n")
+    with pytest.raises(DataError, match=rf"'{bad}' in row 3 of data.csv.*two consecutive years, e.g. 2022-23"):
+        Dataset.read(str(path), time="year", freq="Y-JUN")
+
+
+def test_months_shaped_like_labels_are_still_months():
+    assert [str(p) for p in to_periods(pd.Series(["2011-01", "2011-07", "2011-12"]), "Y-JUN")] == ["2011", "2012", "2012"]
+
+
+def test_labels_without_a_frequency_say_what_to_give():
+    with pytest.raises(DataError, match=r"'year' holds fiscal years \('2022-23'...\): give freq= .*Y-MAR"):
+        to_periods(pd.Series(["2022-23", "2023-24"], name="year"), None)
+    with pytest.raises(DataError, match="^freq= is required"):  # months, or anything else: as before
+        to_periods(pd.Series(["2011-12", "2012-01"]), None)
+
+
+@pytest.mark.parametrize("freq", list(SPANS))
+def test_the_load_notes_say_how_plain_fiscal_years_were_read(tmp_path, freq):
+    path = tmp_path / "plain.csv"
+    path.write_text("year,y\n2023,1\n2024,2\n")
+    notes = Dataset.read(str(path), time="year", freq=freq).meta.extra["loads"][-1]["notes"]
+    start = pd.Period("2023", freq=freq).start_time
+    assert any(f"ending in them (2023 is the {freq} year from {start:%B %Y})" in n and "fiscal_label='start'" in n
+               for n in notes)
+    calendar = Dataset.read(str(path), time="year", freq="Y").meta.extra["loads"][-1]
+    assert not any("fiscal" in n for n in calendar.get("notes", []))  # calendar years: nothing to say
+
+
+def test_chain_linking_reference_reads_a_dashed_label():
+    from pymetrix.indexnumbers import _year_of
+
+    class Vol:
+        start = 4
+
+    assert _year_of(Vol(), "2020-21") == _year_of(Vol(), "FY2020-21") == _year_of(Vol(), "2020/21") == 2021
+    with pytest.raises(Exception, match="not a year"):
+        _year_of(Vol(), "2020-22")

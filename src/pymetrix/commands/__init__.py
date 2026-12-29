@@ -34,6 +34,7 @@ from .factors import BuildGlobalIndex, BuildPartitions, FitFactorModel, FitPCA
 from .surveillance import ChooseKMeansClusters, FitKMeans, MakeSurveillanceHeatmap  # Data > Surveillance heatmap; Estimate > Clusters
 from .ardl import FitARDL
 from .markov import FitMarkovSwitching
+from .markov_chains import DiscretiseAR, FitTransitionMatrix  # noqa: F401 - Estimate > Markov chains
 from .figures import (AnnotateFigure, MarkChange, ArrangeStyles, CallAxesMethod, ChangeStyle, CoefficientPlot, CopyStyle, FigureOptions,
                       PlotSeries, SaveFigure, SetProperties, StyleFigure, TableHeatmap, UseHouseStyle, FigureDefaults)
 from .samples import CheckData, NewSample, SetSample

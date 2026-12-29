@@ -687,6 +687,9 @@ FIELD_LABELS: dict[str, str] = {
 }
 
 COMMAND_LABELS: dict[str, dict[str, str]] = {
+    "FitTransitionMatrix": {"state": "Series of states", "states": "States, in order", "homogeneity": "Test homogeneity by"},
+    "DiscretiseAR": {"rho": "Autoregressive coefficient (rho)", "sigma": "Innovation standard deviation (sigma)",
+                     "n": "Number of states", "mean": "Unconditional mean", "width": "Width (standard deviations)"},
     "ShapleyDecomposition": {"fit": "Fitted equation", "groups": "Groups of regressors", "controls": "Held in every regression",
                              "draws": "Random orderings"},
     "LassoStability": {"fit": "Lasso or elastic-net fit", "controls": "Unpenalised controls", "draws": "Bootstrap draws",
@@ -1262,6 +1265,7 @@ CHOICE_LABELS["family"].update(_copula_names())
 CHOICE_LABELS["families"] = CHOICE_LABELS["family"]
 
 COMMAND_CHOICE_LABELS: dict[str, dict[str, dict[Any, str]]] = {
+    "DiscretiseAR": {"method": {"rouwenhorst": "Rouwenhorst", "tauchen": "Tauchen", "tauchen_hussey": "Tauchen-Hussey"}},
     "FitBridge": {"fill": {"ar": "each indicator alone (AR)", "var": "indicators together (VAR)"}},
     "LoadExampleCorpus": {"example_name": {"fictional_mpc": "Bank of Meridia (a fictional central bank)"}},  # pymetrix-text
     "RaceLearners": {"score": {"rmse": "RMSE", "crps": "CRPS", "log_score": "log score"},

@@ -2704,6 +2704,60 @@ add_topic("markov-switching", "Markov-switching models", """
     """, ("Hamilton, J. D. (1989). A new approach to the economic analysis of nonstationary time series and the business cycle. Econometrica 57(2), 357-384. doi:10.2307/1912559",
           "Kim, C.-J. and Nelson, C. R. (1999). State-Space Models with Regime Switching. MIT Press. doi:10.7551/mitpress/6444.001.0001"),
           ("state-space",))
+add_topic("markov-chains", "Markov chains: discretised processes and estimated transition matrices", """
+    A finite Markov chain moves between a fixed set of states; the probability of moving
+    from state i to state j next period depends only on i, and the transition matrix P
+    collects them, each row summing to one. MarkovChain(P) holds a chain and reports how
+    it behaves in the long run.
+
+    Two states communicate when each can be reached from the other. The communication
+    classes partition the states; a class the chain cannot leave is recurrent, the others
+    transient. An irreducible chain has a single class. A class's period is the greatest
+    common divisor of the lengths of the cycles through it, and the class is aperiodic
+    when that is one. Each recurrent class has one stationary distribution, so the chain
+    has a unique one when it has one recurrent class (stationary_distributions() gives one
+    per class otherwise). An irreducible, aperiodic chain is ergodic: whatever the start,
+    the distribution of the state converges to the stationary one. The spectral gap,
+    1 - |lambda_2| for the second-largest eigenvalue in modulus, says how fast; the mixing
+    time is the first period at which the distribution is within a total variation distance
+    of 0.25 (or a tolerance given) of the stationary one from every starting state.
+
+    Discretising a process. Models solved on a grid (income risk in heterogeneous-agent
+    models, a productivity process in a dynamic programme) replace a continuous AR(1),
+    y' = (1 - rho) mean + rho y + e with e ~ N(0, sigma^2), by a chain on n states.
+    rouwenhorst(n, rho, sigma) spaces the states evenly over sqrt(n - 1) unconditional
+    standard deviations either side of the mean and builds P from a two-state chain; its
+    mean, variance and first-order autocorrelation are the process's exactly, for any rho,
+    which makes it the method for persistent processes. tauchen(n, rho, sigma) spaces the
+    states over width (3 by default) standard deviations and gives each move the normal
+    probability of the interval around the state moved to; with rho near one it needs many
+    states. tauchen_hussey(n, rho, sigma) puts the states at Gauss-Hermite nodes and weights
+    them by quadrature; floden=True uses Flodén's base standard deviation, better when rho
+    is high. tauchen_var(n, A, cov) discretises a VAR(1) on a product grid, first making
+    correlated innovations independent with the Cholesky factor of cov, so the order of
+    the variables matters then. Each returns a MarkovChain whose values hold the states'
+    levels; moments() compares its mean, standard deviation and autocorrelation with the
+    process's.
+
+    Estimating a transition matrix. transition_matrix(data, "rating") counts the moves
+    between consecutive periods in a series of states: credit ratings of firms, workers'
+    labour-market status, regimes. In a panel each entity is its own sequence; a gap in
+    its periods or a missing state breaks it. The maximum-likelihood estimate of P_ij is
+    the share of moves from i that go to j, with standard error sqrt(P_ij (1 - P_ij) / n_i),
+    n_i the moves from i (Anderson and Goodman 1957). homogeneity= tests that the matrix is
+    the same throughout, by period, in blocks of periods or across groups a series defines:
+    a likelihood ratio, chi-squared with sum_i (G_i - 1)(k_i - 1) degrees of freedom (G_i the
+    groups in which state i is left, k_i the states it moves to). The estimate's chain gives
+    the long-run distribution across ratings, and an absorbing state (default) shows as a
+    recurrent class of its own.
+    """, ("Tauchen, G. (1986). Finite state Markov-chain approximations to univariate and vector autoregressions. Economics Letters 20(2), 177-181.",
+          "Rouwenhorst, K. G. (1995). Asset pricing implications of equilibrium business cycle models. In Cooley, T. F. (ed.), Frontiers of Business Cycle Research, 294-330. Princeton University Press.",
+          "Tauchen, G. and Hussey, R. (1991). Quadrature-based methods for obtaining approximate solutions to nonlinear asset pricing models. Econometrica 59(2), 371-396.",
+          "Flodén, M. (2008). A note on the accuracy of Markov-chain approximations to highly persistent AR(1) processes. Economics Letters 99(3), 516-520.",
+          "Kopecky, K. A. and Suen, R. M. H. (2010). Finite state Markov-chain approximations to highly persistent processes. Review of Economic Dynamics 13(3), 701-714.",
+          "Anderson, T. W. and Goodman, L. A. (1957). Statistical inference about Markov chains. Annals of Mathematical Statistics 28(1), 89-110.",
+          "Levin, D. A. and Peres, Y. (2017). Markov Chains and Mixing Times, 2nd ed. American Mathematical Society."),
+          ("markov-switching",))
 add_topic("unit-roots", "Unit roots and stationarity", """
     A series with a unit root has shocks that never die out, and regressions between
     such series can be spurious. ADF, Phillips-Perron and DF-GLS test the null of a
