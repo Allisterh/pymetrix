@@ -411,6 +411,7 @@
 
 ### Changed
 
+- Nowcast backtests work out each dataset's release days once per run instead of on every day, and `as_of` hides unreleased values for all series in one step. The data as known on each day, and so the backtest's scores and paths, are unchanged; the bridge backtest example runs in 16.8 s instead of 19.5 s.
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
