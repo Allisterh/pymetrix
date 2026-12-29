@@ -269,3 +269,46 @@ def test_sample_start_refusals(series):
         Equation("y ~ 1", variance=GARCH(start="sample", backend="arch")).fit(data)
     with pytest.raises(SpecificationError, match="start must be"):
         Equation("y ~ 1", variance=GARCH(start="zero")).fit(data)
+
+
+def _arma_kalman(u, known, phi, theta):
+    """The ARMA errors' Kalman predictions period by period to the end: the reference ``arma_predict`` must match."""
+    from scipy.linalg import solve_discrete_lyapunov
+
+    from pymetrix.estimation.timeseries import _arma_state
+
+    T, R = _arma_state(phi, theta)
+    Q = np.outer(R, R)
+    P, a = solve_discrete_lyapunov(T, Q), np.zeros(len(R))
+    pred, F = np.empty(len(u)), np.empty(len(u))
+    for t in range(len(u)):
+        pred[t], F[t] = a[0], P[0, 0]
+        if known[t]:
+            K = (T @ P[:, 0]) / F[t]
+            a, P = T @ a + K * (u[t] - a[0]), T @ P @ T.T + Q - np.outer(K, K) * F[t]
+        else:
+            a, P = T @ a, T @ P @ T.T + Q
+    return pred, F
+
+
+def test_arma_predictions_hand_over_to_the_linear_filter_at_the_steady_state():
+    """Once the state's variance is RR' to rounding, the predictions are the ARMA inversion run by ``lfilter``: the same
+    as the Kalman filter's to rounding, with or without gaps, AR or MA terms, and MA roots near the boundary (where the
+    state never settles and the Kalman filter runs to the end)."""
+    from pymetrix.estimation.timeseries import arma_predict
+
+    rng = np.random.default_rng(5)
+    for trial in range(120):
+        p, q = rng.integers(0, 3), rng.integers(0, 3)
+        if p + q == 0:
+            continue
+        phi, theta = rng.uniform(-0.45, 0.45, p), rng.uniform(-0.97, 0.97, q)
+        u = rng.normal(size=150) * 2
+        known = np.ones(150, bool)
+        if trial % 3 == 0:
+            known[rng.integers(0, 50, 3)] = False
+        if trial % 7 == 0:
+            known[-5:] = False  # a forecast span: no hand-over before it
+        pred, F = arma_predict(u, known, phi, theta)
+        ref_pred, ref_F = _arma_kalman(u, known, phi, theta)
+        assert np.max(np.abs(pred - ref_pred)) < 1e-11 and np.max(np.abs(F - ref_F)) < 1e-13
