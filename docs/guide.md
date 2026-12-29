@@ -720,9 +720,11 @@ differ:
 
 - pymetrix, like pandas, names a fiscal year by the calendar year it **ends** in: `Y-MAR` 2023 is April 2022 to March
   2023. This is the default.
-- The IMF's databases name a fiscal year that ends by June by the year it **starts** in (India's April 2023 to March
-  2024 is 2023 in the WEO), and one that ends later by the year it ends in. For such a file give
-  `fiscal_label="start"`:
+- Other sources name some fiscal years by the year they **start** in, and there is no general rule, even within one
+  source. The IMF's WEO names India's April 2023 to March 2024 as 2023, but Pakistan's and Egypt's July 2022 to June
+  2023 as 2023, and it converts Australia's and New Zealand's to calendar years. The WEO states each country's mapping in
+  its methodology notes (`FY(t/t+1) = CY(t)`: by the start year; `FY(t-1/t) = CY(t)`: by the end year). For data
+  named by the start year, give `fiscal_label="start"`:
 
 ```python
 imf = Dataset.read("weo_india.csv", time="year", freq="Y-MAR", fiscal_label="start")   # 2023 is April 2023 - March 2024
@@ -731,8 +733,10 @@ abs_ = Dataset.read("abs.csv", time="year", freq="Y-JUN")                       
 
 Read the wrong way, every value lands a year early or late, and nothing else looks wrong: check the source's notes.
 In **File → Load data…**, Fiscal years named by appears for the fiscal frequencies; the choice is kept in the recorded
-call and in the load's notes (`meta.extra["loads"]`). Labels such as `2022-23` at calendar years (`Y`) are refused,
-naming the fiscal frequencies, rather than read as months.
+call and in the load's notes (`meta.extra["loads"]`). Plain years read at a fiscal frequency without it get a note
+too, saying they were named by the year they end in. Labels such as `2022-23` at calendar years (`Y`), or with no
+frequency, are refused, naming the fiscal frequencies, rather than read as months; a label whose years are not
+consecutive (`2022-24`) is refused at its row.
 
 **Data with no dates.** `Dataset.from_frame(df, start="1990Q1", freq="Q")` dates a frame that has no time column (row
 numbers, or a plain integer index, which is dropped) one period per row from 1990Q1, as R's `ts(x, start = c(1990,
