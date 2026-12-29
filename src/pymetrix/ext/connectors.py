@@ -31,6 +31,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Mapping
+from dataclasses import replace
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -624,7 +625,91 @@ def _attribute(names: tuple[str, ...], *levels: Mapping[str, Any]) -> str:
 
 
 def _new_series(dims: Mapping[str, str], title: str) -> dict[str, Any]:
-    return {"dims": dict(dims), "title": title, "obs": {}, "where": {}, "units": {}, "mults": {}, "notes": []}
+    return {"dims": dict(dims), "title": title, "obs": {}, "where": {}, "units": {}, "mults": {}, "notes": [], "group": {}}
+
+
+# Fiscal years, as the IMF's World Economic Outlook states them: on each country and indicator's group (SDMX-ML
+# <Group>), START_END_MONTHS_OF_REPORTING_YEAR ("April/March") and, in METHODOLOGY_NOTES, how a fiscal year is
+# mapped to the calendar year it is published under: "FY(t/t+1) = CY(t)" (India: named by the year it starts) or
+# "FY(t-1/t) = CY(t)" (Pakistan, Egypt: by the year it ends). REPORTING_PERIOD_TYPE is defined but left empty.
+_MONTH_NAMES = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
+_NAMED_BY_START = re.compile(r"FY\(\s*t\s*/\s*t\s*\+\s*1\s*\)\s*=\s*CY\(\s*t\s*\)", re.IGNORECASE)
+_NAMED_BY_END = re.compile(r"FY\(\s*t\s*-\s*1\s*/\s*t\s*\)\s*=\s*CY\(\s*t\s*\)", re.IGNORECASE)
+
+
+def _reporting_year(attrs: Mapping[str, str]) -> dict[str, str] | None:
+    """A series' fiscal year from its attributes: ``{"months": "April/March", "freq": "Y-MAR", "named_by": "start"}``
+    (``named_by`` "start", "end", or "" when the notes do not say); None for calendar years or no statement."""
+    months = _attribute(("START_END_MONTHS_OF_REPORTING_YEAR",), attrs)
+    found = re.fullmatch(r"\s*([A-Za-z]{3,})\s*/\s*([A-Za-z]{3,})\s*", months)
+    if not found:
+        return None
+    first, last = (found.group(k)[:3].upper() for k in (1, 2))
+    if first not in _MONTH_NAMES or last not in _MONTH_NAMES or last == "DEC":
+        return None  # calendar years, or months pymetrix cannot place
+    if _MONTH_NAMES.index(first) != (_MONTH_NAMES.index(last) + 1) % 12:
+        return None  # not twelve months in a row: left as published
+    notes = _attribute(("METHODOLOGY_NOTES",), attrs)
+    named = "start" if _NAMED_BY_START.search(notes) else "end" if _NAMED_BY_END.search(notes) else ""
+    return {"months": months.strip(), "freq": f"Y-{last}", "named_by": named}
+
+
+def _fiscal_description(info: Mapping[str, str], moved: bool) -> str:
+    """What the periods of a series of fiscal years mean, for its description."""
+    freq, months = info["freq"], info["months"]
+    if not info["named_by"]:
+        return (f"Fiscal years ({months}); the source does not say which calendar year names each, so the periods are as "
+                "published, under calendar-year labels.")
+    rule = "FY(t/t+1) = CY(t)" if info["named_by"] == "start" else "FY(t-1/t) = CY(t)"
+    shift = 1 if info["named_by"] == "start" else 0
+    example = pd.Period(str(2023 + shift), freq=freq)
+    span = f"{example.start_time:%B %Y} to {example.end_time:%B %Y}"
+    said = f"Fiscal years ({months}), which the source names by the year they {info['named_by']} ({rule})"
+    if moved:
+        return f"{said}; read as {freq} periods (fiscal=1), each labelled by the year it ends: {example.year} is {span}."
+    return (f"{said}: 2023 here is {span}. The periods are as published, under calendar-year labels; read with fiscal=1 "
+            f"to put them on {freq}.")
+
+
+def _groups_of(series: list[dict[str, Any]], groups: list[dict[str, str]]) -> None:
+    """Give each series the attributes of the groups it belongs to (a group names some of the series' dimensions)."""
+    for s in series:
+        for g in groups:
+            keys = [k for k in g if k in s["dims"]]
+            if keys and all(g[k] == s["dims"][k] for k in keys):
+                s["group"].update({k: v for k, v in g.items() if k not in s["dims"]})
+
+
+def _on_fiscal_years(series: list[dict[str, Any]], columns: Mapping[Any, pd.Series], keys: Mapping[Any, str],
+                     infos: Mapping[Any, dict[str, str] | None]) -> dict[Any, pd.Series]:
+    """``fiscal=1``: the annual series put on their fiscal-year frequency, each labelled as pandas labels it (by the
+    year it ends). A dataset has one frequency, so every series must have the same fiscal year (or none say one)."""
+    if not any(_attribute(("START_END_MONTHS_OF_REPORTING_YEAR",), s["group"]) for s in series):
+        raise SpecificationError("fiscal=1 reads the fiscal years the source states (the IMF's WEO states them for each "
+                                 "country and indicator); this response states none")
+    freqs: dict[str, list[str]] = {}
+    for column, values in columns.items():
+        info = infos[column]
+        if not (isinstance(values.index, pd.PeriodIndex) and values.index.freqstr.startswith("Y")):
+            raise SpecificationError(f"fiscal=1 is for annual series; {keys[column]} is {values.index.freqstr}")
+        freqs.setdefault(info["freq"] if info else "Y (calendar years)", []).append(keys[column])
+        if info and not info["named_by"]:
+            raise SpecificationError(f"fiscal=1: the source says {keys[column]} is in fiscal years ({info['months']}) but not "
+                                     "which calendar year names each; read it without fiscal=1 and check the source's notes")
+    if len(freqs) > 1:
+        listed = "; ".join(f"{f}: {', '.join(k)}" for f, k in freqs.items())
+        raise SpecificationError(f"fiscal=1 puts the series on their fiscal years, but they have different ones ({listed}); "
+                                 "a dataset has one frequency: read each group separately")
+    out: dict[Any, pd.Series] = {}
+    for column, values in columns.items():
+        info = infos[column]
+        if info is None:
+            out[column] = values
+            continue
+        shift = 1 if info["named_by"] == "start" else 0
+        index = pd.PeriodIndex([pd.Period(str(p.year + shift), freq=info["freq"]) for p in values.index], freq=info["freq"])
+        out[column] = pd.Series(values.to_numpy(), index=index)
+    return out
 
 
 def _observe(s: dict[str, Any], period: str, value: float, where: int, noun: str, unit: str, mult: str) -> None:
@@ -691,6 +776,7 @@ def _series_from_xml(body: bytes, n_dims: int | None) -> tuple[list[dict[str, An
     released = None
     dataset_attrs: Mapping[str, str] = {}
     series: dict[tuple[tuple[str, str], ...], dict[str, Any]] = {}
+    groups: list[dict[str, str]] = []
     count = 0
     for element in root.iter():
         tag = element.tag.rsplit("}", 1)[-1]
@@ -699,6 +785,8 @@ def _series_from_xml(body: bytes, n_dims: int | None) -> tuple[list[dict[str, An
             stamp = element.attrib.get("UPDATE_DATE") or element.attrib.get("PUBLICATION_DATE")
             if stamp:
                 released = datetime.fromisoformat(stamp[:19]).date()
+        elif tag == "Group":  # attributes of the series that share some dimensions (the IMF's WEO: country and indicator)
+            groups.append({k: v for k, v in element.attrib.items() if not k.startswith("{")})
         elif tag == "Series":
             attrs = {k: v for k, v in element.attrib.items() if not k.startswith("{")}
             title = attrs.pop("TITLE", "")
@@ -713,6 +801,7 @@ def _series_from_xml(body: bytes, n_dims: int | None) -> tuple[list[dict[str, An
                          _attribute(_MULT_ATTRIBUTES, o.attrib, attrs, dataset_attrs))
     if not series:
         raise SpecificationError("the SDMX message has no series")
+    _groups_of(list(series.values()), groups)
     return list(series.values()), released
 
 
@@ -723,7 +812,15 @@ def read_sdmx(source: str, **kw: Any) -> Dataset:
     refused when the response has several. Two series whose names would be the same are refused, as are two
     different values for one series and period (an equal repeat is kept once, noted in the variable's
     ``extra["notes"]``). Each series' unit (UNIT_MEASURE) and multiplier (UNIT_MULT) are its ``units`` and
-    ``scale``, the values kept as published; a series with mixed units or multipliers is refused."""
+    ``scale``, the values kept as published; a series with mixed units or multipliers is refused.
+
+    Fiscal years: where the source states a series' fiscal year (the IMF's WEO does, for each country and indicator:
+    the months, and whether ``FY(t/t+1) = CY(t)``, named by the year it starts, or ``FY(t-1/t) = CY(t)``, by the
+    year it ends), the variable's description says so and ``extra["fiscal_year"]`` holds it (``months``, ``freq``,
+    ``named_by``). The periods are as published, under calendar-year labels, unless ``fiscal=1`` is given: the annual
+    series are then put on their fiscal-year frequency (``Y-MAR`` for April-March), labelled as pandas labels fiscal
+    years, by the year they end (India's 2023, April 2023 to March 2024, becomes 2024). A dataset has one frequency,
+    so series with different fiscal years are refused with ``fiscal=1``: read them separately."""
     path, query = _parse_uri(source, "sdmx")
     parts = path.split("/", 2)
     if len(parts) != 3:
@@ -734,6 +831,10 @@ def read_sdmx(source: str, **kw: Any) -> Dataset:
         raise SpecificationError(f"unknown SDMX provider {provider!r}; known: {', '.join(_PROVIDERS)} (add one with register_sdmx_provider)")
     entity = query.pop("entity", None) or kw.get("entity")
     single_name = query.pop("name", None) or kw.get("name")
+    fiscal_option = query.pop("fiscal", None) or kw.get("fiscal")
+    fiscal = str(fiscal_option).strip().lower() in ("1", "true", "yes") or fiscal_option is True
+    if fiscal_option not in (None, "", False) and not fiscal and str(fiscal_option).strip().lower() not in ("0", "false", "no"):
+        raise SpecificationError(f"fiscal= is 1 (put annual series on their fiscal years) or 0, not {fiscal_option!r}")
     url = _PROVIDERS[provider].format(flow=urllib.parse.quote(flow, safe=",@"), key=urllib.parse.quote(key, safe="+.*"))
     if query:
         url += ("&" if "?" in url else "?") + urllib.parse.urlencode(query)
@@ -756,6 +857,8 @@ def read_sdmx(source: str, **kw: Any) -> Dataset:
     columns: dict[Any, pd.Series] = {}
     variables: dict[str, Variable] = {}
     named: dict[Any, str] = {}
+    infos: dict[Any, dict[str, str] | None] = {}
+    fiscal_of: dict[str, list[tuple[str, dict[str, str]]]] = {}
     base = single_name or (flow.split(",")[1] if "," in flow else flow)  # "IMF.STA,CPI" -> CPI
     for s in series:
         name = _ident("_".join(s["dims"][d] for d in name_dims)) if name_dims and not single_name else _ident(base)
@@ -771,10 +874,23 @@ def read_sdmx(source: str, **kw: Any) -> Dataset:
         units, scale = _units(s, noun)
         notes = list(variables[name].extra.get("notes", [])) if name in variables else []
         notes += [f"{series_key} {n}" for n in s["notes"]]
+        annual = isinstance(values.index, pd.PeriodIndex) and values.index.freqstr.startswith("Y")
+        info = infos[column] = _reporting_year(s["group"]) if annual else None
+        if info:
+            fiscal_of.setdefault(name, []).append((series_key, info))
+        extra: dict[str, Any] = {"notes": notes} if notes else {}
         variables[name] = Variable(name, label=label.strip(), units=units, scale=scale, source=f"{provider} SDMX: {flow}/{key}",
-                                   source_key=f"{flow}/{series_key}", vintage=vintage, retrieved=_now(),
-                                   extra={"notes": notes} if notes else {})
+                                   source_key=f"{flow}/{series_key}", vintage=vintage, retrieved=_now(), extra=extra)
         columns[column] = values
+    if fiscal:
+        columns = _on_fiscal_years(series, columns, named, infos)
+    for name, found in fiscal_of.items():  # each variable's fiscal year: one, or one per entity of a panel
+        described = {_fiscal_description(info, fiscal) for k, info in found}
+        text = " ".join(sorted(described)) if len(described) == 1 else " ".join(
+            f"{k}: {_fiscal_description(info, fiscal)}" for k, info in found)
+        held = found[0][1] if len(found) == 1 else {k: info for k, info in found}
+        v = variables[name]
+        variables[name] = replace(v, description=text, extra={**dict(v.extra), "fiscal_year": held})
     title = f"{provider}: {flow}/{key}"
     if entity:
         pieces = [pd.DataFrame({entity: ent, "time": values.index, name: values.to_numpy()}) for (ent, name), values in columns.items()]
