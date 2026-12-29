@@ -467,11 +467,12 @@
   `pymetrix>=0.1.0a31,<0.2`, as `new_plugin` now writes it.
 
 - **Every deprecation is listed with the version that removes it** (docs/design/beta-plan.md, item 11).
-  `tests/fixtures/deprecations.json` holds the 84: the 79 arguments, fields and attributes renamed in 0.1.0a23
-  that a scan of the public surface finds (`alpha=` as `coverage=`, `reps=` as `draws=`...),
+  `tests/fixtures/deprecations.json` holds each one: the 87 arguments, fields and attributes renamed in 0.1.0a23
+  that a scan of the public surface and of the tests run by name finds (`alpha=` as `coverage=`, `reps=` as
+  `draws=`, the panel tests' `replications=` as `draws=`...),
   `pymetrix.simulation.Bootstrap`
   and `DoubleMLSensitivity.level` (all going in 0.1.0b1), and `Matrix`'s `**` as the matrix power, `PlannedError`
-  and arguments by position after a function's lead (in 0.2). `tests/test_deprecations.py` fails on a deprecation
+  and arguments by position after a function's lead (in 0.2), and the optimisers' `start` (in 0.2, below). `tests/test_deprecations.py` fails on a deprecation
   not listed, on a listed one that no longer warns, on a removal that breaks the policy, and once a release reaches
   a name's removal version with it still there. The CHANGELOG's sections take a fixed order (Added, Changed,
   Deprecated, Removed (breaking), Results that change, Fixed, then Validation, Plugins, Development), which

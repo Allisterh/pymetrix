@@ -429,12 +429,52 @@
   "since": "0.1.0a23",
   "use": "controls="
  },
+ "pymetrix.stats.CIPS(replications=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.stats.CIPS.replications": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
+ "pymetrix.stats.ImPesaranShin(replications=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.stats.ImPesaranShin.replications": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
+ "pymetrix.stats.Pedroni(replications=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.stats.Pedroni.replications": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
  "pymetrix.stats.PerronBreak(reps=)": {
   "removal": "0.1.0b1",
   "since": "0.1.0a23",
   "use": "draws="
  },
  "pymetrix.stats.PerronBreak.reps": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
+ "pymetrix.stats.Westerlund(replications=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.stats.Westerlund.replications": {
   "removal": "0.1.0b1",
   "since": "0.1.0a23",
   "use": ".draws"
