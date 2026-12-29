@@ -761,7 +761,7 @@ template and a formula template:
 data = data.with_each("gdp cons inv", "{x}_g", "100*d(log({x}))")   # gdp_g, cons_g, inv_g
 data = data.with_each("ip_*", "{1}_growth", "100*dlog({x})")         # ip_us -> us_growth, ip_de -> de_growth
 data = data.with_each("*_sa", "{x}_r", "{x} / cpi * 100", derived=True)
-from pymetrix.data.each import preview_each
+from pymetrix.data import preview_each
 preview_each(data, "ip_*", "{1}_growth", "100*dlog({x})")   # the rows and their checks; nothing made
 ```
 
@@ -4490,9 +4490,19 @@ Equation("y ~ x").fit(data, method=MultiplicativeHeteroskedasticity(variance=["z
 frontier = Equation("lq ~ lk + ll").fit(data, method=StochasticFrontier())
 frontier.extra["efficiency"]                                  # each firm's E[exp(-u) | e]
 j_test(Equation("c ~ y"), Equation("c ~ c[-1]"), data)        # is the first right, given the second? run both ways
-cox_test(Equation("c ~ y"), Equation("c ~ c[-1]"), data)      # in the app: Test → Non-nested tests (J, Cox)…
+cox_test(Equation("c ~ y"), Equation("c ~ c[-1]"), data)      # in the app: Test → Non-nested tests (J, Cox, Vuong)…
+vuong(nb2, nb1)                                               # two fits by ML(): positive favours the first
 omitted_variables(Equation("c ~ y"), data, "c[-1], y[-1]", span=("1990Q1", "2024Q4"))  # EViews' testadd
 ```
+
+`vuong(fit1, fit2, correction="none")` is Vuong's (1989) test for two models fitted by `ML()` that need not nest
+(a negative binomial against a Poisson, NB1 against NB2, logit against probit): each observation's log likelihood
+under the first less that under the second, m, gives V = sqrt(n) mean(m) / sd(m), standard normal when the two are
+equally close to the truth. Large positive values favour the first model, large negative the second; in between the
+data cannot choose. `correction="aic"` or `"bic"` takes the difference in the numbers of parameters (or half of it
+times log n) from the sum first, so that the larger model is not favoured for its size. The two fits must use the
+same observations and be unweighted; nested models need a likelihood ratio test instead. Greene's (2008) NB2-NB1
+statistic, -1.63, is reproduced in the replication gallery.
 
 `omitted_variables(eq, data, add, method=None, span=None, where=None, weights=None)` fits the equation, then fits it
 again with the regressors `add` on the same observations (a row they are missing on is an error: shorten the
@@ -4555,7 +4565,7 @@ tvar.summary(); tvar.regime_table(); tvar.test(draws=500)   # the threshold, eac
 bilinear(data, "y")                                         # y_t = mu + phi y_{t-1} + b y_{t-1} e_{t-1} + e_t
 fit = varma(data, ["gy", "pi"], p=1, q=1); fit.irf(20).plot()
 Equation("d ~ x", family=Logit()).fit(data, method=ML(optimizer="bhhh", cov="opg"))
-Equation("d ~ a + b*x^c", params=["a", "b", "c"], family=Logit()).fit(data, method=ML(start={"c": 1}))  # a nonlinear index
+Equation("d ~ a + b*x^c", params=["a", "b", "c"], family=Logit()).fit(data, method=ML(start_params={"c": 1}))  # a nonlinear index
 ```
 
 In the finance plugin, `mgarch(data, [...], model="deco")` gives every pair the same dynamic correlation (Engle and
@@ -4855,7 +4865,7 @@ public-domain datasets, or pymetrix's own simulations.
 
 ```python
 euler = Equation("1 ~ beta * (c / c[-1])^(-gamma) * R", params=["beta", "gamma"])
-fit = euler.fit(data, method=GMM(instruments=["c[-1]/c[-2]", "R[-1]"], cov="hac", start={"beta": 0.95, "gamma": 1}))
+fit = euler.fit(data, method=GMM(instruments=["c[-1]/c[-2]", "R[-1]"], cov="hac", start_params={"beta": 0.95, "gamma": 1}))
 fit.stats["J"], fit.stats["J_pvalue"]                       # Hansen's test of the over-identifying restrictions
 Equation("y ~ x + w").fit(data, method=GMM(instruments=["w", "z1", "z2"]))   # linear: two-step efficient IV-GMM
 ```
@@ -4874,7 +4884,7 @@ def moments(p, d):                                          # each row's contrib
     u = p["beta"] * (d.c / d.c.shift(1)) ** -p["gamma"] * d.R - 1
     return pd.DataFrame({"u": u, "u_c1": u * d.c.shift(1) / d.c.shift(2), "u_r1": u * d.R.shift(1)})
 
-fit = MomentGMM(moments, start={"beta": 0.95, "gamma": 1.0}, cov="hac").fit(data)   # steps, weights as GMM's
+fit = MomentGMM(moments, start_params={"beta": 0.95, "gamma": 1.0}, cov="hac").fit(data)   # steps, weights as GMM's
 fit.summary(); fit.J, fit.stats["J_pvalue"]; fit.contributions               # the moments at the estimates
 ```
 
@@ -5013,6 +5023,8 @@ next steps after the fits; help topics *Conditional logit* and *Nested and mixed
 Equation("visits ~ age + income", family=NegativeBinomial()).fit(data, method=ML())        # overdispersed counts
 Equation("visits ~ age", family=NegativeBinomial(form="nbp")).fit(data, method=ML())       # variance mu + alpha mu^P
 Equation("visits ~ age", family=ZeroInflatedPoisson(inflate="age")).fit(data, method=ML())  # extra zeros
+Equation("visits ~ age + income", family=PanelPoisson(effects="fixed")).fit(panel, method=ML())  # a person effect
+Equation("visits ~ age + income", family=PanelNegativeBinomial()).fit(panel, method=ML())  # on the dispersion
 Equation("rating ~ x1 + x2", family=OrderedProbit()).fit(data, method=ML())                 # cut points, no constant
 Equation("rating ~ x1 + x2", family=OrderedCLogLog()).fit(data, method=ML())                # extreme-value errors
 Equation("inlf ~ educ + kidslt6", family=CLogLog()).fit(mroz, method=ML())                  # complementary log-log
@@ -5023,15 +5035,31 @@ tob.marginal_effects(); tob.marginal_effects(at="mean")
 ```
 
 The likelihoods are pymetrix's own (checked against statsmodels, and against Wooldridge's Mroz examples for Tobit
-and Heckman). Parameters with a range are reported on their own scale: the negative binomial's alpha, Tobit's
-sigma, the ordered cut points, Heckman's rho and sigma. The negative binomial's `form` sets how its variance grows
-with the mean: `"nb2"` (the default) mu + alpha mu^2, `"nb1"` mu (1 + alpha), and `"nbp"` mu + alpha mu^P with P
-estimated too (Greene 2008's NEGBIN P, which nests the other two). `predict` gives E[y], or each outcome's probability for
-ordered and multinomial models. Marginal effects are the change in E[y] or in the probabilities for a unit change
-in each regressor (0 to 1 for a dummy), averaged over the sample or at the means, with delta-method standard
-errors; logit, probit and Poisson fits have them too, and the result window shows them. In the app: the family
-choice under ML in **Estimate → Equation…** (the negative binomial as NB2, NB1 or NBP), and Heckman among the
-methods.
+and Heckman). Parameters with a range are reported on their own scale: the negative binomial's alpha, Tobit's sigma,
+the ordered cut points, Heckman's rho and sigma. The negative binomial's `form` sets how its variance grows with the
+mean: `"nb2"` (the default) mu + alpha mu^2, `"nb1"` mu (1 + alpha), and `"nbp"` mu + alpha mu^P with P estimated
+too (Greene 2008's NEGBIN P, which nests the other two). `PanelPoisson` takes counts on a panel with an effect for
+each entity that multiplies the mean: `effects="fixed"` conditions the effects out (Hausman, Hall and Griliches
+1984: an entity's counts given their total are multinomial), so the slopes stay consistent when the effects are
+correlated with the regressors, but there is no constant, a regressor that does not vary within an entity cannot be
+estimated, and entities with one observation or only zeros add nothing; `effects="random"` draws them from a gamma
+with mean 1 and variance alpha, independent of the regressors (alpha = 0 is the pooled Poisson). `exposure="months"`
+makes the mean proportional to a variable (its log enters with coefficient 1, as Stata's `exposure()`). With
+`cov="white"` the scores are summed by entity, so the standard errors are clustered by it. A fixed-effects fit has
+no predictions or marginal effects (they need the effects; exp(b) - 1 is the proportional change in E[y]). Both
+reproduce Stata's xtpoisson manual in the replication gallery. `PanelNegativeBinomial` is Hausman, Hall and
+Griliches's negative binomial on a panel (Stata's xtnbreg): the entity's effect is on the dispersion, not the mean
+(given it, Var(y) / E[y] = 1 + delta_i), left free and conditioned out with `effects="fixed"`, or with
+`effects="random"` (the default) drawn so that 1 / (1 + delta_i) is Beta(r, s). Its fixed-effects model is not a
+fixed-effects model in the usual sense: the constant and regressors that do not vary within an entity can still be
+estimated, and an effect on the mean that is correlated with the regressors is not removed (Allison and Waterman
+2002); use `PanelPoisson(effects="fixed")` for that. It takes `exposure=` too, and reproduces Stata's xtnbreg manual
+in the gallery. `predict` gives E[y], or each outcome's probability for ordered and multinomial models. Marginal
+effects are the change in E[y] or in the probabilities for a unit change in each regressor (0 to 1 for a dummy),
+averaged over the sample or at the means, with delta-method standard errors; logit, probit and Poisson fits have
+them too, and the result window shows them. In the app: the family choice under ML in **Estimate → Equation…** (the
+negative binomial as NB2, NB1 or NBP; the Poisson with fixed or random effects on a panel, and the panel negative
+binomial, without an exposure), and Heckman among the methods.
 
 Margins, as Stata's `margins` (**Estimate → After estimation → Margins…**, also for linear equations):
 
@@ -5050,6 +5078,24 @@ A variable that is a term on its own needs nothing more; one that is not (age ab
 log(faminc)) needs `data=`, the estimation data, and without it the term is taken as a variable of its own, as the
 table's note says. `terms=True` varies each term on its own instead (the old behaviour). A lagged variable
 (`x[-1]`) is a variable of its own. Models whose terms are all plain variables give the numbers they always did.
+
+### A regressor estimated by another model (Murphy-Topel)
+
+```python
+kids = Equation("kids ~ wa + we + income", family=Poisson()).fit(data, method=ML())
+data = data.with_series(lam=kids.fitted)                                   # the first model's prediction
+lfp = Equation("lfp ~ wa + we + income + lam", family=Logit()).fit(data, method=ML())
+murphy_topel(kids, lfp, generated="lam")                                   # same estimates, corrected errors
+```
+
+When one model's prediction is a regressor in another, the second fit's standard errors treat it as known and are
+too small. `murphy_topel(first, second, generated, of="mean")` returns the second fit with Murphy and Topel's (1985)
+covariance, which adds the first model's estimation error (with the C and R matrices from outer products of the
+scores, as Greene computes them); its summary says so. `of` says which prediction the column `generated` holds: the
+fitted values (`"mean"`), the index x'b (`"index"`) or the residual (`"resid"`, a control function); it is checked.
+Each fit is least squares or a fit by `ML()` of the Poisson, logit, probit or complementary log-log family, with
+classic or opg standard errors, unweighted and on the same rows. Greene's two-step logit on Mroz's data, with the
+fitted number of children as a regressor, is reproduced to every printed digit in the replication gallery.
 
 ## Structural breaks at unknown dates
 
@@ -7509,7 +7555,7 @@ wrapper, with a worked example in `examples/custom_wrapper.py`.
 workspace, lay out its own menu, dock a panel and add a report template (1.2):
 
 ```python
-from pymetrix.plugins import register
+from pymetrix.extension import register
 from pymetrix.extension import AppPanel, MenuLayout, Workspace   # plain classes: no window or Qt needed to register
 
 register("workspaces", Workspace("risk", "Risk", ("Risk",), ("Objects", "History", "Risk monitor"), ("ValueAtRisk",), "market risk"))
@@ -7547,7 +7593,7 @@ MCP server alike:
 
 ```python
 from pymetrix.extension import SessionObserver
-from pymetrix.plugins import register
+from pymetrix.extension import register
 
 def handle(event):                  # a SessionEvent
     if event.kind == "step":        # also "failed", "cancelled", "undone", "removed", "opened", "saving"
@@ -7636,7 +7682,10 @@ names that stay put as pymetrix changes:
   (`writes_files = True`)
 - (API 1.24) `@maturity("beta")`: a function's or recorded call's maturity tier (stable, beta or experimental), as a
   class declares its own with `maturity: ClassVar[str]`; `help()` shows it, and a recorded call writes it into its
-  result's provenance (`Provenance.maturity`)
+  result's provenance (`Provenance.maturity`). A plugin states its package's tier once, `__maturity__ = "beta"` in
+  its top-level module, which its public names without one of their own take (no API version needed: an older
+  pymetrix ignores it); its dialogs and settings classes still declare their own. A plugin that supports a pymetrix
+  before 1.24 imports `maturity` and `positional` with a fallback, as the first-party plugins' `_beta.py` does
 - (API 1.24) `@positional(n)`: the arguments a public function takes by position (default: those without a default);
   passing one of the rest by position warns `DeprecationWarning` until 0.2 makes them keyword-only. Recorded calls
   (`@api`) are checked without it, their methods taking what they work on, their data and span by position

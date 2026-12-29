@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from ._beta import positional
 
 __all__ = ["AppServer", "MainThread", "serve"]
 
@@ -115,6 +116,7 @@ class AppServer:
         return f"claude mcp add --transport http pymetrix {self.url}"
 
 
+@positional()
 def serve(app: Any, port: int = 0, root: Path | None = None, call: Callable[[Callable[[], Any]], Any] | None = None,
           on_step: Callable[[str], None] | None = None) -> AppServer:
     """Serve pymetrix's MCP tools over the app's session (``app``: an ``AppInterface``) on this computer, at

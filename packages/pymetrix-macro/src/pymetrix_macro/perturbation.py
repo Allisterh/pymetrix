@@ -34,6 +34,7 @@ from scipy import linalg
 from pymetrix.output import Table
 from pymetrix import ModelError
 from pymetrix.extension import random_number_generator as make_rng
+from ._beta import maturity, positional
 
 __all__ = ["SecondOrderSolution", "second_order"]
 
@@ -177,8 +178,9 @@ class SecondOrderSolution:
         ``smooth_paths`` > 0 adds the particle smoother's paths (a ``ParticleFilter``; see ``pymetrix.models.particle``)."""
         from .particle import particle_filter
 
-        return particle_filter(self, data, measurement, None, span, particles, seed, resample, proposal, burn, presample,
-                               quantiles, None, measurement_sd, smooth_paths, candidates)
+        return particle_filter(self, data, measurement, span=span, particles=particles, seed=seed, resample=resample,
+                               proposal=proposal, burn=burn, presample=presample, quantiles=quantiles,
+                               measurement_sd=measurement_sd, smooth_paths=smooth_paths, candidates=candidates)
 
     def __repr__(self) -> str:
         return f"<SecondOrderSolution: {len(self.endogenous)} variables, {len(self.states)} states, {len(self.shocks)} shocks>"
@@ -220,6 +222,8 @@ def _hessians(residuals: list[Any], variables: tuple[str, ...], shocks: tuple[st
     return out
 
 
+@maturity("experimental")
+@positional(3)
 def second_order(model: Any, shocks: Sequence[str], shock_sd: Mapping[str, float] | None = None, steady: Any = None,
                  guess: Mapping[str, float] | None = None, shock_corr: Mapping[Any, float] | None = None) -> SecondOrderSolution:
     """The second-order solution of ``model`` (a Model) with these shocks and sizes (and correlations, ``shock_corr``:

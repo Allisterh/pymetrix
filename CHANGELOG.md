@@ -193,31 +193,40 @@
   (Doornik, Arellano and Bond 2012; the published system column cannot be reproduced, the manual explains;
   xtabond2's output in Roodman 2009 is a second check, every coefficient to the digits printed), Greene's (2008)
   Poisson and negative binomial models for doctor visits in the German health care data (NB1, NB2 and his NBP with
-  the new `NegativeBinomial(form=...)`, and his NLOGIT output for the same data in his course slides, with the new
-  `ML(cov="opg")` for the negative binomials), and, in part, Hansen, McMahon and Prat's (2018) difference
-  regressions on how FOMC members spoke once the transcripts were to be published (`FixedEffects` with
-  Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts). **Against the reference software's
-  printed output:** Smets and Wouters (2007) against Dynare, Bai and Perron's (2003) breaks in the US real interest
-  rate against the authors' GAUSS program (every date, the sums of squares to eight decimals), the GARCH benchmark
-  on Bollerslev and Ghysels's DEM/GBP returns as rugarch and fGarch record it (five or more significant digits, with
-  the new `GARCH(start="sample")`), quantile regression on Engel's food-expenditure data against the output in
-  Koenker's quantreg vignette (every printed digit, with the new `Quantile(vcov="nid")`), Train and Croissant's
-  logit exercises against mlogit's output (the heating logits to the seventh decimal; the mixed logit within
-  simulation error, its Halton draws not being documented), and probit and logit of married women's labour force
-  participation on Mroz's (1987) data against Greene's NLOGIT output, partial effects included, and Heckman's (1979)
-  selection model for their hours of work against the same (the two steps to every printed digit; maximum likelihood
-  with the new `Heckman(cov="opg")`). **A sketch** (labelled as such, not a replication, since the paper does not
-  publish its tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey regressions on
-  central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes
-  Survey). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano
-  and Bond's two-step m2 (-0.416 against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the
-  printed values differ by a unit in the last decimal from those implied by the printed eigenvalues; everything else
-  in their Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its
+  the new `NegativeBinomial(form=...)`, his Vuong statistic for NB2 against NB1 with the new `vuong()`, and his
+  NLOGIT output for the same data in his course slides, with the new `ML(cov="opg")` for the negative binomials, and
+  his two-step logit with Murphy and Topel's standard errors, the new `murphy_topel()`), and, in part, Hansen,
+  McMahon and Prat's (2018) difference regressions on how FOMC members spoke once the transcripts were to be
+  published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts).
+  **Against the reference software's printed output:** Smets and Wouters (2007) against Dynare, Bai and Perron's
+  (2003) breaks in the US real interest rate against the authors' GAUSS program (every date, the sums of squares to
+  eight decimals), the GARCH benchmark on Bollerslev and Ghysels's DEM/GBP returns as rugarch and fGarch record it
+  (five or more significant digits, with the new `GARCH(start="sample")`), quantile regression on Engel's
+  food-expenditure data against the output in Koenker's quantreg vignette (every printed digit, with the new
+  `Quantile(vcov="nid")`), Train and Croissant's logit exercises against mlogit's output (the heating logits to the
+  seventh decimal; the mixed logit within simulation error, its Halton draws not being documented), and probit and
+  logit of married women's labour force participation on Mroz's (1987) data against Greene's NLOGIT output, partial
+  effects included, and Heckman's (1979) selection model for their hours of work against the same (the two steps to
+  every printed digit; maximum likelihood with the new `Heckman(cov="opg")`), and random- and fixed-effects Poisson
+  models of McCullagh and Nelder's ship accidents against Stata's xtpoisson manual (the new `PanelPoisson`), and
+  Hausman, Hall and Griliches's negative binomials of airline incidents against its xtnbreg manual (the new
+  `PanelNegativeBinomial`). **A sketch** (labelled as such, not a replication, since the paper does not publish its
+  tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey regressions on central bank
+  communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes Survey). Documented
+  differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano and Bond's two-step
+  m2 (-0.416 against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the printed values
+  differ by a unit in the last decimal from those implied by the printed eigenvalues; everything else in their
+  Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its
   readability tool or text, knowledge index or samples: each grade is within a quarter of a grade under one of two
   sets of counters, and Table 1's coefficients have the published signs, two of them within 0.003; and Hansen,
   McMahon and Prat's, whose counts were never released: the rebuilt sample is the paper's (19 members, 919
   member-meetings against 920), six of the eight transparency coefficients and all eight on the PhD control have the
   published signs, and the effects on words are about twice the paper's.
+- **The replication gallery on the documentation site.** Each entry's notebook is a page of its own under Reference,
+  Replication gallery, with the results it printed (the published value beside pymetrix's), where before the gallery
+  linked to the notebooks on GitHub. The gallery's page opens with a table that fits on screen: each entry, what it
+  is compared against, whether its test runs on every change or weekly against fetched data, and a line on how close
+  it comes; the full account of each follows in a section of its own.
 - **BHHH standard errors for the limited dependent variable models.** `ML(cov="opg")` now applies to the negative
   binomial, zero-inflated Poisson, ordered, multinomial and Tobit models, and `Heckman(estimator="ml", cov="opg")`
   to Heckman's: the inverse of the outer product of the scores, the standard errors NLOGIT reports. On Greene's
@@ -229,6 +238,42 @@
   `"nb2"`, is unchanged. **Estimate → Equation…** offers both as families beside the negative binomial (NB2), so
   projects saved before keep their steps as they were. NB1 is checked against statsmodels, and both against Greene's
   Table 2 and his NLOGIT output in the gallery.
+- **Panel negative binomial models.** `PanelNegativeBinomial(effects="random")` and `effects="fixed"` are Hausman,
+  Hall and Griliches's (1984) negative binomials on a panel (Stata's xtnbreg, re and fe), the entity's effect on the
+  dispersion: Beta-distributed, or conditioned out through each entity's total, keeping the constant. With
+  `exposure=`, and offered in **Estimate → Equation…**. The likelihoods are checked against scipy's negative
+  binomial (integrated over the Beta dispersion; the conditional probability at two dispersions), the estimates and
+  standard errors against maximising that likelihood, and the scores against its derivatives; the estimates are
+  unbiased, with standard errors matching their spread, over 200 simulated panels. Both reproduce Stata's xtnbreg
+  manual in the replication gallery, where Stata stops short of the maximum in the fixed-effects constant (a
+  documented difference).
+- **Panel Poisson models.** `PanelPoisson(effects="fixed")` is the conditional fixed-effects Poisson (Hausman, Hall
+  and Griliches 1984) and `effects="random"` the gamma random-effects Poisson, fitted by `ML()` on a panel, with
+  `exposure=` for a variable the mean is proportional to (Stata's xtpoisson, fe and re). **Estimate → Equation…**
+  offers both as families. Fixed effects are checked against the Poisson with a dummy for each entity (estimates,
+  standard errors and the entity-clustered sandwich), random effects against numerical integration of the gamma
+  mixture and, with one observation per entity, the NB2 negative binomial; both reproduce Stata's xtpoisson manual
+  on McCullagh and Nelder's ship accidents, standard errors included, to every printed digit, in the replication
+  gallery. Their standard errors differentiate the models' analytic scores: a second difference of the log
+  likelihood, which sums large log-gamma terms, lost digits to rounding (about 1e-6 here).
+- **Murphy-Topel standard errors for two-step estimation.** `murphy_topel(first, second, generated)` corrects the
+  standard errors of a model with a regressor that another model estimated (its fitted values, index or residuals):
+  the second fit comes back with Murphy and Topel's (1985) covariance, and its summary says so. Each fit is least
+  squares or a Poisson, logit, probit or complementary log-log fit by `ML()`. Checked against the stacked two-step
+  sandwich, and against Greene's two-step logit on Mroz's data to every printed digit, now part of the count models'
+  replication entry.
+- **Vuong's test for non-nested models.** `vuong(fit1, fit2)` compares two models fitted by `ML()` that need not
+  nest, from each observation's log likelihood under each: the Poisson, logit, probit, complementary log-log and the
+  limited dependent variable families (negative binomial, zero-inflated Poisson, ordered, multinomial, Tobit), with
+  Vuong's AIC and BIC corrections as options. **Test → Non-nested tests (J, Cox, Vuong)…** offers it beside the J
+  and Cox tests. Checked against statsmodels' log likelihoods, and against Greene's (2008) NB2-NB1 statistic, -1.63,
+  in the gallery.
+- **Limited dependent variable models fit up to twenty times faster.** After its quasi-Newton search, `ML()` refined
+  the negative binomial, zero-inflated Poisson, ordered, multinomial, Tobit and Heckman likelihoods with Newton
+  steps until a step was below 1e-10, which numerical derivatives cannot reach, so it took the full 100 steps, each
+  with a fresh Hessian. It now stops once a step promises less than the log likelihood's rounding error. The
+  estimates are unchanged (within about 1e-7 of a standard error on the German health care data); a negative
+  binomial on 14,000 observations takes 8 seconds where it took two to three minutes.
 - **The gallery's fetched-data entries run weekly.** Ten replication entries whose data may not be kept in the
   repository skip in the everyday test runs; a new workflow, `replication-data` (Mondays and on demand; it reads the
   repository and nothing more), fetches their data with `examples/replications/fetch_data.py`, caches it between
@@ -421,6 +466,19 @@
 
 ### Changed
 
+- **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
+  `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
+  imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the
+  public surface's pin missed them. They are now listed beside `ADF` and the others, and check their arguments as
+  those do: the variable or variables by position, the rest by keyword (a `DeprecationWarning` now, keyword-only
+  from 0.2).
+
+- **Experimental commands are marked in the menus** (docs/design/beta-plan.md, section 4). A dialog whose tier is
+  experimental is listed in italics, with an amber mark and a tooltip saying what experimental means, as its title bar
+  and help already say; its text is unchanged, so the menu paths in the docs and help still read the same. Three
+  dialogs now take the tier of what they run, as features.md has it: Estimate → BVAR with stochastic volatility… and
+  Markov-switching VAR… (`BVARSV`, `MSVAR`) and Test → Weak-instrument tests… are experimental, not beta.
+
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
@@ -444,12 +502,15 @@
 - **The public modules are declared.** `pymetrix._public.PUBLIC_MODULES` lists them: the public modules for plugins
   (`pymetrix.extension.STABLE`) and the modules users are taught (`pymetrix.stats`, `pymetrix.models`,
   `pymetrix.calls`, `pymetrix.codec`, `pymetrix.saved`, `pymetrix.build`, `pymetrix.estimation.priors`,
-  `pymetrix.nowcast`, `pymetrix.sensitivity`, `pymetrix.report`, `pymetrix.testing` and `pymetrix.exercises`). A
+  `pymetrix.nowcast`, `pymetrix.sensitivity`, `pymetrix.report`, `pymetrix.testing`, `pymetrix.exercises` and
+  `pymetrix.io`, which the guide teaches for `scan`). A
   module's public names are its `__all__`; anything else is internal and may change in any release (GOVERNANCE.md,
   Decided 8; docs/design/beta-plan.md). `pymetrix.metadata`, `pymetrix.output` and `pymetrix.estimation.priors` gain
   an `__all__` with every public name they define, so `from pymetrix.metadata import *` no longer also brings the
   module's own imports (`dataclass`, `Enum`, ...). A test keeps each public module's `__all__` honest, and the docs
-  and examples to public modules, except the few still listed for the next alpha. The API pages of the documentation
+  and examples to public modules, with no exceptions left: the plugin examples import `Widget`, `register`,
+  `PluginInfo`, `plugin_context` and `require` from `pymetrix.extension`, and `preview_each` is now also in
+  `pymetrix.data`. The API pages of the documentation
   site are built from the same list, so the modules users are taught are documented there too (`pymetrix.models`'
   `Block` and `ModelEquation` gain docstrings for it).
 - **The public surface is pinned** (docs/design/beta-plan.md, item 9). `tests/test_public_surface_pin.py` compares each
@@ -468,11 +529,12 @@
   `pymetrix>=0.1.0a31,<0.2`, as `new_plugin` now writes it.
 
 - **Every deprecation is listed with the version that removes it** (docs/design/beta-plan.md, item 11).
-  `tests/fixtures/deprecations.json` holds the 84: the 79 arguments, fields and attributes renamed in 0.1.0a23
-  that a scan of the public surface finds (`alpha=` as `coverage=`, `reps=` as `draws=`...),
+  `tests/fixtures/deprecations.json` holds each one: the 87 arguments, fields and attributes renamed in 0.1.0a23
+  that a scan of the public surface and of the tests run by name finds (`alpha=` as `coverage=`, `reps=` as
+  `draws=`, the panel tests' `replications=` as `draws=`...),
   `pymetrix.simulation.Bootstrap`
   and `DoubleMLSensitivity.level` (all going in 0.1.0b1), and `Matrix`'s `**` as the matrix power, `PlannedError`
-  and arguments by position after a function's lead (in 0.2). `tests/test_deprecations.py` fails on a deprecation
+  and arguments by position after a function's lead (in 0.2), and the optimisers' `start` (in 0.2, below). `tests/test_deprecations.py` fails on a deprecation
   not listed, on a listed one that no longer warns, on a removal that breaks the policy, and once a release reaches
   a name's removal version with it still there. The CHANGELOG's sections take a fixed order (Added, Changed,
   Deprecated, Removed (breaking), Results that change, Fixed, then Validation, Plugins, Development), which
@@ -534,6 +596,15 @@
   `DeprecationWarning`; importing it and catching it stay silent, so code that catches it keeps working until 0.2
   (docs/design/beta-plan.md, decision 17). The package docstring no longer says unbuilt features are exported as
   placeholders raising `NotImplementedError`.
+
+- **The optimisers' starting values are `start_params`** (`start` is deprecated, to be removed in 0.2; P1 of
+  docs/notes/api-conventions.md, docs/design/beta-plan.md decision 15). On the settings classes `OLS`, `IV`, `ML`, `GMM`
+  and `MomentGMM` (`OLS(start_params={"b0": 0.5})`), and on `StateSpace.fit` and `System.fit`: `start` reads as a
+  sample's first period everywhere else in pymetrix, so the starting values of an optimiser now say what they are.
+  `start=` still works with a `DeprecationWarning` naming `start_params`; saved settings, recorded calls
+  (`pymetrix:state_space.fit` and `pymetrix:system.fit`, now version 2) and the Estimate dialog's method settings
+  (`start=b0=0.5`) written before read as before. A parameter's own starting value stays `Param(name, start=...)`. No
+  result changes.
 
 ### Results that change
 
@@ -849,6 +920,22 @@
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
   `pip install "pymetrix[all]"` now installs it.
+- **Every first-party plugin's public names have a tier, and its functions check their positional arguments**
+  (docs/design/beta-plan.md, phase 2's item 5 for the plugins and decision 5). A plugin states its package's tier once,
+  `__maturity__` in its top-level module, which its names without one of their own take
+  (`pymetrix._maturity.plugin_tier`; the plugin template writes `"experimental"`): pymetrix-finance, -macro, -psets
+  and -seasonal are beta; -eviews, -r, -guide, -labbook and -assistant, and the five plugins outside the beta's promise
+  (-mixedfreq, -text, -official-stats, -fiscal and -ha), experimental. pymetrix-macro's experimental functions
+  (`occbin`, `occbin_filter`, `optimal_control`, `optimal_policy`, `osr`, `particle_filter`, `second_order`,
+  `third_order`, `stability_mapping`, `regime_filter`, `parse_regimes`, `read_iris`, `sweep`) and `Regime` say so
+  themselves, and the 51 untiered dialogs of pymetrix-finance (beta), -macro (by their row of docs/features.md: the
+  sweeps, OccBin, optimal policy and control, second-order and IRIS dialogs experimental, the rest beta) and -eviews
+  (experimental) now declare theirs, as X13 and TramoSeats do. The plugins' 35 unrecorded public functions and their
+  settings classes (`ModelSource`, `Regime`, `X13`, `TramoSeats`) take `@positional`, each leading with what its docs
+  pass by position (`second_order(model, shocks, shock_sd)`, `Regime(start, params, equations)`,
+  `translate_r(source, data)`), and warn past it with a pymetrix that has the extension API 1.24; with 0.1.0a31,
+  which they still support, each plugin's `_beta.py` stands in and checks nothing. The plugins' own calls pass the
+  rest by keyword (`particle_filter`'s three internal calls). No result changes.
 
 ## 0.1.0a31: at risk, a race of learners, temporal disaggregation with constraints, vintages and more data (22 December 2026)
 

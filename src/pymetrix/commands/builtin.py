@@ -505,6 +505,8 @@ class DefineEquation(Command):
 
 _FAMILIES = {"logit": Logit, "probit": Probit, "poisson": Poisson, "cloglog": CLogLog}
 _LIMITED_FAMILIES = ("negative binomial", "negative binomial nb1", "negative binomial nbp", "zero-inflated poisson",
+                     "poisson fixed effects", "poisson random effects",
+                     "negative binomial fixed effects", "negative binomial random effects",
                      "ordered logit", "ordered probit", "multinomial logit", "tobit", "ordered cloglog")
 
 
@@ -574,8 +576,11 @@ class FitEquation(Command):
     method: Annotated[str, Widget("extension", source="methods", help="estimation methods whose libraries are installed")] = "OLS"
     family: Annotated[Literal["gaussian", "logit", "probit", "poisson", "negative binomial", "negative binomial nb1",
                               "negative binomial nbp", "zero-inflated poisson", "ordered logit", "ordered probit",
-                              "multinomial logit", "tobit", "cloglog", "ordered cloglog"], Widget("choice", show_if=("method", _kind("ml", "bayes")),
-                      help="logit, probit, complementary log-log for 0/1 outcomes; poisson, negative binomial, zero-inflated for counts; ordered, "
+                              "multinomial logit", "tobit", "cloglog", "ordered cloglog", "poisson fixed effects",
+                              "poisson random effects", "negative binomial fixed effects",
+                              "negative binomial random effects"], Widget("choice", show_if=("method", _kind("ml", "bayes")),
+                      help="logit, probit, complementary log-log for 0/1 outcomes; poisson, negative binomial, zero-inflated for counts "
+                           "(and Poisson or negative binomial with fixed or random effects on a panel); ordered, "
                            "multinomial for choices; tobit if censored")] = "gaussian"
     censor_left: Annotated[str, Widget("text", show_if=("family", ("tobit",)), help="the lower limit (empty: none)")] = "0"
     censor_right: Annotated[str, Widget("text", show_if=("family", ("tobit",)), help="the upper limit (empty: none)")] = ""
@@ -695,8 +700,10 @@ class FitEquation(Command):
 
         entry = registry("methods").get(self.method)
         _, kw = parse_options(self.method_settings)
-        if isinstance(kw.get("start"), str):  # NLS starting values typed as "b0=0.5, b1=0.1"
-            kw["start"] = {k: float(v) for k, v in parse_options(kw["start"])[1].items()} or None
+        if "start" in kw and "start_params" not in kw:  # the starting values' name in steps saved before P1
+            kw["start_params"] = kw.pop("start")
+        if isinstance(kw.get("start_params"), str):  # NLS starting values typed as "b0=0.5, b1=0.1"
+            kw["start_params"] = {k: float(v) for k, v in parse_options(kw["start_params"])[1].items()} or None
         main: dict[str, Any] = {"endog": _names(self.endog), "instruments": _names(self.instruments),
                                 "cov": Cluster(*_names(self.cluster)) if self.cov == "cluster" else self.cov}
         if self.hac_lags is not None:  # empty: the method's automatic lag; 0 is a choice (no autocovariances)
@@ -731,6 +738,14 @@ class FitEquation(Command):
                     raise SpecificationError(f"the Tobit limit {text!r} is not a number") from None
 
             return Tobit(left=limit(self.censor_left), right=limit(self.censor_right))
+        if self.family in ("poisson fixed effects", "poisson random effects"):
+            from ..estimation import PanelPoisson
+
+            return PanelPoisson(effects=self.family.split()[1])
+        if self.family in ("negative binomial fixed effects", "negative binomial random effects"):
+            from ..estimation import PanelNegativeBinomial
+
+            return PanelNegativeBinomial(effects=self.family.split()[2])
         if self.family.startswith("negative binomial"):  # "negative binomial" is NB2; " nb1" and " nbp" the others
             return NegativeBinomial(form=self.family.removeprefix("negative binomial").strip() or "nb2")
         return {"ordered logit": OrderedLogit, "ordered probit": OrderedProbit,

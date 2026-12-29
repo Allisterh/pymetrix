@@ -19,6 +19,7 @@ from typing import Any
 from .chain import Chain
 from .plan import normalise
 from .recorder import lab_book
+from ._beta import positional
 
 __all__ = ["fits", "outcome_counts", "report_note", "specification_curve", "tried"]
 
@@ -68,6 +69,7 @@ def tried(session: Any, name: str) -> str:
             f"({len(every)} fit{'s' if len(every) != 1 else ''}, {span})")
 
 
+@positional()
 def specification_curve(session_or_chain: Any, outcome: str, term: str, highlight: str | None = None) -> Any:
     """A matplotlib figure: the estimate of ``term`` in each specification fitted for ``outcome`` (its latest fit),
     sorted, with 95% intervals; ``highlight`` (a result's name) marks the one reported."""

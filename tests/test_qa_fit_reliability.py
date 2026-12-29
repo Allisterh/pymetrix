@@ -97,7 +97,7 @@ def test_a_regular_explicit_logit_still_matches_statsmodels_and_converges(start)
     reference = sm.Logit(y, sm.add_constant(x)).fit(disp=False)
     with warnings.catch_warnings():
         warnings.simplefilter("error")  # no separation warning on ordinary data
-        fit = Equation("y ~ a + b*x", params=["a", "b"], family=Logit()).fit(_quarterly(y=y, x=x), method=ML(start=start))
+        fit = Equation("y ~ a + b*x", params=["a", "b"], family=Logit()).fit(_quarterly(y=y, x=x), method=ML(start_params=start))
     np.testing.assert_allclose(fit.params.values, reference.params, rtol=0, atol=2e-7)
     assert fit.stats["loglike"] == pytest.approx(reference.llf, abs=1e-8)
     assert fit.extra["converged"] and fit.provenance.converged

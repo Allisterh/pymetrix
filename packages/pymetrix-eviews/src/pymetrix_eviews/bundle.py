@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from pymetrix.errors import DataError, NotFoundError
+from ._beta import positional
 
 __all__ = ["FORMAT", "FORMAT_VERSIONS", "PROGRAM_VERSION", "SUFFIX", "EViewsBundleNote", "bundle_model", "bundle_pages",
            "bundle_schema", "compare_estimates", "eviews_objects", "eviews_sample", "export_program", "read_bundle",
@@ -332,6 +333,7 @@ def _axis_name(column: str) -> str:
 # -- reading a page ------------------------------------------------------------------------------------------------
 
 
+@positional()
 def read_bundle(source: str | Path, page: str | None = None, undated: bool = False) -> Any:
     """One page of an EViews bundle as a Dataset (``Dataset.read(path, page=...)`` comes here for ``.evbundle``).
 
@@ -665,6 +667,7 @@ def _eviews(data: Any) -> dict[str, Any]:
     return dict(ev)
 
 
+@positional(2)
 def eviews_sample(text: str, frequency: str | None = None) -> Any:
     """An EViews sample's text as a pymetrix ``Sample``, or None when it does not translate: ``@all``, and one pair
     of ends (``1980q1 2007q4``, ``@first 2000q4``, ``1990:1 @last`` with the page's ``frequency``, ``Q`` or ``M``).
@@ -803,6 +806,7 @@ def _top_level_split(text: str) -> list[str]:
     return out
 
 
+@positional()
 def compare_estimates(data: Any, tolerance: float = 1e-6) -> Any:
     """Each least-squares equation of the page refitted in pymetrix, against EViews's own estimates: a ``Table`` with
     a row per coefficient, saying *matches* (within ``tolerance``, relative, for the estimate and its standard error)

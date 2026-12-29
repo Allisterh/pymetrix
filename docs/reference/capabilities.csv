@@ -139,6 +139,7 @@ Single equations & tests,LongRunEffect,class,pymetrix,
 Single equations & tests,ML,class,pymetrix,yes
 Single equations & tests,MonteCarlo,class,pymetrix,
 Single equations & tests,MultiplicativeHeteroskedasticity,class,pymetrix,yes
+Single equations & tests,murphy_topel,function,pymetrix,yes
 Single equations & tests,NeuralNetwork (test),class,tests registry (pymetrix),
 Single equations & tests,OLS,class,pymetrix,yes
 Single equations & tests,ols,function,pymetrix,yes
@@ -155,6 +156,7 @@ Single equations & tests,RollingFit,class,pymetrix,
 Single equations & tests,selection_stability,function,pymetrix,yes
 Single equations & tests,shapley_r2,function,pymetrix,yes
 Single equations & tests,specification_grid,function,pymetrix,yes
+Single equations & tests,vuong,function,pymetrix,yes
 Single equations & tests,Wald,class,tests registry (pymetrix),
 Single equations & tests,White,class,tests registry (pymetrix),
 Single equations & tests,Windows,class,pymetrix,
@@ -170,7 +172,7 @@ Single equations & tests,FitRolling,dialog,Estimate → Rolling or recursive…,
 Single equations & tests,GeneralToSpecific,dialog,Estimate → General to specific (GETS)…,
 Single equations & tests,Hausman,dialog,Test → Hausman (compare two fits)…,
 Single equations & tests,LassoStability,dialog,Estimate → Selection stability…,
-Single equations & tests,NonNestedTest,dialog,"Test → Non-nested tests (J, Cox)…",
+Single equations & tests,NonNestedTest,dialog,"Test → Non-nested tests (J, Cox, Vuong)…",
 Single equations & tests,OmittedVariablesTest,dialog,Test → Omitted variables (add regressors)…,
 Single equations & tests,QuantileProcessPlot,dialog,Estimate → Quantile process…,
 Single equations & tests,RunTest,dialog,Test → Run test…,
@@ -244,6 +246,8 @@ Panels & microeconometrics,nested_logit,function,pymetrix,yes
 Panels & microeconometrics,OrderedCLogLog,class,pymetrix,yes
 Panels & microeconometrics,OrderedLogit,class,pymetrix,yes
 Panels & microeconometrics,OrderedProbit,class,pymetrix,yes
+Panels & microeconometrics,PanelNegativeBinomial,class,pymetrix,yes
+Panels & microeconometrics,PanelPoisson,class,pymetrix,yes
 Panels & microeconometrics,Pedroni,class,tests registry (pymetrix),
 Panels & microeconometrics,Poisson,class,pymetrix,yes
 Panels & microeconometrics,pooled_mean_group,function,pymetrix,yes

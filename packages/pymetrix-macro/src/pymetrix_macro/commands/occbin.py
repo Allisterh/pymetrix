@@ -49,6 +49,7 @@ class OccasionallyBinding(Command):
     a smaller shock. Start (advanced) dates the paths from the period of the first shock, so Data > Add to dataset can
     put them, a template's observed series too (the policy rate in percent a year), beside the data.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 
@@ -114,6 +115,7 @@ class OccBinFilterCommand(Command):
     Iterate the smoother (advanced) to work the regimes out again on the smoothed path, as Dynare 6's OccBin smoother:
     the smoothed path then respects the constraints period by period.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 

@@ -32,6 +32,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from ._beta import positional
 
 __all__ = ["SubmissionComparison", "SubmissionSide", "compare_submissions"]
 
@@ -264,6 +265,7 @@ def _side(target: Path, folder: Path, replay: bool, trust: bool | None) -> tuple
     return side, inventory, session, chain
 
 
+@positional(3)
 def compare_submissions(a: str | Path, b: str | Path, tolerance: float = 1e-8, *, replay: bool = True,
                         trust: bool | None = None) -> SubmissionComparison:
     """Compare two publication deposits (folders, inventories or zip archives; see the module docstring) under an

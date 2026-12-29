@@ -64,6 +64,7 @@ from typing import Any
 from pymetrix.extension import api
 from pymetrix.extension import safe_eval
 from pymetrix import ModelError
+from ._beta import maturity
 
 __all__ = ["read_iris"]
 
@@ -284,6 +285,7 @@ def _to_pymetrix(expr: str, log_vars: set[str], steady_refs: str = "error") -> s
     return expr
 
 
+@maturity("experimental")
 @api("pymetrix:read_iris")
 def read_iris(source: str | Path, params: Mapping[str, float] | None = None, guess: Mapping[str, float] | None = None,
               name: str | None = None, trend_base: str | None = None, growth: bool = False) -> Any:
