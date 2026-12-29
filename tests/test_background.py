@@ -144,12 +144,20 @@ def test_a_step_returns_as_soon_as_it_is_done_not_at_the_next_tick(app):
     """A step longer than the quick wait returns when its worker finishes, not at the window's next 100 ms tick."""
     from pymetrix.ui.qt import run_blocking
 
-    times = []
-    for _ in range(3):
-        start = time.perf_counter()
-        assert run_blocking(lambda: time.sleep(0.12) or "done", "Short") == "done"
-        times.append(time.perf_counter() - start)
-    assert min(times) < 0.17  # waiting for the tick: 0.2 s
+    def step() -> str:
+        time.sleep(0.15)  # past the quick wait (0.05 s) and the first tick (0.1 s)
+        finished.append(time.perf_counter())
+        return "done"
+
+    # timed from the worker's end, not the step's start, so a sleep that overruns on a loaded machine does not count:
+    # what is measured is how long the window waits once the worker is done (up to a tick, 0.1 s, without the quit)
+    gaps = []
+    for _ in range(5):
+        finished: list[float] = []
+        assert run_blocking(step, "Short") == "done"
+        gaps.append(time.perf_counter() - finished[0])
+    gaps.sort()
+    assert gaps[len(gaps) // 2] < 0.03, f"the window waited {', '.join(f'{g * 1000:.1f}' for g in gaps)} ms after the step"
 
 
 def test_the_garbage_collector_does_not_run_on_the_steps_thread(app):
