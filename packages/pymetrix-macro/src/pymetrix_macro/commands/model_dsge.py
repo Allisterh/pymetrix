@@ -39,6 +39,7 @@ class Calibrate(Command):
     separately, and the search fails. Only calibrated parameters can be free; estimated coefficients stay as they
     are.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "model-solution")
 
@@ -94,6 +95,7 @@ class ImportDynare(Command):
     over (mshocks, endval, learnt_in, a clause it cannot read) is listed with the commands as not imported, and in
     Problems.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 
@@ -122,6 +124,7 @@ class ImportIris(Command):
     the std_ parameters. Measurement shocks become measurement errors. Solve, check and take the result to data like
     any template: Model > Analysis > State-space form, Model > Analysis > Kalman filter.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 
@@ -154,6 +157,7 @@ class SolveRationalExpectations(Command):
     when there is no stable solution or more than one. The result gives impulse responses, stochastic
     simulations, and the Kalman filter for estimating unobserved variables from data.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 
@@ -238,6 +242,7 @@ class LoadTemplate(Command):
     equations to start your own. Sources says where each value comes from (a parameter's, or sd_<shock> for a shock's
     size): the window's Parameters and Shocks show it beside each value, and the generated script keeps it.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "qpm", "multivariate-filter")
 
@@ -308,6 +313,7 @@ class StateSpaceForm(Command):
     lags, one per line, e.g. infl = 2 + 4*pi or growth = 2 + 4*(y - y[-1]). Shock sizes and measurement errors are
     standard deviations.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "state-space")
 
@@ -491,6 +497,7 @@ class KalmanFilter(Command):
     that error, so the data can disagree with it. Standard errors adds ``<variable>_se``, each smoothed variable's
     standard error at these parameter values (filter uncertainty, not parameter uncertainty).
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("state-space",)
 
@@ -878,6 +885,7 @@ class RunMCMC(Command):
     hundred can do the work of many thousand Metropolis-Hastings draws; compare the effective draws. Its burn-in
     (warmup) adapts the step size and the mass matrix; divergent transitions are reported in the notes.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "state-space", "likelihood-gradient")
 
@@ -949,6 +957,7 @@ class RunSMC(Command):
     Metropolis-Hastings's (means, HPD intervals, densities, forecasts and responses with parameter uncertainty).
     More particles give steadier estimates; more steps a stage move them further, at a cost of one model solution each.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "state-space")
     schema_version: ClassVar[int] = 3  # 2: target became ess_fraction; 3: seed 0 by default (was 1), workers empty = automatic (was 0)
@@ -1007,6 +1016,7 @@ class CheckIdentification(Command):
     one named as closest: fix one of the pair, or add observables that separate them. More lags add moments, so a
     parameter that fails with few lags may pass with more.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 
@@ -1075,6 +1085,7 @@ class ExportModel(Command):
     layout, loops and model-local variables are not reproduced. Copy it from the Text tab, or open it in
     Model > Model editor to change it. The editor's Write as button does the same from the text being edited.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 
@@ -1118,6 +1129,7 @@ class OptimalControlCommand(Command):
     controlled here. Add factors (Model > Add factors) make the baseline track the data first. The result shows the
     loss with and without the moves, the moves, and the paths of the loss's variables.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ("model-solution",)
 

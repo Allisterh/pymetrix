@@ -19,6 +19,9 @@ import re
 from pathlib import Path
 
 from ._version import __version__
+
+# the tier of this plugin's public names that state none of their own: guided case studies (docs/features.md)
+__maturity__ = "experimental"
 from pymetrix.extension import PluginInfo
 
 PLUGIN = PluginInfo(
@@ -43,6 +46,7 @@ from .casestudy import (  # noqa: E402
 )
 from .checks import Check, CheckError, parse_check  # noqa: E402
 from .howto import walkthroughs  # noqa: E402
+from ._beta import positional
 
 _STEP_FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*pymetrix-step\s*$", re.MULTILINE)
 COURSES = Path(__file__).resolve().parent / "courses"
@@ -79,6 +83,7 @@ def load_courses() -> None:
         pymetrix_help.load_course(folder)
 
 
+@positional(1)
 def case_studies(session: object = None) -> list[CaseStudy]:
     """The case studies found: the plugin's own, those in the loaded courses (Help → Course material…, or a
     ``pymetrix.courses`` package) and those in the session's project courses. A Markdown note is a case study when it

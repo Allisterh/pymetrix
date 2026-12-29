@@ -47,6 +47,7 @@ from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix.output import Table
 from pymetrix import ScenarioSet, compare_solutions, scenarios  # noqa: F401 - the core's
 from pymetrix.extension import run_scenarios as _run_all
+from ._beta import maturity
 
 __all__ = ["ScenarioSet", "SweepResult", "compare_solutions", "scenarios", "sweep"]
 
@@ -266,6 +267,7 @@ def _points(values: Mapping[str, Sequence[float]], grid: str) -> list[tuple[floa
     raise SpecificationError("grid is 'product' (every combination) or 'zip' (the values in order, pairwise)")
 
 
+@maturity("experimental")
 @api("pymetrix:sweep")
 def sweep(obj: Any, values: Mapping[str, Sequence[float]], what: Any = "irf", grid: str = "product",
           workers: int | None = None, response: str | None = None, shock: str | None = None, **options: Any) -> SweepResult:

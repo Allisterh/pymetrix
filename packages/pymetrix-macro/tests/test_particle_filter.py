@@ -238,7 +238,7 @@ def test_errors(rbc, nk):
     with pytest.raises(SpecificationError, match="shock sizes built in"):
         from pymetrix_macro.particle import particle_filter
 
-        particle_filter(s2, data, meas, {"e": 0.1})
+        particle_filter(s2, data, meas, shock_sd={"e": 0.1})
     with pytest.raises(SpecificationError, match="proposal"):
         s2.particle_filter(data, meas, particles=50, proposal="auxiliary")
     with pytest.raises(SpecificationError, match="filter='particle'"):

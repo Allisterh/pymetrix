@@ -50,6 +50,7 @@ with plugin_context(PLUGIN):
         forecasts miss changes in volatility. At high levels violations are rare, so the tests have little power
         without a long sample.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("value-at-risk",)
 
@@ -99,6 +100,7 @@ with plugin_context(PLUGIN):
         form can show, are what matter for diversification. Use returns at a frequency where volatility clusters
         (daily or weekly); the next-period covariance can feed the Portfolio and Risk contributions dialogs.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("multivariate-garch",)
 
@@ -176,6 +178,7 @@ with plugin_context(PLUGIN):
         are correlated by construction: account for that (e.g. with Newey-West standard errors) in regressions
         on them.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("returns-and-performance",)
 
@@ -215,6 +218,7 @@ with plugin_context(PLUGIN):
         benchmark come from a regression of the excess returns on the benchmark's; a positive alpha is a
         risk-adjusted excess only if the benchmark is the right risk.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("returns-and-performance",)
 
@@ -257,6 +261,7 @@ with plugin_context(PLUGIN):
         must be excess returns (or long-short returns) for the alphas to have that meaning; rolling betas show
         whether exposures are stable.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("factor-models-and-portfolios",)
 
@@ -294,6 +299,7 @@ with plugin_context(PLUGIN):
         limits act as shrinkage and tame the extremes. Judge a rule out of sample with the Strategy backtest
         rather than by its in-sample frontier.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("factor-models-and-portfolios",)
 
@@ -349,6 +355,7 @@ with plugin_context(PLUGIN):
         and rho per unit of the rate. American options are worth more only when early exercise pays, e.g. puts
         deep in the money or calls before a dividend.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("options",)
 
@@ -393,6 +400,7 @@ with plugin_context(PLUGIN):
         tails or crash risk than the lognormal. Quotes far from the money, stale or with wide bid-ask spreads
         give unreliable volatilities; mid prices of liquid options are best.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("options",)
 
@@ -436,6 +444,7 @@ with plugin_context(PLUGIN):
         time series (Diebold-Li). The curves are smooth fits, not arbitrage-free: they are suited to summarising
         and forecasting the curve rather than to pricing.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("yield-curves",)
         schema_version: ClassVar[int] = 2  # 2: the series and maturities became rows of pairs (yields)
@@ -489,6 +498,7 @@ with plugin_context(PLUGIN):
         error and miss fat tails; historical simulation uses the sample's own losses, but rests on few
         observations in the tail.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("risk-contributions",)
 
@@ -537,6 +547,7 @@ with plugin_context(PLUGIN):
         that cluster in calendar time have correlated abnormal returns, which the standard tests assume away;
         the BMP test allows for event-induced changes in variance, and the rank test does not assume normality.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("event-studies",)
 
@@ -589,6 +600,7 @@ with plugin_context(PLUGIN):
         Barndorff-Nielsen-Shephard jump statistic and p-value, the jump variation on days it rejects, the returns
         counted, and the annualised realised volatility rvol.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("realized-volatility",)
 
@@ -629,6 +641,7 @@ with plugin_context(PLUGIN):
         Days are trading days: weekends are not gaps, and neither are the exchange holidays listed. A weekday
         missing from the data that is not listed is a gap: the averages do not reach across it.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("realized-volatility",)
 
@@ -669,6 +682,7 @@ with plugin_context(PLUGIN):
         targets but costs more turnover. Trying many strategies and settings on one history and keeping the best
         overstates its future performance.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("portfolio-strategies",)
 
@@ -711,6 +725,7 @@ with plugin_context(PLUGIN):
         past and is the safer choice for forecasting; the full VAR adds interactions between the factors at the
         cost of more parameters. Like the static fit, the model is not arbitrage-free.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("yield-curves",)
 
@@ -761,6 +776,7 @@ with plugin_context(PLUGIN):
         refits each sample; the multiplier bootstrap (Kojadinovic and Yan) needs no refitting and is much faster,
         but not for the t copula.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("copulas",)
 
@@ -827,6 +843,7 @@ with plugin_context(PLUGIN):
         itself compatible with the data. Families nest (BB1 includes Clayton and Gumbel), so a two-parameter family's
         gain in likelihood is weighed by the criteria' penalty.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("copulas",)
 
@@ -881,6 +898,7 @@ with plugin_context(PLUGIN):
         transforms the data by the vine's Rosenblatt transform, which should leave independent uniforms, and refits
         the vine on each of 100 bootstrap samples: it takes a while.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("copulas",)
 
@@ -944,6 +962,7 @@ with plugin_context(PLUGIN):
         likelihood ratio against the constant copula says whether the variation is worth having. For several series'
         correlations together, the DCC copula (Finance -> Copulas -> DCC copula...) is the counterpart.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("copulas",)
 
@@ -993,6 +1012,7 @@ with plugin_context(PLUGIN):
         with the correlation. a measures how much the last period's co-movement moves the correlations, a + b their
         persistence.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("copulas",)
 
@@ -1036,6 +1056,7 @@ with plugin_context(PLUGIN):
         noisily estimated mean. The model's normal distribution makes its probabilities poorly calibrated in
         levels, so the distance to default is mostly used to rank firms or track one over time.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("credit-risk",)
 
@@ -1076,6 +1097,7 @@ with plugin_context(PLUGIN):
         probability for the same spread. The probabilities are risk-neutral and include compensation for bearing
         default risk.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("credit-risk",)
 
@@ -1118,6 +1140,7 @@ with plugin_context(PLUGIN):
         arbitrage would give negative probabilities or prices that fall with expiry, so it should not be used
         for pricing. Fits to few or illiquid quotes per expiry are fragile.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("volatility-surfaces",)
 
@@ -1209,6 +1232,7 @@ with plugin_context(PLUGIN):
         With the confidences left empty each view's variance is that of the prior on it (He and Litterman), so tau
         cancels and every view counts as much as the prior; smaller variances pull the posterior further towards the views.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("factor-models-and-portfolios",)
         results: ClassVar[tuple[tuple[str, str], ...]] = (
@@ -1287,6 +1311,7 @@ with plugin_context(PLUGIN):
         Fisher-Weil duration weights by the zero curve instead (the sensitivity to a parallel shift of the curve). For
         the zero rates of a fitted curve, see Yield curve (its bond method).
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("yield-curves",)
 
@@ -1344,6 +1369,7 @@ with plugin_context(PLUGIN):
         Fitted parameters come from Volatility surface (Heston). Feller's condition 2 kappa theta > sigma^2 keeps the
         variance away from zero; prices are still defined when it fails.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("volatility-surfaces", "options")
 
@@ -1385,6 +1411,7 @@ with plugin_context(PLUGIN):
         above the debt at the horizon, with the risk-free drift; the probability of default is N(-DD). For a firm over
         time, from its market value of equity, use Merton distance to default.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("credit-risk",)
 
@@ -1420,6 +1447,7 @@ with plugin_context(PLUGIN):
         Copulas with tail dependence (t, Clayton) give larger losses than the Gaussian at high levels for the same
         correlations. With a GARCH filter, the margins are of the standardised residuals.
         """
+        maturity: ClassVar[str] = "beta"
 
         topics: ClassVar[tuple[str, ...]] = ("copulas", "value-at-risk")
 
