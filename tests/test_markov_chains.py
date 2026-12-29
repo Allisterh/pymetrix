@@ -4,7 +4,9 @@ data against counts made by hand and against the chain that drew the data."""
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -300,3 +302,46 @@ def test_homogeneity_by_a_series_and_output():
     assert tm.provenance.nobs > 0 and tm.provenance.method["transitions"] == tm.transitions
     with pytest.raises(SpecificationError, match="homogeneity"):
         transition_matrix(data, "rating", homogeneity="nope")
+
+
+# -- QuantEcon.py, recorded ------------------------------------------------------------------------------------------
+
+QUANTECON = json.loads((Path(__file__).parent / "fixtures" / "reference" / "quantecon_markov.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.reference("tauchen", ref="QuantEcon.py 0.13.1 quantecon.markov.tauchen (recorded, tests/fixtures/reference/quantecon_markov.py)",
+                       what="transition matrix and grid for four AR(1)s, rho from -0.6 to 0.99", tol="1e-14")
+@pytest.mark.reference("rouwenhorst", ref="QuantEcon.py 0.13.1 quantecon.markov.rouwenhorst (recorded, tests/fixtures/reference/quantecon_markov.py)",
+                       what="transition matrix and grid for four AR(1)s, rho from -0.6 to 0.99", tol="1e-14")
+@pytest.mark.parametrize("case", QUANTECON["discretised"], ids=lambda c: f"n{c['n']}-rho{c['rho']}")
+def test_discretisations_match_quantecon(case):
+    mean = case["mu"] / (1 - case["rho"])  # QuantEcon's mu is the intercept; pymetrix's mean the unconditional mean
+    for name, fn in (("tauchen", tauchen), ("rouwenhorst", rouwenhorst)):
+        ours = fn(case["n"], case["rho"], case["sigma"], mean=mean)
+        np.testing.assert_allclose(ours.P, case[name]["P"], rtol=0, atol=1e-14, err_msg=name)
+        np.testing.assert_allclose(ours.values[:, 0], case[name]["grid"], rtol=0, atol=1e-13, err_msg=name)
+
+
+@pytest.mark.parametrize("name", sorted(QUANTECON["chains"]))
+def test_chains_match_quantecon(name):
+    ref = QUANTECON["chains"][name]
+    mc = MarkovChain(ref["P"])
+    index = lambda classes: sorted(sorted(int(s) - 1 for s in c) for c in classes)  # noqa: E731 - states are labelled 1..n
+    assert index(mc.communication_classes()) == ref["communication_classes"]
+    assert index(mc.recurrent_classes()) == ref["recurrent_classes"]
+    assert mc.is_irreducible == ref["is_irreducible"] and mc.is_aperiodic == ref["is_aperiodic"]
+    if ref["period"] is not None:
+        assert mc.period == ref["period"]
+    ours = mc.stationary_distributions().to_numpy().T
+    theirs = np.array(ref["stationary"])
+    order = lambda D: D[np.lexsort(D.T[::-1])]  # noqa: E731 - the same distributions in one order
+    np.testing.assert_allclose(order(ours), order(theirs), rtol=0, atol=1e-14)
+
+
+@pytest.mark.reference("transition_matrix", ref="QuantEcon.py 0.13.1 quantecon.estimate_mc (recorded, tests/fixtures/reference/quantecon_markov.py)",
+                       what="maximum-likelihood transition matrix of a 500-step sequence of three states", tol="1e-15")
+def test_estimated_matrix_matches_quantecon():
+    ref = QUANTECON["estimate_mc"]
+    tm = transition_matrix(ref["sequence"])
+    assert [int(s) for s in tm.states] == ref["states"]
+    np.testing.assert_allclose(tm.probabilities.to_numpy(), ref["P"], rtol=0, atol=1e-15)

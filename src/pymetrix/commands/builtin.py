@@ -190,8 +190,8 @@ class LoadData(Command):
     fiscal_label: Annotated[Literal["end", "start"],
                             Widget("choice", label="Fiscal years named by", show_if=("freq", ("Y-JUN", "Y-MAR", "Y-SEP")),
                                    help="for a time column of plain years (2023): end = the fiscal year ending in it (as "
-                                        "pandas names them), start = the one starting in it (as the IMF's databases name "
-                                        "a year ending by June); labels such as 2022-23 say both years")] = "end"
+                                        "pandas names them), start = the one starting in it (as the IMF's WEO names "
+                                        "India's; check the source's notes); labels such as 2022-23 say both years")] = "end"
     date_order: Annotated[Literal["", "day/month/year", "month/day/year"],
                           Widget("choice", label="Date order",
                                  help="for dates written like 03/04/2024 (3 April or March 4): needed when every date in "
@@ -506,6 +506,7 @@ class DefineEquation(Command):
 _FAMILIES = {"logit": Logit, "probit": Probit, "poisson": Poisson, "cloglog": CLogLog}
 _LIMITED_FAMILIES = ("negative binomial", "negative binomial nb1", "negative binomial nbp", "zero-inflated poisson",
                      "poisson fixed effects", "poisson random effects",
+                     "negative binomial fixed effects", "negative binomial random effects",
                      "ordered logit", "ordered probit", "multinomial logit", "tobit", "ordered cloglog")
 
 
@@ -576,9 +577,10 @@ class FitEquation(Command):
     family: Annotated[Literal["gaussian", "logit", "probit", "poisson", "negative binomial", "negative binomial nb1",
                               "negative binomial nbp", "zero-inflated poisson", "ordered logit", "ordered probit",
                               "multinomial logit", "tobit", "cloglog", "ordered cloglog", "poisson fixed effects",
-                              "poisson random effects"], Widget("choice", show_if=("method", _kind("ml", "bayes")),
+                              "poisson random effects", "negative binomial fixed effects",
+                              "negative binomial random effects"], Widget("choice", show_if=("method", _kind("ml", "bayes")),
                       help="logit, probit, complementary log-log for 0/1 outcomes; poisson, negative binomial, zero-inflated for counts "
-                           "(and Poisson with fixed or random effects on a panel); ordered, "
+                           "(and Poisson or negative binomial with fixed or random effects on a panel); ordered, "
                            "multinomial for choices; tobit if censored")] = "gaussian"
     censor_left: Annotated[str, Widget("text", show_if=("family", ("tobit",)), help="the lower limit (empty: none)")] = "0"
     censor_right: Annotated[str, Widget("text", show_if=("family", ("tobit",)), help="the upper limit (empty: none)")] = ""
@@ -740,6 +742,10 @@ class FitEquation(Command):
             from ..estimation import PanelPoisson
 
             return PanelPoisson(effects=self.family.split()[1])
+        if self.family in ("negative binomial fixed effects", "negative binomial random effects"):
+            from ..estimation import PanelNegativeBinomial
+
+            return PanelNegativeBinomial(effects=self.family.split()[2])
         if self.family.startswith("negative binomial"):  # "negative binomial" is NB2; " nb1" and " nbp" the others
             return NegativeBinomial(form=self.family.removeprefix("negative binomial").strip() or "nb2")
         return {"ordered logit": OrderedLogit, "ordered probit": OrderedProbit,

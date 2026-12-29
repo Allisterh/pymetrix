@@ -720,9 +720,11 @@ differ:
 
 - pymetrix, like pandas, names a fiscal year by the calendar year it **ends** in: `Y-MAR` 2023 is April 2022 to March
   2023. This is the default.
-- The IMF's databases name a fiscal year that ends by June by the year it **starts** in (India's April 2023 to March
-  2024 is 2023 in the WEO), and one that ends later by the year it ends in. For such a file give
-  `fiscal_label="start"`:
+- Other sources name some fiscal years by the year they **start** in, and there is no general rule, even within one
+  source. The IMF's WEO names India's April 2023 to March 2024 as 2023, but Pakistan's and Egypt's July 2022 to June
+  2023 as 2023, and it converts Australia's and New Zealand's to calendar years. The WEO states each country's mapping in
+  its methodology notes (`FY(t/t+1) = CY(t)`: by the start year; `FY(t-1/t) = CY(t)`: by the end year). For data
+  named by the start year, give `fiscal_label="start"`:
 
 ```python
 imf = Dataset.read("weo_india.csv", time="year", freq="Y-MAR", fiscal_label="start")   # 2023 is April 2023 - March 2024
@@ -730,9 +732,13 @@ abs_ = Dataset.read("abs.csv", time="year", freq="Y-JUN")                       
 ```
 
 Read the wrong way, every value lands a year early or late, and nothing else looks wrong: check the source's notes.
+Read through `sdmx://IMF`, the WEO's own statement of each country's rule is used (`fiscal=1`; see *Data from FRED, the
+World Bank and SDMX services*).
 In **File → Load data…**, Fiscal years named by appears for the fiscal frequencies; the choice is kept in the recorded
-call and in the load's notes (`meta.extra["loads"]`). Labels such as `2022-23` at calendar years (`Y`) are refused,
-naming the fiscal frequencies, rather than read as months.
+call and in the load's notes (`meta.extra["loads"]`). Plain years read at a fiscal frequency without it get a note
+too, saying they were named by the year they end in. Labels such as `2022-23` at calendar years (`Y`), or with no
+frequency, are refused, naming the fiscal frequencies, rather than read as months; a label whose years are not
+consecutive (`2022-24`) is refused at its row.
 
 **Data with no dates.** `Dataset.from_frame(df, start="1990Q1", freq="Q")` dates a frame that has no time column (row
 numbers, or a plain integer index, which is dropped) one period per row from 1990Q1, as R's `ts(x, start = c(1990,
@@ -1561,6 +1567,7 @@ Dataset.read("fred://GDPC1?start=1990Q1&end=2019Q4")               # the periods
 Dataset.read("worldbank://NY.GDP.MKTP.CD?country=WSM;TON;FJI&date=2000:2023")   # a panel by country
 Dataset.read("sdmx://ECB/EXR/M.USD+GBP.EUR.SP00.A?startPeriod=2015-01")
 Dataset.read("sdmx://IMF/IMF.STA,CPI/USA+WSM.CPI.CP01.IX.M?entity=COUNTRY")      # a panel by a dimension
+Dataset.read("sdmx://IMF/IMF.RES,WEO/IND.NGDP.A?fiscal=1")         # India's GDP on its April-March years (Y-MAR)
 register_sdmx_provider("MYCB", "https://data.mycb.org/sdmx/data/{flow}/{key}")  # your own warehouse
 Dataset.read("statcan://v62305752,v41690914?start=2000-01")       # Statistics Canada vectors (one frequency a read)
 Dataset.read("boc://V39079,FXUSDCAD?start=2024-01-01")             # the Bank of Canada's Valet series
@@ -1591,6 +1598,20 @@ vintage. The connectors use only the standard library and the providers' public 
 services (`pymetrix.ext.connectors`, a bundled reference plugin; Statistics Canada's Web Data Service and the Bank of
 Canada's Valet in `pymetrix.ext.canada`, neither needing a key: a StatCan vector is labelled with its title, unit and
 scale and dated by its latest release, a Valet series by the Bank's label and unit).
+
+**Fiscal years in the IMF's WEO.** The World Economic Outlook publishes some countries' annual data in fiscal years
+under calendar-year labels, and it states each one: on each country and indicator, the months of the year
+(`START_END_MONTHS_OF_REPORTING_YEAR`, "April/March") and, in the methodology notes, the calendar year a fiscal year is
+published under. `FY(t/t+1) = CY(t)` means it is named by the year it starts (India: 2023 is April 2023 to March 2024);
+`FY(t-1/t) = CY(t)` means by the year it ends (Pakistan and Egypt: 2023 is July 2022 to June 2023). `sdmx://` keeps
+these in each series' `extra["fiscal_year"]` (`months`, `freq`, `named_by`) and says what the periods mean in its
+`description`. The periods stay as published, so a read gives what it gave before. Add `fiscal=1` (in the address, as
+`fiscal=True` to `Dataset.read`, or in Get data's options) to put the annual series on their fiscal-year frequency,
+labelled as pandas labels fiscal years, by the year they end: India's published 2023 becomes `Y-MAR` 2024, and
+Pakistan's 2023 stays `Y-JUN` 2023. A dataset has one frequency, so series with different fiscal years (India's and
+Pakistan's, or India's and a calendar-year country's) are refused with `fiscal=1`, naming each group: read them
+separately. A series whose notes give the months but not the mapping is described, and refused with `fiscal=1`.
+The Fiscal Monitor (`IMF.FAD,FM`) states no fiscal years.
 
 The **Pacific Data Hub** (the Pacific Community's .Stat service, `sdmx://SPC/...`, also `PDH`) is an SDMX provider
 like the others: national accounts, prices, trade and more for the Pacific Island countries, its dataflows searchable
@@ -5041,6 +5062,7 @@ Equation("visits ~ age + income", family=NegativeBinomial()).fit(data, method=ML
 Equation("visits ~ age", family=NegativeBinomial(form="nbp")).fit(data, method=ML())       # variance mu + alpha mu^P
 Equation("visits ~ age", family=ZeroInflatedPoisson(inflate="age")).fit(data, method=ML())  # extra zeros
 Equation("visits ~ age + income", family=PanelPoisson(effects="fixed")).fit(panel, method=ML())  # a person effect
+Equation("visits ~ age + income", family=PanelNegativeBinomial()).fit(panel, method=ML())  # on the dispersion
 Equation("rating ~ x1 + x2", family=OrderedProbit()).fit(data, method=ML())                 # cut points, no constant
 Equation("rating ~ x1 + x2", family=OrderedCLogLog()).fit(data, method=ML())                # extreme-value errors
 Equation("inlf ~ educ + kidslt6", family=CLogLog()).fit(mroz, method=ML())                  # complementary log-log
@@ -5051,24 +5073,31 @@ tob.marginal_effects(); tob.marginal_effects(at="mean")
 ```
 
 The likelihoods are pymetrix's own (checked against statsmodels, and against Wooldridge's Mroz examples for Tobit
-and Heckman). Parameters with a range are reported on their own scale: the negative binomial's alpha, Tobit's
-sigma, the ordered cut points, Heckman's rho and sigma. The negative binomial's `form` sets how its variance grows
-with the mean: `"nb2"` (the default) mu + alpha mu^2, `"nb1"` mu (1 + alpha), and `"nbp"` mu + alpha mu^P with P
-estimated too (Greene 2008's NEGBIN P, which nests the other two). `PanelPoisson` takes counts on a panel with an
-effect for each entity that multiplies the mean: `effects="fixed"` conditions the effects out (Hausman, Hall and
-Griliches 1984: an entity's counts given their total are multinomial), so the slopes stay consistent when the
-effects are correlated with the regressors, but there is no constant, a regressor that does not vary within an
-entity cannot be estimated, and entities with one observation or only zeros add nothing; `effects="random"` draws
-them from a gamma with mean 1 and variance alpha, independent of the regressors (alpha = 0 is the pooled Poisson).
-`exposure="months"` makes the mean proportional to a variable (its log enters with coefficient 1, as Stata's
-`exposure()`). With `cov="white"` the scores are summed by entity, so the standard errors are clustered by it. A
-fixed-effects fit has no predictions or marginal effects (they need the effects; exp(b) - 1 is the proportional
-change in E[y]). Both reproduce Stata's xtpoisson manual in the replication gallery. `predict` gives E[y], or each outcome's probability for
-ordered and multinomial models. Marginal effects are the change in E[y] or in the probabilities for a unit change
-in each regressor (0 to 1 for a dummy), averaged over the sample or at the means, with delta-method standard
-errors; logit, probit and Poisson fits have them too, and the result window shows them. In the app: the family
-choice under ML in **Estimate → Equation…** (the negative binomial as NB2, NB1 or NBP; the Poisson with fixed or
-random effects on a panel, without an exposure), and Heckman among the methods.
+and Heckman). Parameters with a range are reported on their own scale: the negative binomial's alpha, Tobit's sigma,
+the ordered cut points, Heckman's rho and sigma. The negative binomial's `form` sets how its variance grows with the
+mean: `"nb2"` (the default) mu + alpha mu^2, `"nb1"` mu (1 + alpha), and `"nbp"` mu + alpha mu^P with P estimated
+too (Greene 2008's NEGBIN P, which nests the other two). `PanelPoisson` takes counts on a panel with an effect for
+each entity that multiplies the mean: `effects="fixed"` conditions the effects out (Hausman, Hall and Griliches
+1984: an entity's counts given their total are multinomial), so the slopes stay consistent when the effects are
+correlated with the regressors, but there is no constant, a regressor that does not vary within an entity cannot be
+estimated, and entities with one observation or only zeros add nothing; `effects="random"` draws them from a gamma
+with mean 1 and variance alpha, independent of the regressors (alpha = 0 is the pooled Poisson). `exposure="months"`
+makes the mean proportional to a variable (its log enters with coefficient 1, as Stata's `exposure()`). With
+`cov="white"` the scores are summed by entity, so the standard errors are clustered by it. A fixed-effects fit has
+no predictions or marginal effects (they need the effects; exp(b) - 1 is the proportional change in E[y]). Both
+reproduce Stata's xtpoisson manual in the replication gallery. `PanelNegativeBinomial` is Hausman, Hall and
+Griliches's negative binomial on a panel (Stata's xtnbreg): the entity's effect is on the dispersion, not the mean
+(given it, Var(y) / E[y] = 1 + delta_i), left free and conditioned out with `effects="fixed"`, or with
+`effects="random"` (the default) drawn so that 1 / (1 + delta_i) is Beta(r, s). Its fixed-effects model is not a
+fixed-effects model in the usual sense: the constant and regressors that do not vary within an entity can still be
+estimated, and an effect on the mean that is correlated with the regressors is not removed (Allison and Waterman
+2002); use `PanelPoisson(effects="fixed")` for that. It takes `exposure=` too, and reproduces Stata's xtnbreg manual
+in the gallery. `predict` gives E[y], or each outcome's probability for ordered and multinomial models. Marginal
+effects are the change in E[y] or in the probabilities for a unit change in each regressor (0 to 1 for a dummy),
+averaged over the sample or at the means, with delta-method standard errors; logit, probit and Poisson fits have
+them too, and the result window shows them. In the app: the family choice under ML in **Estimate → Equation…** (the
+negative binomial as NB2, NB1 or NBP; the Poisson with fixed or random effects on a panel, and the panel negative
+binomial, without an exposure), and Heckman among the methods.
 
 Margins, as Stata's `margins` (**Estimate → After estimation → Margins…**, also for linear equations):
 

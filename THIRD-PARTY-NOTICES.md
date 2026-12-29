@@ -163,6 +163,10 @@ These are in `tests/` only; they are not part of the `pymetrix` sdist or wheel.
 - **Values recorded from QuantEcon.py** (`tests/fixtures/reference/quantecon_inequality.json`): the output of
   QuantEcon.py 0.13.1 (BSD-3-Clause; Copyright © QuantEcon) for samples and matrices written by pymetrix, made by
   `quantecon_inequality.py` beside it, to check pymetrix's own implementation; no QuantEcon code is copied.
+- **Values recorded from QuantEcon.py** (`tests/fixtures/reference/quantecon_markov.json`): the output of
+  QuantEcon.py 0.13.1 (BSD-3-Clause; Copyright © QuantEcon) for Markov-chain inputs written by pymetrix, made by
+  `quantecon_markov.py` beside it, to check pymetrix's own implementation; no QuantEcon code is copied. The finite
+  Markov chains lecture's example matrices are reused as inputs.
 - **Recorded data-connector responses** (`tests/fixtures/connectors/`, including `search/`): short responses
   recorded from each provider's public interface so that the connector tests need no network, each attributed here
   to its source. Federal Reserve Bank of St. Louis, FRED (`fred_*`; the series GDPC1, from the US Bureau of Economic

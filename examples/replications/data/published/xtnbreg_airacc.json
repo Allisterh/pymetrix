@@ -1,0 +1,31 @@
+{
+  "paper": "StataCorp, Stata Longitudinal-Data/Panel-Data Reference Manual, Release 19, xtnbreg (Fixed-effects, random-effects, and population-averaged negative binomial models), Example 1, pp. 6-8; the models are Hausman, J. A., Hall, B. H. and Griliches, Z. (1984), Econometric models for count data with an application to the patents-R&D relationship, Econometrica 52(4), 909-938",
+  "where": "Stata's printed output (program output, transcribed from the manual's text): injury incidents at 20 airlines in each of 4 years (Stata's fictional data) on whether the airline was in a safety training programme, passenger miles as the exposure; incidence-rate ratios (exp of the coefficients) with their standard errors (exp(b) times the coefficient's)",
+  "random": {
+    "command": "xtnbreg i_cnt inprog, exposure(pmiles) irr",
+    "observations": "80",
+    "groups": "20",
+    "loglike": "-265.38202",
+    "wald": "2.04",
+    "irr": {"inprog": ".911673", "_cons": ".0367524"},
+    "irr_se": {"inprog": ".0590277", "_cons": ".0407032"},
+    "ln_r": "4.794991",
+    "ln_r_se": ".951781",
+    "ln_s": "3.268052",
+    "ln_s_se": ".4709033",
+    "r": "120.9033",
+    "r_se": "115.0735",
+    "s": "26.26013",
+    "s_se": "12.36598",
+    "not_compared": "The likelihood ratio test against the pooled negative binomial with constant dispersion (chibar2 19.03; the pooled log likelihood -293.57997), which needs an exposure in pymetrix's NegativeBinomial, which it does not take"
+  },
+  "fixed": {
+    "command": "xtnbreg i_cnt inprog, exposure(pmiles) irr fe",
+    "observations": "80",
+    "groups": "20",
+    "loglike": "-174.25143",
+    "wald": "2.11",
+    "irr": {"inprog": ".9062669", "_cons": ".0329025"},
+    "irr_se": {"inprog": ".0613917", "_cons": ".0331262"}
+  }
+}

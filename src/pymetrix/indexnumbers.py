@@ -671,15 +671,15 @@ class _Volumes:
 
 def _year_of(vol: _Volumes, reference: Any) -> int:
     """The year ``reference`` names: a year's number (with ``year_start``, the calendar year it ends in), ``"2020/21"``
-    (a year starting in one calendar year and ending in the next), or any period within it (``"2020Q2"``)."""
+    or ``"2020-21"`` (a year starting in one calendar year and ending in the next), or any period within it (``"2020Q2"``)."""
     if isinstance(reference, (int, np.integer)) and not isinstance(reference, bool):
         return int(reference)
     if isinstance(reference, float) and reference.is_integer():
         return int(reference)
     text = str(reference).strip()
-    from .data.dataset import fiscal_year_label
+    from .data.dataset import fiscal_year_label, is_month_text
 
-    pair = fiscal_year_label(text) if "/" in text else None  # "2020-12" is a month: only "2020/21" names a year
+    pair = None if is_month_text(text) else fiscal_year_label(text)  # "2020-12" is a month; "2020-21" names a year
     if pair is not None:
         first, end = pair
         if end != first + 1:
