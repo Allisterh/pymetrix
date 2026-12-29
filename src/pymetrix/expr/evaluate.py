@@ -57,7 +57,7 @@ def _choice(fn: str, values: list[Any]) -> Any:
     cond = np.asarray(c, dtype=float)
     return _keep(np.where(np.isnan(cond), np.nan, np.where(cond != 0, a, b)), c, a, b)
 
-_COMPARE = {"<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal, "==": np.equal, "!=": np.not_equal}
+_COMPARE: dict[str, Callable[[Any, Any], Any]] = {"<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal, "==": np.equal, "!=": np.not_equal}
 
 
 def _truth(result: Any, *operands: Any) -> Any:
