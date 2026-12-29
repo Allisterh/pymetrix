@@ -446,6 +446,7 @@
 
 ### Changed
 
+- The mixed-frequency plugin's comparison with statsmodels' `DynamicFactorMQ` (about 100 s) is marked slow, so it runs in the nightly and release test runs and not in every one; the plugin's test folder now skips its slow tests also when it is run on its own.
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
   imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the
