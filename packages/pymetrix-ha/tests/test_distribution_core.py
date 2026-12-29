@@ -1,7 +1,6 @@
-"""The Lorenz curve and Gini coefficient of a steady-state distribution: core pymetrix's (``pymetrix.inequality``),
-equal to the plugin's own computation, which an older core (without the module) still uses."""
-
-import builtins
+"""The Lorenz curve and Gini coefficient of a steady-state distribution: the plugin computes them itself
+(``pymetrix.inequality`` is not among the extension API's stable modules), and they equal core pymetrix's where it
+has them, and the Gini of every pair of households."""
 
 import numpy as np
 import pytest
@@ -17,27 +16,19 @@ def _distribution():
     return wealth, mass / mass.sum()
 
 
-def test_core_and_own_computation_agree():
+def test_the_gini_is_the_mean_difference_over_pairs():
     wealth, mass = _distribution()
-    F, L = distribution.lorenz(wealth, mass)
-    F0, L0 = distribution._lorenz(wealth, mass)
-    np.testing.assert_allclose(F, F0, atol=1e-14)
-    np.testing.assert_allclose(L, L0, atol=1e-14)
     v, m = wealth.ravel(), mass.ravel()
     by_pairs = (m[:, None] * m[None, :] * np.abs(v[:, None] - v[None, :])).sum() / (2 * (m @ v))
     assert distribution.gini(wealth, mass) == pytest.approx(by_pairs, abs=1e-12)
 
 
-def test_an_older_core_uses_the_plugins_own(monkeypatch):
+def test_the_plugin_and_core_agree():
+    inequality = pytest.importorskip("pymetrix.inequality")  # core pymetrix after 0.1.0a31
     wealth, mass = _distribution()
-    with_core = distribution.gini(wealth, mass), distribution.lorenz(wealth, mass)
-    real = builtins.__import__
-
-    def without_inequality(name, *args, **kwargs):
-        if name == "pymetrix.inequality":
-            raise ImportError("no module named pymetrix.inequality")
-        return real(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, "__import__", without_inequality)
-    assert distribution.gini(wealth, mass) == pytest.approx(with_core[0], abs=1e-14)
-    np.testing.assert_allclose(distribution.lorenz(wealth, mass)[1], with_core[1][1], atol=1e-14)
+    v, m = wealth.ravel(), mass.ravel()
+    F, L = distribution.lorenz(wealth, mass)
+    F0, L0 = inequality.lorenz_points(v, weights=m)
+    np.testing.assert_allclose(F, F0, atol=1e-14)
+    np.testing.assert_allclose(L, L0, atol=1e-14)
+    assert distribution.gini(wealth, mass) == pytest.approx(inequality.gini_index(v, weights=m), abs=1e-14)
