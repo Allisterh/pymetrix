@@ -467,6 +467,7 @@
   every day they look at, are about 1.3 times faster (a bridge backtest over 2019-24: 19.5 to 15.0 s).
 - Nowcast backtests work out each dataset's release days once per run instead of on every day, and `as_of` hides unreleased values for all series in one step. The data as known on each day, and so the backtest's scores and paths, are unchanged; the bridge backtest example runs in 16.8 s instead of 19.5 s.
 - Posterior forecasts no longer rebuild the record of the data read (fingerprint, release dates, tunes) at every draw: each draw keeps only its numbers, and the forecast's own result keeps the record as before. The draws and the result's provenance are unchanged; a 400-draw posterior forecast of an AR(1) model takes 2.4 s instead of 3.3 s.
+- The time-varying state-space filter behind state-space temporal disaggregation and the mixed-frequency models makes its rank-one updates without `np.outer`, in place: the same products, so the same likelihoods and estimates; the annual-target dynamic factor model's example fit takes 11.5 s instead of 14.6 s.
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
   imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the
