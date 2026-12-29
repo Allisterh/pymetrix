@@ -505,6 +505,7 @@ class DefineEquation(Command):
 
 _FAMILIES = {"logit": Logit, "probit": Probit, "poisson": Poisson, "cloglog": CLogLog}
 _LIMITED_FAMILIES = ("negative binomial", "negative binomial nb1", "negative binomial nbp", "zero-inflated poisson",
+                     "poisson fixed effects", "poisson random effects",
                      "ordered logit", "ordered probit", "multinomial logit", "tobit", "ordered cloglog")
 
 
@@ -574,8 +575,10 @@ class FitEquation(Command):
     method: Annotated[str, Widget("extension", source="methods", help="estimation methods whose libraries are installed")] = "OLS"
     family: Annotated[Literal["gaussian", "logit", "probit", "poisson", "negative binomial", "negative binomial nb1",
                               "negative binomial nbp", "zero-inflated poisson", "ordered logit", "ordered probit",
-                              "multinomial logit", "tobit", "cloglog", "ordered cloglog"], Widget("choice", show_if=("method", _kind("ml", "bayes")),
-                      help="logit, probit, complementary log-log for 0/1 outcomes; poisson, negative binomial, zero-inflated for counts; ordered, "
+                              "multinomial logit", "tobit", "cloglog", "ordered cloglog", "poisson fixed effects",
+                              "poisson random effects"], Widget("choice", show_if=("method", _kind("ml", "bayes")),
+                      help="logit, probit, complementary log-log for 0/1 outcomes; poisson, negative binomial, zero-inflated for counts "
+                           "(and Poisson with fixed or random effects on a panel); ordered, "
                            "multinomial for choices; tobit if censored")] = "gaussian"
     censor_left: Annotated[str, Widget("text", show_if=("family", ("tobit",)), help="the lower limit (empty: none)")] = "0"
     censor_right: Annotated[str, Widget("text", show_if=("family", ("tobit",)), help="the upper limit (empty: none)")] = ""
@@ -731,6 +734,10 @@ class FitEquation(Command):
                     raise SpecificationError(f"the Tobit limit {text!r} is not a number") from None
 
             return Tobit(left=limit(self.censor_left), right=limit(self.censor_right))
+        if self.family in ("poisson fixed effects", "poisson random effects"):
+            from ..estimation import PanelPoisson
+
+            return PanelPoisson(effects=self.family.split()[1])
         if self.family.startswith("negative binomial"):  # "negative binomial" is NB2; " nb1" and " nbp" the others
             return NegativeBinomial(form=self.family.removeprefix("negative binomial").strip() or "nb2")
         return {"ordered logit": OrderedLogit, "ordered probit": OrderedProbit,

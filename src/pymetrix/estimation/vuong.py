@@ -30,6 +30,9 @@ def observation_loglike(fit: Any) -> pd.Series:
     extra = getattr(fit, "extra", None) or {}
     if getattr(fit, "weights", None) is not None:
         raise SpecificationError("the Vuong test compares unweighted fits: each observation's log likelihood counts once")
+    if "limited" in extra and "groups" in extra["limited"]:
+        raise SpecificationError("the Vuong test needs independent observations: a panel Poisson's are not (an entity's "
+                                 "counts share its effect)")
     if "limited" in extra:
         model, theta, _ = limited._rebuild(fit)
         return pd.Series(model.loglike(theta), index=fit.resid.index, name="loglike")
