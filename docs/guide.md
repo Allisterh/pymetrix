@@ -4397,6 +4397,23 @@ choosing the penalty by 10-fold cross-validation in each, as Byrne, Goodhead, Mc
 `scale_outcome=True` penalises as R's glmnet does. In the app: **Estimate → After estimation → Shapley R-squared…** and **Estimate →
 Model selection → Selection stability…**, also in a fitted equation's Next menu.
 
+## Inequality and mobility
+
+```python
+ineq = inequality(survey, "income", weights="weight")       # Gini, Theil T and L, Atkinson, top shares, P90/P10...
+ineq.summary(); ineq.lorenz(11)                              # with bootstrap standard errors; the Lorenz curve
+inequality(survey, "income", weights="weight", cluster="psu", strata="region", epsilon=[0.5, 1, 2, 3])
+mob = mobility(families, "parent_income", "child_income", weights="weight")
+mob.summary(); mob.matrix                                    # rank-rank slope, quintile matrix and its indices
+mobility_indices(transition_matrix(workers, "status"))       # Shorrocks' trace index and others, of any matrix
+gini_index(x, w); top_share(x, w, top=0.01)                  # the measures on arrays (pymetrix.inequality)
+```
+
+Every measure is weighted, a weight counting as that many units. Standard errors resample the units, or the survey's
+clusters (within strata, Rao and Wu's rescaled bootstrap), `draws` times from `seed`. `mobility` ranks each unit in
+both outcomes, regresses the destination's rank on the origin's and summarises the matrix of moves between quantile
+groups. In the app: **Data → Statistics → Inequality…** and **Mobility…**.
+
 ## Markov chains: discretised processes and transition matrices
 
 ```python

@@ -73,7 +73,7 @@ _GROUPS = {
              "QNARevisions",  # the official-statistics plugin's (pymetrix-official-stats)
              "BootstrapResult"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
     "table": ("Table", "DataFrame", "ndarray", "Matrix", "PivotTable", "ReleaseCalendar", "KMeansClusters", "KMeansChoice", "LearnerTuning", "StationarityTable",
-              "CycleDating", "ShapleyR2", "SelectionStability", "RoundingDiagnostics", "FittedTransitionMatrix",
+              "CycleDating", "ShapleyR2", "SelectionStability", "RoundingDiagnostics", "FittedTransitionMatrix", "FittedInequality", "FittedMobility",
               "Classification", "WeightSet", "QualityAdjustment", "QNARound",  # the official-statistics plugin's (pymetrix-official-stats)
               "DocumentTermMatrix", "Dictionary", "TopicComparison"),  # the text plugin's (pymetrix-text)
 }

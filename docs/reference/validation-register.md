@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-650 checks of 313 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
+654 checks of 316 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -273,6 +273,8 @@ Each row is one test that checks an estimator or function against something outs
 | `indicator_overlap` | none | a metadata check (which series were built from which), not an estimator: nothing to compare |  |  |  |
 | `indirect_inference` | closed form (GBM) | estimates | 0.02 | `tests/test_simulation_estimators.py::test_gbm_by_indirect_inference_is_the_closed_form` |  |
 | `indirect_inference` | statsmodels ARIMA maximum likelihood | MA(1) estimates | 1.5 s.e. | `tests/test_simulation_estimators.py::test_ma1_by_indirect_inference_and_emm_near_ml` |  |
+| `inequality` | Monte Carlo: the spread of the estimates over independent samples | bootstrap standard errors of the Gini, Theil T and the top 10% share within 25% of the Monte Carlo standard deviation | 25% | `tests/test_inequality.py::test_bootstrap_standard_errors_match_the_sampling_spread` |  |
+| `inequality` | closed forms and hand formulas | Gini of 1..5 by the mean absolute difference; lognormal Gini 2 Phi(s / sqrt 2) - 1, Theil T = L = s^2 / 2, Atkinson 1 - exp(-e s^2 / 2); Pareto top shares p^(1 - 1/a); uniform Gini 1/3 | 1e-12 (by hand); 1% (large samples) | `tests/test_inequality.py::test_measures_by_hand_and_in_closed_form` |  |
 | `interactive_fe` | hand loops of the bias formula | bias-corrected coefficients | 1e-10 | `tests/test_interactive_fe.py::test_bias_correction_against_the_formula_with_loops` |  |
 | `interactive_fe` | recovery from simulation | coefficients | a few standard errors | `tests/test_interactive_fe.py::test_recovers_beta_where_two_way_fixed_effects_fail` |  |
 | `intervention` | hand recursion | the intervention series | 1e-15 | `tests/test_gets_interventions.py::test_the_decaying_pulse_is_the_hand_recursion` |  |
@@ -337,6 +339,8 @@ Each row is one test that checks an estimator or function against something outs
 | `MixedFrequencyBVAR` | closed form (the conditional normal) | mean and covariance of the draws | 0.15 | `tests/test_mfbvar.py::test_the_simulation_smoother_draws_the_conditional_normal` |  |
 | `ML` | statsmodels GenericLikelihoodModel | coefficients and standard errors of explicit-form likelihoods | 1e-6 (s.e. 1e-5) | `tests/test_ml_explicit.py::test_nonlinear_indexes_against_statsmodels` |  |
 | `ML` | statsmodels Logit, Probit, Poisson | coefficients, standard errors, log likelihood | 1e-6 | `tests/test_single_equation.py::test_ml_matches_statsmodels` |  |
+| `mobility` | closed forms | rank-rank slope of a bivariate normal: Spearman's correlation (6 / pi) asin(rho / 2); 1 for identical outcomes, with no movement between quintiles; near 0 and the trace index near 1 when independent | 0.01 | `tests/test_inequality.py::test_mobility_rank_rank_slope` |  |
+| `mobility_indices` | closed forms (Shorrocks 1978) | no movement: every index 0; independence (equal rows): trace and determinant indices 1; two states: trace index p + q, determinant index p + q, eigenvalue index p + q | 1e-12 | `tests/test_inequality.py::test_mobility_indices_in_closed_form` |  |
 | `Model` | hand calculation with the same seed | correlated weighted errors, rho s1 s2 / sqrt(w1 w2) | 1e-10 | `tests/test_numerical_leftovers.py::test_correlated_weighted_equations_covariance_in_target_units` |  |
 | `Model` | hand calculation with the same seed | weighted bootstrap errors | 1e-10 | `tests/test_numerical_leftovers.py::test_weighted_bootstrap_resamples_standardised_residuals` |  |
 | `Model` | hand calculation with the same seed | a weighted equation's simulated errors, s / sqrt(w_t) | 1e-10 | `tests/test_numerical_leftovers.py::test_weighted_equation_draws_errors_with_each_periods_own_sd` |  |

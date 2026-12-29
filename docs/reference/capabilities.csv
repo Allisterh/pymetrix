@@ -129,6 +129,7 @@ Single equations & tests,Equation,class,pymetrix,yes
 Single equations & tests,EstimateOf,class,pymetrix,
 Single equations & tests,ForecastAt,class,pymetrix,
 Single equations & tests,gets,function,pymetrix,yes
+Single equations & tests,inequality,function,pymetrix,
 Single equations & tests,isat,function,pymetrix,yes
 Single equations & tests,j_test,function,pymetrix,yes
 Single equations & tests,JarqueBera,class,tests registry (pymetrix),
@@ -137,6 +138,8 @@ Single equations & tests,kernel_regression,function,pymetrix,yes
 Single equations & tests,LjungBox,class,tests registry (pymetrix),
 Single equations & tests,LongRunEffect,class,pymetrix,
 Single equations & tests,ML,class,pymetrix,yes
+Single equations & tests,mobility,function,pymetrix,
+Single equations & tests,mobility_indices,function,pymetrix,
 Single equations & tests,MonteCarlo,class,pymetrix,
 Single equations & tests,MultiplicativeHeteroskedasticity,class,pymetrix,yes
 Single equations & tests,NeuralNetwork (test),class,tests registry (pymetrix),
@@ -170,6 +173,8 @@ Single equations & tests,FitRolling,dialog,Estimate → Rolling or recursive…,
 Single equations & tests,GeneralToSpecific,dialog,Estimate → General to specific (GETS)…,
 Single equations & tests,Hausman,dialog,Test → Hausman (compare two fits)…,
 Single equations & tests,LassoStability,dialog,Estimate → Selection stability…,
+Single equations & tests,MeasureInequality,dialog,Data → Inequality…,
+Single equations & tests,MeasureMobility,dialog,Data → Mobility…,
 Single equations & tests,NonNestedTest,dialog,"Test → Non-nested tests (J, Cox)…",
 Single equations & tests,OmittedVariablesTest,dialog,Test → Omitted variables (add regressors)…,
 Single equations & tests,QuantileProcessPlot,dialog,Estimate → Quantile process…,
