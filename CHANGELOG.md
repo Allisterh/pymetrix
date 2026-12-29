@@ -446,6 +446,7 @@
 
 ### Changed
 
+- Regressions with ARMA errors run the errors' Kalman filter only until its variance reaches the steady state, then the ARMA inversion by `lfilter`: the predictions agree with the full Kalman filter to rounding (3e-13), and fits whose MA roots are well inside the unit circle are 2.4 to 4 times faster. A fit whose MA root sits on the invertibility boundary keeps the Kalman filter throughout, but its optimum, which rounding alone moves (log likelihood by about 2e-7), can move by as much.
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
