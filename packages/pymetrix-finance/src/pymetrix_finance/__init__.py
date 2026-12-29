@@ -12,6 +12,9 @@ also importable from ``pymetrix`` when this package is installed.
 from __future__ import annotations
 
 from ._version import __version__
+
+# the tier of this plugin's public names that state none of their own: every finance row of docs/features.md
+__maturity__ = "beta"
 from pymetrix.extension import PluginInfo
 
 PLUGIN = PluginInfo(

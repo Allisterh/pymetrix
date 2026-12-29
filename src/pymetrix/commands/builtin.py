@@ -698,8 +698,10 @@ class FitEquation(Command):
 
         entry = registry("methods").get(self.method)
         _, kw = parse_options(self.method_settings)
-        if isinstance(kw.get("start"), str):  # NLS starting values typed as "b0=0.5, b1=0.1"
-            kw["start"] = {k: float(v) for k, v in parse_options(kw["start"])[1].items()} or None
+        if "start" in kw and "start_params" not in kw:  # the starting values' name in steps saved before P1
+            kw["start_params"] = kw.pop("start")
+        if isinstance(kw.get("start_params"), str):  # NLS starting values typed as "b0=0.5, b1=0.1"
+            kw["start_params"] = {k: float(v) for k, v in parse_options(kw["start_params"])[1].items()} or None
         main: dict[str, Any] = {"endog": _names(self.endog), "instruments": _names(self.instruments),
                                 "cov": Cluster(*_names(self.cluster)) if self.cov == "cluster" else self.cov}
         if self.hac_lags is not None:  # empty: the method's automatic lag; 0 is a choice (no autocovariances)

@@ -34,6 +34,7 @@ from pymetrix.extension import api
 from pymetrix.errors import SpecificationError
 from pymetrix.output import Table
 from pymetrix import ModelError
+from ._beta import maturity
 
 __all__ = ["OSRResult", "OptimalPolicy", "optimal_policy", "osr"]
 
@@ -161,6 +162,7 @@ def _discretion(lin: Any, drop: int, W: np.ndarray, beta: float, tol: float = 1e
     raise ModelError(f"the discretionary equilibrium did not converge in {max_iter} iterations")
 
 
+@maturity("experimental")
 @api("pymetrix:optimal_policy")
 def optimal_policy(obj: Any, instrument: str, loss: Mapping[str, float], kind: str = "commitment", beta: float = 0.99,
                    rule: str | None = None) -> OptimalPolicy:
@@ -223,6 +225,7 @@ def _rule_loss(obj: Any, values: Mapping[str, float], loss: Mapping[str, float])
     return float(sum(w * m.covariance.loc[v, v] for v, w in loss.items()))
 
 
+@maturity("experimental")
 @api("pymetrix:osr")
 def osr(obj: Any, params: Sequence[str], loss: Mapping[str, float], bounds: Mapping[str, tuple[float, float]] | None = None,
         start: Mapping[str, float] | None = None) -> OSRResult:

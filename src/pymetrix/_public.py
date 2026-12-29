@@ -28,6 +28,7 @@ USER_MODULES = (
     "pymetrix.report",  # reports and their templates
     "pymetrix.testing",  # checks for courses, case studies and plugins
     "pymetrix.exercises",  # exercise packs
+    "pymetrix.io",  # reading and writing files and data stores, and reading part of a large Parquet file
 )
 
 PUBLIC_MODULES = (*STABLE, *USER_MODULES)

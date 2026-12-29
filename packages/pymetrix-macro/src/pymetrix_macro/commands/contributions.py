@@ -38,6 +38,7 @@ class DataContributions(Command):
     values are all "infl" and all "rate", and output, observed through its growth, leans almost entirely on
     "growth". The other series share the work only when the measurement equations have errors.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "state-space")
 

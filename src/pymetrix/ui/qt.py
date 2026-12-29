@@ -3359,6 +3359,26 @@ def _matrix_button(tabs: Any, matrix_menu: Any) -> Any:
     return button
 
 
+_EXPERIMENTAL_MARK: list[Any] = []
+
+
+def experimental_mark() -> Any:
+    """The amber dot beside an experimental command in the menus (drawn once, so it needs no icon file)."""
+    if not _EXPERIMENTAL_MARK:
+        from PySide6.QtCore import Qt as QtCore
+        from PySide6.QtGui import QIcon, QPainter, QPixmap
+
+        pixmap = QPixmap(16, 16)
+        pixmap.fill(QtCore.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QtCore.PenStyle.NoPen)
+        painter.setBrush(theme.colour("warning"))
+        painter.drawEllipse(4, 4, 8, 8)
+        painter.end()
+        _EXPERIMENTAL_MARK.append(QIcon(pixmap))
+    return _EXPERIMENTAL_MARK[0]
+
 def main_window(session: Session) -> Any:
     """Objects and Script are dock panels; each object opens in its own titled window."""
     Qt = _qt()
@@ -5544,8 +5564,22 @@ def main_window(session: Session) -> Any:
     window.open_preferences = open_preferences
     window.follow_focus = follow_focus
 
+    from .._maturity import tier_of
+
+    def mark_experimental(action: Any) -> None:
+        """An experimental command's menu item: in italics, with an amber mark and a tooltip saying what it means."""
+        from ..wording import EXPERIMENTAL_MENU_NOTE
+
+        font = action.font()
+        font.setItalic(True)
+        action.setFont(font)
+        action.setIcon(experimental_mark())
+        action.setToolTip(EXPERIMENTAL_MENU_NOTE)
+        action.setStatusTip(EXPERIMENTAL_MENU_NOTE)
+
     def fill(menu: Any, entries: list[Any]) -> None:
         """A menu's commands as laid out (pymetrix.commands.menus): grouped, with separators and submenus."""
+        menu.setToolTipsVisible(True)  # an experimental command's tooltip says what the mark means
         for entry in entries:
             if entry.kind == "separator":
                 menu.addSeparator()
@@ -5574,6 +5608,8 @@ def main_window(session: Session) -> Any:
                 set_search_terms(action, entry.terms)
             elif entry.kind == "command":
                 action = menu.addAction(entry.label)
+                if tier_of(entry.info.cls) == "experimental":
+                    mark_experimental(action)
                 action.triggered.connect(lambda _=False, c=entry.info.cls: run_dialog(c))
                 set_search_terms(action, entry.terms)
 
