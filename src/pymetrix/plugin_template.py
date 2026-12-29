@@ -142,6 +142,10 @@ from pymetrix.extension import PluginInfo
 
 from ._version import __version__
 
+# the tier of the plugin's public names that state none of their own (pymetrix's docs/features.md defines them): a new
+# plugin's work is experimental until its numbers are checked; a function or class can state its own
+__maturity__ = "experimental"
+
 PLUGIN = PluginInfo(name="{dist}", version=__version__, license="BSD-3-Clause", maintainer="{author}",
                     description="{description}")
 
@@ -304,15 +308,14 @@ def test_the_description_against_numpy():
 
 
 def test_the_dialog_records_the_call():
-    from pymetrix.commands import Session
-    from pymetrix.commands.registry import COMMANDS
-    from pymetrix.views import sections
+    from pymetrix.commands import COMMANDS, Session
+    from pymetrix.extension import view_sections
 
     s = Session()
     s.objects["data"] = Dataset.example("sample_macro")
     s.run(COMMANDS["Describe"].cls("c"))
     assert s.history[-1].code == "described = describe(data, 'c')"
-    assert [t for t, _ in sections(s.objects["described"])][0] == "Summary"
+    assert [t for t, _ in view_sections(s.objects["described"])][0] == "Summary"
 ''',
     "tests/test_tutorial.py": '''"""The tutorial (docs/tutorial.md) runs as written: its code blocks, in order, as one script."""
 

@@ -60,6 +60,7 @@ def connectors() -> dict[str, Connector]:
 
 
 def register_writer(key: str, fn: Writer) -> None:
+    """Write files with this extension (".parquet") or to this URI scheme with ``fn(dataset, path, **options)``."""
     _WRITERS[key.lower()] = fn
 
 
@@ -280,5 +281,6 @@ def _with_load(data: Dataset, source: str, options: dict[str, Any]) -> Dataset:
 
 
 def write(dataset: Dataset, path: str | Path, **kw: Any) -> None:
+    """Write ``dataset`` to a file, by its extension, or to a URI scheme a plugin registered (``Dataset.write`` calls this)."""
     path = str(path)
     _lookup(_WRITERS, path, "writer")(dataset, path, **kw)

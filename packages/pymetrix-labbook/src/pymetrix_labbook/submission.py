@@ -64,6 +64,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from .verify import Verification
+from ._beta import positional
 
 __all__ = ["INVENTORY", "QUANTITIES", "STATISTICS", "Inventory", "OutputCheck", "SubmissionPreview",
            "SubmissionVerification", "declare_output", "export_submission", "preview_submission", "verify_submission"]
@@ -529,6 +530,7 @@ def _build(project: str | Path, folder: str | Path | None, *, stage: str, export
     return inventory
 
 
+@positional(2)
 def export_submission(project: str | Path, folder: str | Path | None = None, *, stage: str = "", exports: bool = True,
                       trust: bool | None = None, overwrite: bool = False, dry_run: bool = False,
                       session: Any = None) -> Inventory | SubmissionPreview:
@@ -626,6 +628,7 @@ def _publication_files(folder: Path, skip: set[str]) -> list[str]:
     return sorted(out)
 
 
+@positional(2)
 def preview_submission(project: str | Path, folder: str | Path | None = None, *, stage: str = "",
                        exports: bool = True, trust: bool | None = None, overwrite: bool = False,
                        session: Any = None) -> SubmissionPreview:
@@ -709,6 +712,7 @@ def preview_submission(project: str | Path, folder: str | Path | None = None, *,
     return preview
 
 
+@positional(3)
 def declare_output(inventory: str | Path | Inventory, path: str | Path, kind: str = "", **options: Any) -> dict[str, Any]:
     """Add a file made outside pymetrix to a deposit's inventory (``Inventory.declare``), and save the inventory.
     ``inventory``: the inventory file, its folder, or an ``Inventory``."""
@@ -1050,6 +1054,7 @@ def _rerun(check: OutputCheck, output: Mapping[str, Any], session: Any) -> None:
         check.rerun = "matches" if _sha256(target) == check.sha256 else "differs"
 
 
+@positional(2)
 def verify_submission(target: str | Path, project: str | Path | None = None, *, replay: bool = True,
                       trust: bool | None = None, sources: Any = None, rerun: bool = True) -> SubmissionVerification:
     """Check a publication deposit: ``target`` is its inventory (``SUBMISSION.json``) or the folder holding it;

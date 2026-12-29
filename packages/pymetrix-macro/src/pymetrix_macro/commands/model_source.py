@@ -23,6 +23,7 @@ class DefineModel(Command):
     symbols with their roles, values and the equations that use them. The project keeps the text as written, with its
     comments and layout, and builds the model from it when it opens.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 

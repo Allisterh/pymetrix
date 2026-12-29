@@ -100,3 +100,22 @@ def test_finance_groups_its_items_in_submenus(window):
     assert len(tops) <= 10
     items = dict(_items(finance))
     assert "Risk/Value at risk…" in items and "Copulas/DCC copula…" in items and "Credit/CDS curve…" in items
+
+
+
+def test_experimental_commands_are_marked_in_the_menus(window):
+    """docs/design/beta-plan.md, section 4: an experimental dialog's menu item is marked (italics, an amber mark and a
+    tooltip saying what it means), as its title bar and help are; its text stays the menu path the docs cite."""
+    from pymetrix._maturity import tier_of
+    from pymetrix.wording import EXPERIMENTAL_MENU_NOTE
+
+    by_label = {info.menu.rsplit("/", 1)[-1].replace("...", "…"): tier_of(info.cls) for info in COMMANDS.values() if info.menu}
+    items = [(text.rsplit("/", 1)[-1], action) for top in ("Estimate", "Model", "Test", "Forecast")
+             for text, action in _items(_menu(window, top))]
+    experimental = [(label, action) for label, action in items if by_label.get(label) == "experimental"]
+    others = [(label, action) for label, action in items if by_label.get(label) in ("beta", "stable")]
+    assert experimental and others
+    for label, action in experimental:
+        assert action.font().italic() and not action.icon().isNull() and action.toolTip() == EXPERIMENTAL_MENU_NOTE, label
+    for label, action in others:
+        assert not action.font().italic() and action.toolTip() != EXPERIMENTAL_MENU_NOTE, label

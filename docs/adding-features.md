@@ -70,7 +70,7 @@ Example:
 from dataclasses import dataclass
 from typing import Annotated, ClassVar, Literal
 
-from pymetrix.forms import Widget
+from pymetrix.extension import Widget
 
 @dataclass(frozen=True)
 class NewMethod:
@@ -129,7 +129,7 @@ deliberate exception goes in its `ALLOWED`, with the reason. Renaming an existin
 Register the feature in the appropriate registry:
 
 ```python
-from pymetrix.plugins import register
+from pymetrix.extension import register
 
 register("methods", NewMethod)        # or decorate the class: @register("methods")
 ```
@@ -487,8 +487,8 @@ Then:
 from dataclasses import dataclass
 from typing import Annotated, ClassVar, Literal
 
-from pymetrix.forms import Widget
-from pymetrix.plugins import register
+from pymetrix.extension import Widget
+from pymetrix.extension import register
 
 
 @dataclass(frozen=True)

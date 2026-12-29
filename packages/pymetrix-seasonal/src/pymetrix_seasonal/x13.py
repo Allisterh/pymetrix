@@ -21,6 +21,7 @@ import pandas as pd
 
 from pymetrix.commands import Widget
 from pymetrix.errors import DataError, SpecificationError
+from ._beta import positional
 
 __all__ = ["X13", "run_x13", "x13_notes", "x13_program"]
 
@@ -36,6 +37,7 @@ def _use_log(log: bool | None, y: np.ndarray, name: str) -> bool:
     return bool(log)
 
 
+@positional(1)
 def x13_program(path: str | None = None) -> str | None:
     """Where the X-13ARIMA-SEATS program is: ``path``, the folder in ``X13PATH``, or the PATH."""
     for folder in (path, os.environ.get("X13PATH")):
@@ -85,6 +87,7 @@ def _pairs(text: str, what: str) -> str:
     return f"({parts[0]} {parts[1]})"
 
 
+@positional()
 @dataclass(frozen=True)
 class X13:
     """X-13ARIMA-SEATS (US Census Bureau), the x13as program run on a specification written here: an ARIMA model
@@ -95,6 +98,7 @@ class X13:
     specification text (for example ``check{print=all}``); options the fields here write cannot be given twice."""
 
     label: ClassVar[str] = "X-13ARIMA-SEATS"
+    maturity: ClassVar[str] = "beta"
     needs_periods: ClassVar[bool] = True  # decompose() is given the series' periods (pymetrix.seasonal)
     topics: ClassVar[tuple[str, ...]] = ("seasonal-adjustment",)
 
