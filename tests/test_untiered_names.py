@@ -10,6 +10,7 @@ together), or the tier its validation earns if it has no row."""
 from __future__ import annotations
 
 import inspect
+import pytest
 
 from pymetrix._maturity import TIERS, category, tier_of
 
@@ -91,8 +92,8 @@ def test_every_first_party_plugin_states_its_tier_and_its_names_have_one():
             if own and (callable(obj) or isinstance(obj, type)) and not category(obj):
                 problems.append(f"{package}.{name}")
     assert not problems, f"give these a tier: {problems}"
-    import pymetrix_finance
-    import pymetrix_macro
+    pymetrix_finance = pytest.importorskip("pymetrix_finance")
+    pymetrix_macro = pytest.importorskip("pymetrix_macro")
 
     assert plugin_tier(pymetrix_finance.value_at_risk) == "beta" and category(pymetrix_macro.read_mod) == "plugin"
     assert tier_of(pymetrix_macro.occbin) == "experimental" and tier_of(pymetrix_macro.Regime) == "experimental"
