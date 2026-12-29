@@ -423,3 +423,95 @@ def test_the_live_checks_are_not_collected_by_the_normal_test_run():
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]
     assert not any(p.startswith("checks") for p in config["testpaths"])
     assert not list(LIVE.glob("test_*.py")) and not list(LIVE.glob("*_test.py")) and not (LIVE / "conftest.py").exists()
+
+
+# -- the BIS sweep (checks/live/bis_sweep.py) ----------------------------------------------------------------------------
+
+_AVAILABLE = """<?xml version="1.0" encoding="UTF-8"?>
+<mes:Structure xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message"
+               xmlns:str="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure"
+               xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common">
+  <mes:Structures><str:Constraints><str:ContentConstraint id="CC" agencyID="BIS" type="Actual">
+    <str:CubeRegion include="true"><com:KeyValue id="{dim}">{values}</com:KeyValue></str:CubeRegion>
+  </str:ContentConstraint></str:Constraints></mes:Structures>
+</mes:Structure>"""
+
+
+def _available(dim, codes):
+    return _AVAILABLE.format(dim=dim, values="".join(f"<com:Value>{c}</com:Value>" for c in codes)).encode()
+
+
+def test_the_bis_sweep_reads_the_codes_an_availability_answer_gives():
+    import bis_sweep
+
+    assert bis_sweep.available_codes(_available("REF_AREA", ["CH", "US", "GB"]), "REF_AREA") == ["CH", "US", "GB"]
+    assert bis_sweep.available_codes(_available("REF_AREA", ["CH"]), "FREQ") == []
+
+
+def test_the_bis_sweep_finds_a_key_one_dimension_at_a_time_preferring_monthly_and_the_united_states():
+    import bis_sweep
+
+    asked = []
+    answers = {"FREQ": ["A", "M", "Q"], "REF_AREA": ["CH", "US"], "UNIT": ["PCT", "IDX"]}
+
+    def get(url):
+        asked.append(url)
+        dim = url.rsplit("/", 1)[1].split("?")[0]
+        return _available(dim, answers[dim])
+
+    assert bis_sweep.find_key("WS_X", ["FREQ", "REF_AREA", "UNIT"], get) == "M.US.IDX"  # UNIT: the first, sorted
+    assert [u.split("/api/v1/")[1] for u in asked] == [
+        "availableconstraint/WS_X/../all/FREQ?mode=available",
+        "availableconstraint/WS_X/M../all/REF_AREA?mode=available",
+        "availableconstraint/WS_X/M.US./all/UNIT?mode=available",
+    ]
+    assert bis_sweep.find_key("WS_ONE", ["FREQ"], get) == "M"
+    assert asked[-1].split("/api/v1/")[1] == "availableconstraint/WS_ONE/all/all/FREQ?mode=available"
+    with pytest.raises(lc.CheckFailed, match="no available codes for FREQ"):
+        bis_sweep.find_key("WS_X", ["FREQ"], lambda url: _available("FREQ", []))
+
+
+def test_the_bis_sweep_reports_each_dataflow_and_the_step_it_stopped_at():
+    import bis_sweep
+
+    def dims(flow):
+        if flow == "WS_BAD_STRUCTURE":
+            raise RuntimeError("no structure")
+        return ["FREQ", "REF_AREA"]
+
+    def key(flow, ids):
+        if flow == "WS_NO_DATA":
+            raise lc.CheckFailed("no available codes for FREQ given nothing chosen")
+        return "M.US"
+
+    def read(flow, series):
+        if flow == "WS_BAD_READ":
+            raise ValueError("not a number")
+        return "3 periods to 2026-11"
+
+    steps = {"dims": dims, "key": key, "read": read}
+    good = bis_sweep.sweep_flow("WS_CBPOL", "Policy rates", **steps)
+    assert good.ok and good.message == "M.US: 3 periods to 2026-11"
+    assert [bis_sweep.sweep_flow(f, "", **steps).step for f in ("WS_BAD_STRUCTURE", "WS_NO_DATA", "WS_BAD_READ")] == \
+        ["structure", "key", "read"]
+
+    assert bis_sweep.sweep(lambda: [("WS_CBPOL", "Policy rates")], **steps).startswith("all 1 BIS dataflows")
+    flows = [("WS_CBPOL", ""), ("WS_NO_DATA", ""), ("WS_BAD_READ", "")]
+    with pytest.raises(lc.CheckFailed, match=r"2 of 3 BIS dataflows failed: WS_NO_DATA \(key: .*WS_BAD_READ \(read: ValueError"):
+        bis_sweep.sweep(lambda: flows, **steps)
+    with pytest.raises(lc.CheckFailed, match="listed no dataflows"):
+        bis_sweep.sweep(lambda: [], **steps)
+
+
+def test_the_bis_sweep_lists_the_dataflows_through_pymetrix():
+    import bis_sweep
+
+    listing = b"""<?xml version="1.0"?><mes:Structure xmlns:mes="m" xmlns:str="s" xmlns:com="c"><mes:Structures>
+      <str:Dataflows>
+        <str:Dataflow id="WS_CBPOL" agencyID="BIS" version="1.0"><com:Name>Policy rates</com:Name></str:Dataflow>
+        <str:Dataflow id="WS_LBS_D_PUB" agencyID="BIS" version="1.0"><com:Name>Locational banking</com:Name></str:Dataflow>
+      </str:Dataflows></mes:Structures></mes:Structure>"""
+    asked = []
+    flows = bis_sweep.list_flows(lambda url: asked.append(url) or listing)
+    assert flows == [("WS_CBPOL", "Policy rates"), ("WS_LBS_D_PUB", "Locational banking")]
+    assert asked == ["https://stats.bis.org/api/v1/dataflow/BIS"]
