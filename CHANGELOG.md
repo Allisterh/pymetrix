@@ -456,6 +456,7 @@
 
 ### Changed
 
+- The cross-section negative binomial (`NegativeBinomial()` under `ML()`, NB2, NB1 and NBP) is fitted with its analytic score, in place of finite differences of the log likelihood, and its classic and white standard errors differentiate the score: fits of 5,000 observations are 2.5 to 4 times faster. Estimates move by at most 4e-9 relative and log likelihoods by rounding; the classic and white standard errors moved by up to 2.8e-6 and 5.5e-6 relative, toward a 40-digit Hessian of the log likelihood (which they now match to 6e-11), and the opg ones by 1e-9.
 - The multinomial logit (`Multinomial()` under `ML()`) is fitted with its analytic score, (d_j - p_j) x, in place of finite differences of the log likelihood, and its probabilities use a shifted log-sum-exp written out. Fits are about 10 times faster (n = 5,000, four outcomes: 0.9 s to 0.08 s). Estimates move within the optimiser's tolerance (at most 7e-8 relative) and the log likelihood by rounding (1e-16). Standard errors move by up to 2e-6 (classic) and 2e-5 (white), toward the closed-form information matrix, which they now match to 1e-10.
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
