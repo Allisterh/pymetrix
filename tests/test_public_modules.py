@@ -1,7 +1,7 @@
 """The public modules (pymetrix._public, docs/design/beta-plan.md decision 2): each is importable and declares its public
 names in ``__all__``, every name there exists and none is private. And the docs and examples import pymetrix only from
-public modules, except those listed in ``NOT_YET``, which can only shrink (beta-plan.md, phase 2: the docs and
-examples moved to public modules)."""
+public modules (beta-plan.md, phase 2, item 8; design notes, which cite internals, and the generated reference are
+not read)."""
 
 from __future__ import annotations
 
@@ -12,18 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 # (where, module) -> why it is allowed for now; an entry that no longer occurs fails until it is taken off
-NOT_YET: dict[tuple[str, str], str] = {
-    ("examples", "pymetrix.adapters"): "the wrapper example's backend and require (require is in pymetrix.extension)",
-    ("examples", "pymetrix.forms"): "Widget, also pymetrix.extension.Widget",
-    ("examples", "pymetrix.plugins"): "PluginInfo, plugin_context and register, also in pymetrix.extension",
-    ("docs", "pymetrix.forms"): "Widget, also pymetrix.extension.Widget",
-    ("docs", "pymetrix.plugins"): "register, also in pymetrix.extension",
-    ("docs", "pymetrix.data.each"): "preview_each",
-    ("docs", "pymetrix.disaggregation"): "ChowLin",
-    ("docs", "pymetrix.estimation.criteria"): "the information criteria's definitions",
-    ("docs", "pymetrix.ext.sklearn"): "ElasticNet, also exported by pymetrix",
-    ("docs", "pymetrix.io"): "scan",
-}
+NOT_YET: dict[tuple[str, str], str] = {}  # empty since the beta's phase 5: keep it so
 
 
 def _private(name: str) -> bool:

@@ -61,6 +61,7 @@ class ParameterSweep(Command):
     by under 1% between phi_pi = 1.2 and 3, while its response to a cost-push shock doubles. Response and shock
     choose the pair the graph shows; the table of responses at one horizon shows differences too small to see in it.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -153,6 +154,7 @@ class CompareScenarios(Command):
     (forecast from the end of its data) or a rational-expectations solution, with scenarios made in code
     (Scenario(...)), to solve them all in one step.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 

@@ -1201,13 +1201,14 @@ class StateSpace:
         index, y = self._observed(data, span)
         return _loglike(self, y, self.system(values), check_diffuse_terms(diffuse_terms))[0]
 
-    @api("pymetrix:state_space.fit")
+    @renamed_arguments(start="start_params")
+    @api("pymetrix:state_space.fit", version=2)
     @records_warnings
-    def fit(self, data: Dataset, span: Any = None, start: Mapping[str, float] | None = None,
+    def fit(self, data: Dataset, span: Any = None, start_params: Mapping[str, float] | None = None,
             fixed: Mapping[str, float] | None = None, cov: Literal["classic", "none"] = "classic",
             max_iter: int = 2000, diffuse_terms: Literal["include", "exclude"] = "include") -> FittedStateSpace:
         """Estimate the free parameters by maximum likelihood, or by posterior mode when parameters
-        have priors. ``fixed`` sets parameters (e.g. ``{"sd_slope": 0}``); ``start`` gives starting values.
+        have priors. ``fixed`` sets parameters (e.g. ``{"sd_slope": 0}``); ``start_params`` gives starting values.
 
         ``diffuse_terms``, with diffuse states: ``"include"`` (default) maximises the exact diffuse log likelihood of
         Durbin and Koopman (2012, section 7.2.2), with the diffuse periods' terms; ``"exclude"`` leaves those terms out
@@ -1222,7 +1223,7 @@ class StateSpace:
         if unknown:
             raise NotFoundError(f"{', '.join(sorted(unknown))} are not parameters of the model")
         free = [p for p in self.params if p.name not in fixed]  # type: ignore[union-attr]
-        starts = {**_default_starts(self, y), **{p.name: p.start for p in self.params if p.start is not None}, **dict(start or {})}  # type: ignore[union-attr]
+        starts = {**_default_starts(self, y), **{p.name: p.start for p in self.params if p.start is not None}, **dict(start_params or {})}  # type: ignore[union-attr]
         bounds = [self._bounds(p) for p in free]
         x0 = np.array([min(max(starts[p.name], lo + 1e-6 if np.isfinite(lo) else -np.inf), hi - 1e-6 if np.isfinite(hi) else np.inf)
                        for p, (lo, hi) in zip(free, bounds)])
@@ -1657,3 +1658,4 @@ register("models", UnobservedComponents)
 
 
 renamed_call("pymetrix:fitted_state_space.forecast", 1, alpha=("coverage", complement))
+renamed_call("pymetrix:state_space.fit", 1, start="start_params")

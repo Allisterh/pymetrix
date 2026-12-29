@@ -48,6 +48,7 @@ from pathlib import Path
 from typing import Any
 
 from .checks import Check, CheckError, parse_check
+from ._beta import positional
 
 __all__ = ["FENCE", "CaseStudy", "CaseStudyError", "CaseStudyWarning", "IntroPage", "Step", "build_command", "check_case_study",
            "parse", "read"]
@@ -319,6 +320,7 @@ def _introduction(lines: list[str]) -> tuple[list[IntroPage], str]:
     return pages, rest
 
 
+@positional(2)
 def parse(text: str, path: str | Path | None = None) -> CaseStudy:
     """A case study from its Markdown. Bad blocks are left out and reported (``problems``), with their line."""
     lines = text.splitlines()
@@ -423,6 +425,7 @@ def _coerce(value: Any, hint: Any) -> Any:
     return value
 
 
+@positional(2)
 def build_command(name: str, settings: dict[str, Any] | None = None) -> Any:
     """The dialog command ``name`` (a class name in the registry) with ``settings``; ``CaseStudyError`` says what is
     wrong (no such dialog, a field it does not have, one it needs)."""

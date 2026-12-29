@@ -15,7 +15,9 @@ In every tier a result may change as a bug fix, marked "results change" in the C
 Not every public name needs a tier of its own (``category``): a result takes the tier of the estimator or function that
 made it, and the types of data, output, metadata, errors, sessions and plugins are stable as interfaces (their
 promise is about names and behaviour, not about validated numbers). Every other public name carries a tier;
-tests/test_untiered_names.py fails on one that does not.
+tests/test_untiered_names.py fails on one that does not. A plugin states its package's tier once, as ``__maturity__``
+in its top-level module (``__maturity__ = "beta"``), and its public names without one of their own take it
+(``plugin_tier``); its dialogs and settings classes still declare their own, as pymetrix's do.
 """
 
 from __future__ import annotations
@@ -39,7 +41,7 @@ F = TypeVar("F", bound=Callable[..., Any])
 INTERFACE_MODULES = ("pymetrix.data", "pymetrix.output", "pymetrix.figures", "pymetrix.metadata", "pymetrix.errors",
                      "pymetrix.commands", "pymetrix.saved", "pymetrix.plugins", "pymetrix.themes")
 
-__all__ = ["INTERFACE_MODULES", "MATURITY", "TIERS", "category", "maturity", "tier_of"]
+__all__ = ["INTERFACE_MODULES", "MATURITY", "TIERS", "category", "maturity", "plugin_tier", "tier_of"]
 
 
 # public as pymetrix.extension.maturity (supported: keep its parameters)
@@ -72,11 +74,22 @@ def tier_of(obj: Any) -> str:
     return found if isinstance(found, str) and found in TIERS else ""
 
 
+def plugin_tier(obj: Any) -> str:
+    """The tier a plugin states for its package (``__maturity__`` in its top-level module), for a name it defines; ""
+    for pymetrix's own names and for a plugin that states none."""
+    import sys
+
+    root = (getattr(obj, "__module__", "") or "").split(".")[0]
+    package = sys.modules.get(root) if root and root != "pymetrix" else None
+    found = getattr(package, "__maturity__", "")
+    return found if isinstance(found, str) and found in TIERS else ""
+
+
 def category(obj: Any) -> str:
     """How ``obj`` gets its tier: "tiered" (its own), "result" (a result type: its estimator's or function's tier),
     "interface" (a type or function of data, output, metadata, errors, sessions or plugins, an exception or an
-    enumeration: stable as an interface), "module" (a module, whose names have their own), or "" (none: a public name
-    that needs a tier)."""
+    enumeration: stable as an interface), "module" (a module, whose names have their own), "plugin" (a plugin's name
+    without a tier of its own: its plugin's, ``plugin_tier``), or "" (none: a public name that needs a tier)."""
     import enum
     import inspect
 
@@ -92,6 +105,8 @@ def category(obj: Any) -> str:
     module = getattr(obj, "__module__", "") or ""
     if any(module == m or module.startswith(m + ".") for m in INTERFACE_MODULES):
         return "interface"
+    if plugin_tier(obj):
+        return "plugin"
     return ""
 
 

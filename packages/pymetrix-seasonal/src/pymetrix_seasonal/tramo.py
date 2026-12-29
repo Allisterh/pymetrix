@@ -17,6 +17,7 @@ from pymetrix.commands import Widget
 from pymetrix.errors import DataError, SpecificationError
 
 from .x13 import _use_log
+from ._beta import positional
 
 __all__ = ["TramoSeats"]
 
@@ -27,6 +28,7 @@ _SEATS_DEFAULTS = {"approximation": "legacy", "seats_method": "burman", "trend_b
                    "seasonal_boundary_pi": 0.8, "seasonal_tolerance": 2.0, "xl": 0.95}  # JDemetra+'s own (DecompositionSpec.DEFAULT)
 
 
+@positional()
 @dataclass(frozen=True)
 class TramoSeats:
     """TRAMO-SEATS (Gómez and Maravall, Bank of Spain), as Eurostat's JDemetra+ 3 computes it, in Java (see
@@ -39,6 +41,7 @@ class TramoSeats:
     change it, and each left empty or at its default keeps the specification's own choice."""
 
     label: ClassVar[str] = "TRAMO-SEATS"
+    maturity: ClassVar[str] = "beta"
     needs_periods: ClassVar[bool] = True  # decompose() is given the series' periods (pymetrix.seasonal)
     topics: ClassVar[tuple[str, ...]] = ("seasonal-adjustment",)
 

@@ -191,10 +191,10 @@ def test_moment_gmm_hac_with_zero_lags_is_white():
     e = y - X @ b
     bread = np.linalg.inv(X.T @ X)
     white = np.sqrt(np.diag(bread @ (X.T * e ** 2) @ X @ bread))
-    zero = MomentGMM(moments, start={"a": 0.0, "b": 0.0}, cov="hac", hac_lags=0).fit(frame)
+    zero = MomentGMM(moments, start_params={"a": 0.0, "b": 0.0}, cov="hac", hac_lags=0).fit(frame)
     assert zero.stats["hac_lags"] == 0
     assert np.allclose(zero.params.se, white, rtol=1e-5)
-    auto = MomentGMM(moments, start={"a": 0.0, "b": 0.0}, cov="hac").fit(frame)
+    auto = MomentGMM(moments, start_params={"a": 0.0, "b": 0.0}, cov="hac").fit(frame)
     assert auto.stats["hac_lags"] == int(np.floor(4 * (n / 100) ** (2 / 9)))
     assert not np.allclose(auto.params.se, white, rtol=1e-3)
 
