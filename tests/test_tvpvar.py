@@ -1,6 +1,6 @@
 """TVP-VARs with stochastic volatility, checked independently: Kim, Shephard and Chib's mixture against the exact
 log chi-squared(1) density and its mean; the forward-filtering backward-sampling draws against the Kalman smoother's
-mean and variance; a volatility break recovered from a simulated VAR; coefficients averaging near least squares; the responses at a date from the kept draws by hand."""
+mean and variance, and drawn exactly as the period-by-period matrix recursions draw them; a volatility break recovered from a simulated VAR; coefficients averaging near least squares; the responses at a date from the kept draws by hand."""
 
 import importlib
 
@@ -36,6 +36,48 @@ def test_ffbs_against_the_kalman_smoother():
     se = np.sqrt(var[:, 0, 0] / 4000)
     assert np.all(np.abs(draws.mean(axis=0) - mean[:, 0]) < 4.5 * se)
     assert np.median(draws.var(axis=0) / var[:, 0, 0]) == pytest.approx(1, abs=0.05)
+
+
+def _ffbs_by_period(y, Z, H, Q, a0, P0, rng, c=None):
+    """ffbs as written before its scalar path and stacked backward pass: every period's matrices one at a time."""
+    T, k = len(y), len(a0)
+    a_f, P_f = np.empty((T, k)), np.empty((T, k, k))
+    a, P = a0.astype(float), P0.astype(float)
+    for t in range(T):
+        P = P + Q
+        Zt = Z[t]
+        F = Zt @ P @ Zt.T + H[t]
+        Kg = np.linalg.solve(F, Zt @ P).T
+        a = a + Kg @ (y[t] - Zt @ a - (0.0 if c is None else c[t]))
+        P = P - Kg @ Zt @ P
+        P = (P + P.T) / 2
+        a_f[t], P_f[t] = a, P
+    out = np.empty((T, k))
+    out[-1] = rng.multivariate_normal(a_f[-1], P_f[-1], method="cholesky") if k > 1 else a_f[-1] + np.sqrt(max(P_f[-1][0, 0], 0)) * rng.standard_normal(1)
+    for t in range(T - 2, -1, -1):
+        G = np.linalg.solve(P_f[t] + Q, P_f[t]).T
+        cov = P_f[t] - G @ P_f[t]
+        cov = (cov + cov.T) / 2 + 1e-12 * np.eye(k)
+        out[t] = a_f[t] + G @ (out[t + 1] - a_f[t]) + np.linalg.cholesky(cov) @ rng.standard_normal(k)
+    return out
+
+
+@pytest.mark.parametrize("n, k, T, offset", [(1, 1, 120, False), (1, 1, 120, True), (1, 1, 1, False), (3, 1, 80, True),
+                                             (1, 4, 80, False), (3, 21, 60, True), (2, 3, 1, False)])
+def test_ffbs_draws_exactly_as_the_period_by_period_recursions(n, k, T, offset):
+    """The scalar path (one state, one series: each volatility draw) and the stacked backward pass give the same
+    draws, to the last bit, and leave the generator in the same state."""
+    rng = np.random.default_rng(7)
+    y = rng.normal(size=(T, n))
+    Z = rng.normal(size=(T, n, k)) if k > 1 or n > 1 else np.full((T, 1, 1), 2.0)
+    H = (np.repeat(np.eye(n)[None], T, 0) * rng.uniform(0.2, 2.0, (T, 1, 1)) if n > 1
+         else tv.KSC_VARIANCES[rng.integers(0, 7, T)][:, None, None])
+    Q, a0, P0 = 0.01 * np.eye(k), rng.normal(size=k), 4 * np.eye(k)
+    c = rng.normal(size=(T, n)) if offset else None
+    first, second = np.random.default_rng(11), np.random.default_rng(11)
+    for _ in range(3):  # successive draws, as a Gibbs sampler takes them
+        assert np.array_equal(tv.ffbs(y, Z, H, Q, a0, P0, first, c), _ffbs_by_period(y, Z, H, Q, a0, P0, second, c))
+    assert first.standard_normal() == second.standard_normal()
 
 
 def _simulated(T=240, seed=0):
