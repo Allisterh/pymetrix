@@ -129,6 +129,8 @@ def gini_index(values: Any, weights: Any = None) -> float:
 
 def _theil(x: np.ndarray, w: np.ndarray, kind: str) -> float:
     mu = float(w @ x)
+    if mu <= 0:  # not defined; a bootstrap draw of only zeros (theil_index refuses it before calling)
+        return float("nan")
     r = x / mu
     if kind == "T":
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -156,6 +158,8 @@ def theil_index(values: Any, weights: Any = None, kind: str = "T") -> float:
 
 def _atkinson(x: np.ndarray, w: np.ndarray, epsilon: float) -> float:
     mu = float(w @ x)
+    if mu <= 0:  # not defined; a bootstrap draw of only zeros (atkinson_index refuses it before calling)
+        return float("nan")
     if epsilon == 1:
         return float(1.0 - np.exp(w @ np.log(x)) / mu)
     return float(1.0 - (w @ (x / mu) ** (1 - epsilon)) ** (1 / (1 - epsilon)))
@@ -258,7 +262,10 @@ def _bootstrap(stat, x: np.ndarray, w: np.ndarray, draws: int, seed: int, cluste
         m = draw()
         ww = w * m
         keep = ww > 0
-        out.append(stat(x[keep], ww[keep] / ww[keep].sum(), keep))
+        try:
+            out.append(stat(x[keep], ww[keep] / ww[keep].sum(), keep))
+        except SpecificationError:  # a resample the measure does not apply to (no positive total): left out
+            out.append(np.nan)
     return np.array(out, dtype=float)
 
 
@@ -422,9 +429,15 @@ def inequality(data: Dataset, series: str, weights: str | None = None, epsilon: 
                 notes.append(f"{name}: missing, it needs {need}.")
                 continue
             est = float(fn(x, w))
+            if not np.isfinite(est):
+                rows[name] = [np.nan] * 4
+                notes.append(f"{name}: missing, its lower percentile is not positive.")
+                continue
             if draws:
                 boot = _bootstrap(lambda xx, ww, _k, fn=fn: fn(xx, ww), x, w, int(draws), int(seed), cl, st)
                 se, lo, hi = _interval(boot, alpha)
+                if (dropped := int(np.sum(~np.isfinite(boot)))):
+                    notes.append(f"{name}: {dropped} of {int(draws)} bootstrap draws left out, the measure not defined on them.")
             else:
                 se = lo = hi = np.nan
             rows[name] = [est, se, lo, hi]

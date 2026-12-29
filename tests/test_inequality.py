@@ -4,7 +4,9 @@ and the mobility indices and rank-rank slope against matrices and joint distribu
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -213,3 +215,43 @@ def test_mobility_weights_bootstrap_and_output():
     pd.testing.assert_frame_equal(m.table, mobility(data, "parent", "child", weights="weight", draws=100, seed=2).table)
     with pytest.raises(SpecificationError, match="groups"):
         mobility(data, "parent", "child", groups=1)
+
+
+# -- QuantEcon.py, recorded ------------------------------------------------------------------------------------------
+
+QUANTECON = json.loads((Path(__file__).parent / "fixtures" / "reference" / "quantecon_inequality.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.reference("inequality", ref="QuantEcon.py 0.13.1 quantecon.lorenz_curve and gini_coefficient (recorded, "
+                                         "tests/fixtures/reference/quantecon_inequality.py)",
+                       what="Lorenz curve and Gini of seven samples (lognormal, Pareto, uniform, ties, equal, one has all), "
+                            "unweighted and as integer weights on the distinct values", tol="1e-14")
+@pytest.mark.parametrize("name", sorted(QUANTECON["samples"]))
+def test_lorenz_and_gini_match_quantecon(name):
+    ref = QUANTECON["samples"][name]
+    y = np.array(ref["y"])
+    people, income = lorenz_points(y)
+    np.testing.assert_allclose(people, ref["people"], rtol=0, atol=1e-14)
+    np.testing.assert_allclose(income, ref["income"], rtol=0, atol=1e-14)
+    assert gini_index(y) == pytest.approx(ref["gini"], abs=1e-14)
+    fit = inequality(_data(y=y), "y", draws=50)
+    assert fit.table.loc["Gini", "estimate"] == pytest.approx(ref["gini"], abs=1e-14)
+    if name == "one_has_all":  # some resamples draw only the zeros: left out of the bootstrap, and said so
+        assert np.isfinite(fit.table.loc["Gini", "std err"]) and any("bootstrap draws left out" in n for n in fit.summary().notes)
+        assert fit.table.loc["Theil T", "lower"] > 0  # an all-zero draw is undefined, not an equal distribution
+        assert fit.table.loc["P90/P50"].isna().all()  # no estimate (the median is 0), so no interval either
+    # QuantEcon's measures are unweighted: the distinct values with their counts as weights give the same answers
+    values, counts = np.unique(y, return_counts=True)
+    assert gini_index(values, weights=counts) == pytest.approx(ref["gini"], abs=1e-14)
+    grid = np.linspace(0, 1, 41)
+    np.testing.assert_allclose(np.interp(grid, *lorenz_points(values, weights=counts)), np.interp(grid, ref["people"], ref["income"]),
+                               rtol=0, atol=1e-14)
+
+
+@pytest.mark.reference("mobility_indices", ref="QuantEcon.py 0.13.1 quantecon.shorrocks_index (recorded, "
+                                                "tests/fixtures/reference/quantecon_inequality.py)",
+                       what="Shorrocks trace index of six transition matrices with two to seven states", tol="1e-15")
+@pytest.mark.parametrize("name", sorted(QUANTECON["shorrocks"]))
+def test_shorrocks_index_matches_quantecon(name):
+    ref = QUANTECON["shorrocks"][name]
+    assert mobility_indices(np.array(ref["P"]))["trace (Shorrocks)"] == pytest.approx(ref["index"], abs=1e-15)
