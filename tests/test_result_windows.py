@@ -75,5 +75,7 @@ def test_every_kind_with_a_window_is_covered(demo_objects):
         known.discard("FittedCausalForest")  # its trees are scikit-learn's
     if importlib.util.find_spec("shap") is None or importlib.util.find_spec("sklearn") is None:  # SHAP values need shap
         known.discard("ShapValues")
+    if not _gallery._HA_READY:  # the HA plugin's results come only from a solve by sequence-jacobian (with numba)
+        known -= {"HASteadyState", "HALinear", "HADecomposition", "HATransition"}
     covered = set(_gallery.BUILDERS) | set(demo_objects)
     assert not known - covered, sorted(known - covered)
