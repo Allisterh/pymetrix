@@ -479,6 +479,10 @@
 
 ### Changed
 
+- **Installing on a Mac, on the website.** The home page has an **Install on a Mac** button beside **Download for
+  Windows**, and the install page a section *On a Mac*: there is no Mac setup to download, so it gives the Terminal
+  steps (Python 3.11 or later from python.org or Homebrew, a virtual environment, `pip install --pre "pymetrix[all]"`,
+  `pymetrix-gui`) and the two usual stumbles (macOS's own, older `python3`; `pymetrix-gui` not found).
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
   imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the
