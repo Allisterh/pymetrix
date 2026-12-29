@@ -446,6 +446,7 @@
 
 ### Changed
 
+- At-risk models' downside and upside entropies read each density through a scalar function with its constants worked out once, instead of `Predictive.pdf` at every quadrature point. The entropies change by rounding alone (at most 6e-14); an at-risk model's risk tables over three horizons take 1.0 s instead of 1.9 s with the skewed t, and 1.7 s instead of 5.8 s with the interpolated fit.
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'

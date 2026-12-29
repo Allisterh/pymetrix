@@ -60,8 +60,10 @@ the cross-section's correlation (Adrian, Grinberg, Liang and Malik's scheme).
 
 from __future__ import annotations
 
+import bisect
 import functools
 import inspect
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -796,16 +798,68 @@ _FIT_WORDS = {"skewt": "Azzalini and Capitanio's skewed t", "skewnormal": "the s
               "interpolated": "a monotone cubic through the quantiles, with normal tails"}
 
 
+def _scalar_density(d: Predictive) -> Callable[[float], float]:
+    """``d``'s density at one point, its constants worked out once: quadrature calls it thousands of times, and
+    ``Predictive.pdf`` converts arrays and picks the kind at each call."""
+    from scipy.special import gammaln, ndtr, stdtr
+
+    root = math.sqrt(2 * math.pi)
+    if d.kind == "normal":
+        mean, sd = d.params
+        return lambda y: math.exp(-0.5 * ((y - mean) / sd) ** 2) / (sd * root)
+    if d.kind == "skewnormal":
+        xi, omega, alpha = d.params
+        scale = 2 / omega / root
+
+        def skewnormal(y: float) -> float:
+            z = (y - xi) / omega
+            return scale * math.exp(-0.5 * z * z) * float(ndtr(alpha * z))
+
+        return skewnormal
+    if d.kind == "skewt":
+        xi, omega, alpha, nu = d.params
+        const = float(gammaln((nu + 1) / 2) - gammaln(nu / 2)) - 0.5 * math.log(nu * math.pi)
+        scale, power = 2 / omega, (nu + 1) / 2
+
+        def skewt(y: float) -> float:
+            z = (y - xi) / omega
+            t = alpha * z * math.sqrt((nu + 1) / (nu + z * z))
+            return scale * math.exp(const - power * math.log1p(z * z / nu)) * float(stdtr(nu + 1, t))
+
+        return skewt
+    from .stats.predictive import _pchip
+
+    (m0, s0), (m1, s1) = d._tails()
+    q0, q1 = d.values[0], d.values[-1]
+    _, slope, grid, at = _pchip(tuple(d.levels), tuple(d.values))
+    knots, pieces = slope.x.tolist(), slope.c.T.tolist()  # the quantile function's slope: a polynomial on each piece
+
+    def interpolated(y: float) -> float:
+        if y < q0:
+            return math.exp(-0.5 * ((y - m0) / s0) ** 2) / (s0 * root)
+        if y > q1:
+            return math.exp(-0.5 * ((y - m1) / s1) ** 2) / (s1 * root)
+        tau = float(np.interp(y, at, grid))
+        i = min(max(bisect.bisect_right(knots, tau) - 1, 0), len(pieces) - 1)
+        dx, value = tau - knots[i], 0.0
+        for c in pieces[i]:
+            value = value * dx + c
+        return 1.0 / max(value, 1e-300)
+
+    return interpolated
+
+
 def _entropy(f: Predictive, g: Predictive, downside: bool) -> float:
     """-int (log g - log f) f over the values below (above) the median of g."""
     from scipy import integrate
 
     m = g.quantile(0.5)
+    f_pdf, g_pdf = _scalar_density(f), _scalar_density(g)
 
     def integrand(y: float) -> float:
-        fy = max(float(f.pdf(y)), 1e-300)
-        gy = max(float(g.pdf(y)), 1e-300)
-        return (np.log(gy) - np.log(fy)) * fy
+        fy = max(f_pdf(y), 1e-300)
+        gy = max(g_pdf(y), 1e-300)
+        return (math.log(gy) - math.log(fy)) * fy
 
     lo, hi = f.quantile(1e-10), f.quantile(1 - 1e-10)
     a, b = (min(lo, m), m) if downside else (m, max(hi, m))
