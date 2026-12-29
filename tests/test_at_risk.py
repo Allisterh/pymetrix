@@ -551,3 +551,22 @@ def test_the_dialogs_check_series_periods_and_settings_before_ok():
     assert BacktestAtRisk("data", "2015Q1", "2018Q4").validate(s)[0].startswith("data is a Dataset, not an at-risk model")
     assert BacktestAtRisk("gar", "2018Q4", "2015Q1").validate(s) == ["the first origin (2018Q4) is after the last origin (2015Q1)"]
     assert BacktestAtRisk("gar", "spring", "2018Q4").validate(s)[0].startswith("the first origin is a period of the data's frequency (Q)")
+
+
+def test_workers_fit_the_horizons_distributions_to_the_same_numbers(monkeypatch):
+    """With workers, each horizon's chain of distribution fits runs in its own process: the same parameters, quantiles
+    and measures as one after another, and the pool is used only where the fits take time."""
+    from pymetrix import _processes
+
+    data = _data(T=80, seed=3)
+    one = at_risk(data, "g", ["nfci"], horizons=(1, 4), fit="skewnormal")
+    two = at_risk(data, "g", ["nfci"], horizons=(1, 4), fit="skewnormal", workers=2)
+    for h in (1, 4):
+        np.testing.assert_array_equal(one.parameters[h].to_numpy(), two.parameters[h].to_numpy())
+        pd.testing.assert_frame_equal(one.risk(h), two.risk(h), check_exact=True)
+    pooled = []
+    monkeypatch.setattr(_processes, "run_in_pool", lambda jobs, *a, **k: pooled.append(len(jobs)))
+    at_risk(data, "g", ["nfci"], horizons=(1, 4), fit="skewnormal", workers=2)  # None from the pool: fitted here
+    at_risk(data, "g", ["nfci"], horizons=(1, 4), fit="normal", workers=2)
+    at_risk(data, "g", ["nfci"], horizons=(1,), fit="skewnormal", workers=2)
+    assert pooled == [2]

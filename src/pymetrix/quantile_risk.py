@@ -869,9 +869,9 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
     chosen periods ({period or "latest": value}). ``bootstrap`` ("block", or a ``Bootstrap``; 999 draws by default) adds
     bands. On a panel, the coefficients are common and each entity has its own intercept at each quantile:
     ``fixed_effects`` "dummies" (one dummy per entity; ``penalty`` > 0 shrinks them, Koenker 2004) or "canay" (Canay's
-    two-step); ``workers`` > 1 fits the entities' distributions in that many processes (the same numbers). ``bayes``
-    (True, or a ``BayesQuantile`` whose settings are used at every level) estimates the quantile regressions by
-    Bayesian quantile regression, and the bands come from the posterior draws. See ``pymetrix.quantile_risk``."""
+    two-step); ``workers`` > 1 fits the horizons' (on a panel, each entity's) distributions in that many processes (the
+    same numbers). ``bayes`` (True, or a ``BayesQuantile`` whose settings are used at every level) estimates the
+    quantile regressions by Bayesian quantile regression, and the bands come from the posterior draws. See ``pymetrix.quantile_risk``."""
     from ._capture import fit_provenance, names_in
     from .data import Dataset as _D
     from .estimation import Equation
@@ -942,7 +942,7 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
     full = X.dropna()
     Z = np.column_stack([np.ones(len(full)), full.to_numpy(float)])
     fits, predicted, params, uncond, modes_used = {}, {}, {}, {}, {}
-    names: list[str] = []
+    jobs: list[tuple[Any, tuple[Any, ...]]] = []  # each horizon's distributions: one chain, warm-started along the periods
     for h in horizons:
         ahead = _future(y, h, future)
         frame = pd.concat([ahead.rename("future"), X], axis=1)
@@ -958,8 +958,7 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
         rows_mode = _mode_rows(mode, pd.PeriodIndex(full.index), h)
         for i, v in rows_mode.items():
             modes_used.setdefault(str(full.index[i]), {})[h] = v
-        values, names = _fit_distribution(levels, matched, P, fit, rows_mode)
-        params[h] = pd.DataFrame(values, index=full.index, columns=names or None)
+        jobs.append((_fit_distribution, (levels, matched, P, fit, rows_mode)))
         # the unconditional distribution: the same fit to the target's quantiles with a constant alone (its sample quantiles)
         from .estimation.quantile import quantile_lp
 
@@ -969,6 +968,17 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
         idx = [levels.index(m) for m in matched]
         uncond[h] = (Predictive("interpolated", (), levels, tuple(uq)) if fit == "interpolated"
                      else Predictive.fit(matched, uq[idx], fit))
+
+    fitted = None
+    # the horizons' chains are independent: the same numbers either way (the normal and interpolated fits take no time)
+    if workers and int(workers) > 1 and len(jobs) > 1 and fit in ("skewt", "skewnormal"):
+        from ._processes import run_in_pool
+
+        fitted = run_in_pool(jobs, int(workers), what="distribution fit")
+    if fitted is None:
+        fitted = [func(*args) for func, args in jobs]
+    for h, (values, names) in zip(horizons, fitted):
+        params[h] = pd.DataFrame(values, index=full.index, columns=names or None)
 
     boot = None
     if bootstrap is not None:

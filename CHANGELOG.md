@@ -446,6 +446,7 @@
 
 ### Changed
 
+- `at_risk(..., workers=n)` on a time series now fits each horizon's skewed-t or skew-normal distributions in its own process, as it already did for a panel's entities. The numbers are the same as with one worker; a three-horizon skewed-t fit of the at-risk example takes about 10 s with three workers instead of 15 s.
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
