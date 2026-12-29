@@ -1,6 +1,6 @@
 """The households' income process: core pymetrix's Rouwenhorst matrix, with the library's stationary distribution and
 scaling, so the numbers are sequence-jacobian's own; and the library's function itself with a core that has no
-``pymetrix.markov_chains`` (0.1.0a31, the oldest the plugin supports)."""
+``pymetrix.rouwenhorst`` (0.1.0a31, the oldest the plugin supports)."""
 
 import builtins
 
@@ -22,12 +22,12 @@ def test_the_income_process_is_the_librarys(rho, sd, n):
 def test_an_older_core_falls_back_to_the_library(monkeypatch):
     real = builtins.__import__
 
-    def without_markov_chains(name, *args, **kwargs):
-        if name == "pymetrix.markov_chains":
-            raise ImportError("no module named pymetrix.markov_chains")
-        return real(name, *args, **kwargs)
+    def without_rouwenhorst(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "pymetrix" and "rouwenhorst" in (fromlist or ()):
+            raise ImportError("cannot import name 'rouwenhorst' from 'pymetrix'")
+        return real(name, globals, locals, fromlist, level)
 
-    monkeypatch.setattr(builtins, "__import__", without_markov_chains)
+    monkeypatch.setattr(builtins, "__import__", without_rouwenhorst)
     out = rouwenhorst_income(0.9, 0.5, 5)
     lib = grids.markov_rouwenhorst(rho=0.9, sigma=0.5, N=5)
     for a, b in zip(out, lib):
