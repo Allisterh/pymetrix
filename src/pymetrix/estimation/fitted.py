@@ -133,7 +133,8 @@ class FittedEquation(BackendResult):
         family = type(self.equation.family).__name__
         notes = [f"Method: {method}" + ("" if family == "Gaussian" else f" ({family})")
                  + _covariance_note(self.method, self.stats.get("nobs"), self.stats.get("hac_lags"),
-                                    ((getattr(self.provenance, "resolved", None) or {}).get("clusters")))]
+                                    ((getattr(self.provenance, "resolved", None) or {}).get("clusters")))
+                 + _murphy_topel_note(self)]
         from .._capture import status_notes
 
         caution, warned = status_notes(self.provenance)  # did not converge (first, as the window says it); warnings
@@ -726,6 +727,15 @@ def _covariance_words(cov: Any) -> str:
     if isinstance(cov, Cluster):
         return "clustered"
     return {"hac": "HAC"}.get(str(cov), "heteroskedasticity-robust")
+
+
+def _murphy_topel_note(fit: Any) -> str:
+    """'; Murphy-Topel standard errors (lam is the Poisson fit's mean of ...)' when ``murphy_topel`` corrected them."""
+    info = (getattr(fit, "extra", None) or {}).get("murphy_topel")
+    if not info:
+        return ""
+    what = {"mean": "fitted values", "index": "index", "resid": "residuals"}.get(info.get("of"), info.get("of"))
+    return f"; Murphy-Topel standard errors ({info['generated']} is the {what} of {info['first']})"
 
 
 def _covariance_note(method: Any, nobs: Any, used: Any = None, clusters: Mapping[str, int] | None = None) -> str:

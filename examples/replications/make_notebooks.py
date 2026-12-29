@@ -1399,8 +1399,8 @@ of Greene (2008), Poisson, NB1, NB2 and NBP for men with Riphahn, Wambach and Mi
 coefficients and t ratios. And Greene's NLOGIT output as his slides print it, program output from the textbook's
 author: Poisson, NB2 and NBP on all person-years, with average partial effects for the first two; a Poisson with
 three regressors and its likelihood ratio and Wald tests; Poissons for men and women apart; and a Poisson for the
-number of children on Mroz's data. Not compared: the zero-inflated Poisson (below) and the Murphy-Topel correction
-on the Mroz slides (pymetrix has none).
+number of children on Mroz's data, then a logit of participation with the fitted count as a regressor and Murphy
+and Topel's corrected standard errors. Not compared: the zero-inflated Poisson (below).
 
 **Data.** The Journal of Applied Econometrics data archive's file, whose readme restricts its use to scientific
 studies: **this notebook downloads it** (pinned by SHA-256, `jae.py`) into `~/.cache/pymetrix/replications/jae/`,
@@ -1410,7 +1410,8 @@ age squared over 1,000: neither is stated, both are what reproduce his estimates
 
 **In pymetrix.** `Equation(..., family=Poisson())` and `family=NegativeBinomial()` (NB2; `form="nb1"` and
 `form="nbp"` for the others) fitted by `ML()`; the negative binomial's standard errors as NLOGIT computes them by
-`ML(cov="opg")`, the outer product of the scores (BHHH); average partial effects by `marginal_effects()`; Vuong's test by `vuong()`."""),
+`ML(cov="opg")`, the outer product of the scores (BHHH); average partial effects by `marginal_effects()`; Vuong's test by `vuong()`;
+Murphy and Topel's standard errors by `murphy_topel()`."""),
     ("code", SETUP + """
 import greene
 import jae
@@ -1528,8 +1529,7 @@ pd.concat(rows)"""),
     ("md", """\
 **The number of children** (slides 20-36 and 20-37): a Poisson for Mroz's 753 women, on the wife's age and
 education, family income in tens of thousands of dollars and her own earnings in thousands, to all eight printed
-decimals. The slides go on to put the fitted count into a logit of participation with Murphy and Topel's corrected
-standard errors, which pymetrix does not compute."""),
+decimals."""),
     ("code", """\
 greene.fetch("mroz")
 mroz = greene.mroz()
@@ -1540,6 +1540,22 @@ pd.set_option("display.float_format", lambda v: f"{v:.10g}")
 pd.concat({"log likelihood": compare(as_printed({"": ref["loglike"]}), {"": kids.stats["loglike"]}),
            "coefficient": compare(as_printed(ref["values"]), table(kids)),
            "standard error": compare(as_printed(ref["standard_errors"]), table(kids, "se"))})"""),
+    ("md", """\
+**Two steps** (slides 20-36 and 20-38): the fitted number of children, `LAMBDA`, becomes a regressor in a logit of
+labour force participation. The logit's usual standard errors treat `LAMBDA` as known, when it was estimated, so they
+are too small; `murphy_topel()` corrects them (Murphy and Topel 1985), with the C and R matrices built from outer
+products of the scores as on slide 20-35. The estimates do not change; the corrected standard errors are up to
+nearly three times the uncorrected ones, and income's coefficient is no longer significant. All to every printed
+digit."""),
+    ("code", """\
+data = pmx.Dataset.from_frame(mroz.reset_index(drop=True), entity="obs").with_series(LAMBDA=kids.fitted)
+lfp = pmx.Equation("LFP ~ WA + WE + HA + HE + INCOME + LAMBDA", family=pmx.Logit()).fit(data, method=pmx.ML())
+corrected = pmx.murphy_topel(kids, lfp, generated="LAMBDA")
+ref = pub["econometrics_i"]["mroz_two_step"]
+pd.concat({"log likelihood": compare(as_printed({"": ref["loglike"]}), {"": lfp.stats["loglike"]}),
+           "coefficient": compare(as_printed(ref["values"]), table(lfp)),
+           "standard error": compare(as_printed(ref["standard_errors"]), table(lfp, "se")),
+           "Murphy-Topel standard error": compare(as_printed(ref["corrected_standard_errors"]), table(corrected, "se"))})"""),
     ("md", """\
 **The zero-inflated Poisson** on the course slides is not compared. pymetrix's estimates are the maximum of the
 usual zero-inflated Poisson likelihood with a logit for the always-zero regime (log likelihood -84190.28; another
