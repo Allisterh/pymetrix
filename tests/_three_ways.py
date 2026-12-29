@@ -11,6 +11,8 @@ Each path gives a summary (a function of the objects it leaves) which must agree
 
 from __future__ import annotations
 
+import dataclasses
+
 import math
 import os
 import warnings
@@ -132,6 +134,9 @@ def three_ways(root: Path, steps: list, summary: Callable[[dict], dict], *, setu
     out["session"], out["a"] = session, summary(session.objects)
     out["script"] = session.script()
     out["b"] = summary(run_script(out["script"], **(script_inputs(session) if script_inputs else {})))
+    # the steps as quick ones: timed as they ran, a slow runner's fit can take EXPENSIVE seconds, and the reopened
+    # (Manual) project then defers it rather than computing it again, which path (c) is about
+    session.history[:] = [dataclasses.replace(r, seconds=0.0) for r in session.history]
     out["project"] = save_project(session, root / "journey.pymx")
     out["opened"], out["c warnings"] = reopen(out["project"])
     out["c"] = summary(out["opened"].objects)
