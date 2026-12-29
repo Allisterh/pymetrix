@@ -462,6 +462,17 @@ def _occbin_filter():
     frame.index = pd.period_range("2010Q1", periods=40, freq="Q", name="time")
     return occbin_filter(zlb, Dataset.from_frame(frame), MeasurementMap.direct(["y", "pi", "i"]))
 
+def _rating_panel():
+    """200 firms' credit ratings over 10 years, drawn from a chain with an absorbing default."""
+    import pandas as pd
+    from pymetrix import Dataset, MarkovChain
+
+    truth = MarkovChain([[0.90, 0.08, 0.02], [0.10, 0.80, 0.10], [0.0, 0.0, 1.0]], states=["A", "B", "D"])
+    frames = [truth.simulate(10, initial="A" if f % 2 else "B", seed=f).assign(firm=f, year=range(2010, 2020)) for f in range(200)]
+    firms = pd.concat(frames).rename(columns={"state": "rating"})
+    return Dataset.from_frame(firms[["firm", "year", "rating"]], time="year", entity="firm", freq="Y")
+
+
 def _micro_regions():
     """300 regions with exposure shares to 12 industries, a shift-share shock and a treatment it moves."""
     from pymetrix import Dataset
@@ -718,6 +729,8 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     **({"ShapValues": lambda: __import__("pymetrix").Equation("dlog(c) ~ dlog(y) + dlog(c)[-1]").fit(
         _macro(), method=__import__("pymetrix").GradientBoosting(trees=50)).shap()}
        if __import__("importlib.util").util.find_spec("shap") and __import__("importlib.util").util.find_spec("sklearn") else {}),
+    "MarkovChain": lambda: __import__("pymetrix").rouwenhorst(7, rho=0.9, sigma=0.1),
+    "FittedTransitionMatrix": lambda: __import__("pymetrix").transition_matrix(_rating_panel(), "rating", homogeneity="period"),
     "ShapleyR2": lambda: __import__("pymetrix").shapley_r2(__import__("pymetrix").Equation("dlog(c) ~ dlog(y) + dlog(i) + dlog(c)[-1]").fit(_macro())),
     **({"SelectionStability": lambda: __import__("pymetrix").selection_stability(
         __import__("pymetrix").Equation("dlog(c) ~ dlog(y) + dlog(i) + dlog(g) + dlog(c)[-1]").fit(_macro(), method=__import__("pymetrix").Lasso()),

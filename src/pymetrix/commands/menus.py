@@ -75,7 +75,8 @@ MENU_LAYOUT: dict[str, list[Any]] = {
     "Estimate": [
         "FitEquation", "FitEach", "FitSystem", "FitRolling", "FitBMA", SEPARATOR,
         ("Model selection", ["GeneralToSpecific", "SaturateIndicators", "SpecificationSensitivity", "LassoStability"]),
-        ("Time series", ["SelectOrder", "EquationLagSearch", "FitARDL", "FitSARIMA", "FitTransferFunction", "FitExponentialSmoothing", "FitTheta", "FitSTLForecast", "FitUnobservedComponents", "FitStateSpace", "LongMemory"]),
+        ("Time series", ["SelectOrder", "EquationLagSearch", "FitARDL", "FitSARIMA", "FitTransferFunction", "FitExponentialSmoothing", "FitTheta", "FitSTLForecast", "FitUnobservedComponents", "FitStateSpace", "LongMemory", SEPARATOR,
+                         "FitTransitionMatrix", "DiscretiseAR"]),
         ("Nonlinear", ["FitMarkovSwitching", "FitThresholdAR", "FitSmoothTransitionAR", "FitThresholdVAR", "FitBilinear"]),
         ("Nonparametric", ["FitKernelDensity", "FitKernelRegression"]),
         ("Mixed frequency", [("FitMIDAS", "MIDAS..."), "FitBridge", "FitDynamicFactor", "FitQuantileBridge", "NowcastQuantiles",
