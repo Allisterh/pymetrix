@@ -85,10 +85,10 @@ A checklist for tagging 0.1.0b1. Each item is small enough to check by a test or
 *Checked on `research/road-to-beta`, 26 December 2026 (phase 5). What is left for 0.1.0b1: the stability page and the
 a23 renames' removal, which are the release commit's (item 15); the release gates (`pytest -m release_gate
 --run-slow`), which run with the release once CI resumes; and the first collaborators' must-fix findings, which are
-outside the repository. Two ticks have caveats: experimental entries are marked in their dialogs' titles, help,
-provenance and docs but not yet in the menus (section 4 suggests it, the item does not ask for it); and the first-party
-plugins' functions warn past their lead only with a pymetrix that has the extension API 1.24, since their floor,
-0.1.0a31, has 1.22.*
+outside the repository. One tick has a caveat: the first-party plugins' functions warn past their lead only with a
+pymetrix that has the extension API 1.24, since their floor, 0.1.0a31, has 1.22. Experimental entries are marked in
+the menus since 29 December 2026 (in italics, with an amber mark and a tooltip; their text stays the menu path the
+docs cite).*
 
 ## 2. What "public" means
 

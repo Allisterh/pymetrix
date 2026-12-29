@@ -119,7 +119,7 @@ class InstrumentTests(Command):
     suspect instruments. A small p-value says the suspect ones are correlated with the error.
     """
 
-    maturity: ClassVar[str] = "beta"
+    maturity: ClassVar[str] = "experimental"  # weak-instrument tests: experimental in docs/features.md
     schema_version: ClassVar[int] = 2  # 2: grid empty (the exact set) and cov "as fitted" by default
     example: ClassVar[str] = """
         from pymetrix import GMM, IV, Dataset, Equation, anderson_rubin, anderson_rubin_set, c_test, conditional_lr_set, stock_wright, tf_interval

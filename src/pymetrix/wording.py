@@ -1448,6 +1448,12 @@ def dialog_window_title(cls: type, menu: str | None = None) -> str:
     return f"{title} — experimental" if tier_of(cls) == "experimental" else title
 
 
+EXPERIMENTAL_MENU_NOTE = "Experimental: working but thinly checked, and likely to change (its help says more)"
+"""The tooltip of an experimental command's menu item, which is also shown in italics with an amber mark (the beta
+plan's marking of experimental features in the menus, as ``dialog_window_title`` marks the dialog's title bar). Its
+text stays the menu path the docs and help cite."""
+
+
 # ------------------------------------------------------------------------------------------- summary statistics
 
 STAT_GROUPS: tuple[str, ...] = ("Estimation", "Fit", "Information criteria", "Residual checks", "Other")

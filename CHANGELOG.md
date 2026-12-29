@@ -411,6 +411,12 @@
 
 ### Changed
 
+- **Experimental commands are marked in the menus** (docs/design/beta-plan.md, section 4). A dialog whose tier is
+  experimental is listed in italics, with an amber mark and a tooltip saying what experimental means, as its title bar
+  and help already say; its text is unchanged, so the menu paths in the docs and help still read the same. Three
+  dialogs now take the tier of what they run, as features.md has it: Estimate → BVAR with stochastic volatility… and
+  Markov-switching VAR… (`BVARSV`, `MSVAR`) and Test → Weak-instrument tests… are experimental, not beta.
+
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
