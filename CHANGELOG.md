@@ -446,6 +446,7 @@
 
 ### Changed
 
+- Real-time gap studies with vintages no longer recompute every derived series over the whole sample before cutting the data at each end, which recomputes them all again, and derived series' formulas are parsed once rather than at every recomputation. The data as of each end, and so every real-time estimate, are unchanged; the check 5 real-time studies use about 9% less CPU time.
 - **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
   `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
   options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
