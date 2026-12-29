@@ -37,6 +37,7 @@ from .design import (
 from .fitted import FittedEquation
 from .params import point
 from . import weak_iv, weak_iv_robust
+from .._api import renamed_arguments
 from .._positional import positional
 
 if TYPE_CHECKING:
@@ -117,7 +118,7 @@ class OLS:
 
     cov: str | Cluster = "classic"  # "classic", "white" (HC1), "hc0", "hc2" to "hc5", "hac" or Cluster(...)
     hac_lags: int | None = None
-    start: Annotated[Mapping[str, float] | None, _START] = None  # NLS starting values
+    start_params: Annotated[Mapping[str, float] | None, _START] = None  # NLS starting values
     hac_correction: Annotated[bool, Widget("checkbox", advanced=True,
                               help="HAC: multiply by n / (n - k), as EViews and Stata's newey; untick for statsmodels' default")] = True
     restrictions: Annotated[str | Sequence[str] | None, _RESTRICTIONS] = None
@@ -209,7 +210,7 @@ class IV:
     instruments: Sequence[str]
     cov: str | Cluster = "classic"
     hac_lags: int | None = None
-    start: Annotated[Mapping[str, float] | None, _START] = None
+    start_params: Annotated[Mapping[str, float] | None, _START] = None
     hac_correction: Annotated[bool, Widget("checkbox", advanced=True,
                               help="HAC: multiply by n / (n - k), as EViews and Stata's newey; untick for statsmodels' default")] = True
     restrictions: Annotated[str | Sequence[str] | None, _RESTRICTIONS] = None
@@ -374,7 +375,7 @@ def _solve_nonlinear(eq: Equation, start: np.ndarray, fun, jac, n_resid: int):
     upper = np.array([p.bounds[1] for p in eq.param_specs])
     bounded = bool(np.isfinite(lower).any() or np.isfinite(upper).any())
     if not np.all(np.isfinite(fun(start))):
-        raise ExpressionError("the equation cannot be evaluated at the starting values; set start={...} or Param(start=...)")
+        raise ExpressionError("the equation cannot be evaluated at the starting values; set start_params={...} or Param(start=...)")
     result = least_squares(
         fun, start, jac=jac, bounds=(lower, upper) if bounded else (-np.inf, np.inf),
         method="trf" if bounded or n_resid < len(start) else "lm", xtol=1e-12, ftol=1e-12, gtol=1e-12,
@@ -513,7 +514,7 @@ def _ols_explicit(m: OLS, eq: Equation, data: Dataset, span, where, weights, mis
     check_leverage_kind(m.cov, "explicit-form (nonlinear) equations")
     d = explicit_design(eq, data, span, where, weights, missing, cov=m.cov)
     nl = _Nonlinear(eq, d)
-    theta = _solve_nonlinear(eq, _start(eq, m.start), nl.f, nl.jac, d.n)
+    theta = _solve_nonlinear(eq, _start(eq, m.start_params), nl.f, nl.jac, d.n)
     ut = nl.f(theta)
     X = -nl.jac(theta)  # derivative of the fitted value with respect to each parameter
     df_resid = d.n - len(theta)
@@ -667,7 +668,7 @@ def _iv_explicit(m: IV, eq: Equation, data: Dataset, span, where, weights, missi
         raise SpecificationError(f"the equation is underidentified: {Z.shape[1]} instruments for {k} parameters")
     _check_rank(Z, z_names, "instruments")
     Q = np.linalg.qr(Z)[0]
-    theta = _solve_nonlinear(eq, _start(eq, m.start), lambda t: Q.T @ nl.f(t), lambda t: Q.T @ nl.jac(t), Z.shape[1])
+    theta = _solve_nonlinear(eq, _start(eq, m.start_params), lambda t: Q.T @ nl.f(t), lambda t: Q.T @ nl.jac(t), Z.shape[1])
     ut = nl.f(theta)
     X = -nl.jac(theta)
     Xhat = Q @ (Q.T @ X)
@@ -692,3 +693,8 @@ def _iv_explicit(m: IV, eq: Equation, data: Dataset, span, where, weights, missi
 register("methods", OLS)
 register("methods", IV)
 register("methods", Bayes)
+
+
+# P1 (docs/notes/api-conventions.md): the starting values were `start` until this release, which deprecates it
+OLS.__init__ = renamed_arguments(start="start_params")(OLS.__init__)  # type: ignore[method-assign]
+IV.__init__ = renamed_arguments(start="start_params")(IV.__init__)  # type: ignore[method-assign]

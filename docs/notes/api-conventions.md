@@ -4,8 +4,8 @@ Design note, 30 November 2026. **Status: phases 0 to 3 approved and landed; phas
 
 - the converting mechanism (`renamed_arguments(old=(new, convert))`, `__renamed__`, `renamed_call`, `renamed_fields`,
   converting `codec.FIELD_ALIASES`)
-- every group of the rename table but V1 and P1 (I1-I6, H1-H3, S1-S5, R1-R4: the old names still work, saved calls,
-  settings and dialog steps migrate)
+- every group of the rename table but V1 (I1-I6, H1-H3, S1-S5, R1-R4, and P1 since 26 December 2026: the old names
+  still work, saved calls, settings and dialog steps migrate)
 - `summary()` on the nine derived results of section 6 and real `params` on six of the eight types listed there
 - the two drifts of section 3 (`seed=0` on 22 callables and the three dialogs, and one meaning for `workers`)
 - since then (see the CHANGELOG), `provenance` and a Provenance tab on the 32 types of section 6
@@ -17,7 +17,8 @@ Design note, 30 November 2026. **Status: phases 0 to 3 approved and landed; phas
 
 Not done:
 
-- V1 (`variable` -> `series`) and P1 (`start` -> `start_params`), which the owner did not approve
+- V1 (`variable` -> `series`), dropped for good by the owner's decision for the beta (docs/design/beta-plan.md,
+  decision 15). P1 was landed then, with `IV` and `System.fit` too, which take the same starting values
 - `bootstrap=` on `FittedEquation.forecast`, decided against (its `errors="bootstrap"` is the residual kind for the
   shocks; see the bootstrap design note, section 10)
 
@@ -446,6 +447,8 @@ The full table (`where` is the module path under `pymetrix`, or `pymetrix_financ
 | P1 | `estimation.ml.ML` | `start` → `start_params` | `renamed_arguments` on `__init__` + `codec.FIELD_ALIASES` |
 | P1 | `estimation.gmm.GMM` | `start` → `start_params` | `renamed_arguments` on `__init__` + `codec.FIELD_ALIASES` |
 | P1 | `estimation.gmm.MomentGMM` | `start` → `start_params` | `renamed_arguments` on `__init__` + `codec.FIELD_ALIASES` |
+| P1 | `estimation.methods.IV` | `start` → `start_params` | `renamed_arguments` on `__init__` + `codec.FIELD_ALIASES` |
+| P1 | `systems.System.fit` | `start` → `start_params` | `renamed_arguments` + `call_migration` |
 | P1 | `statespace.StateSpace.fit` | `start` → `start_params` | `renamed_arguments` + `call_migration` |
 | I1 | dialog FitLocalProjection (pymetrix:fit_local_projection) | `alpha` → `coverage` (value 1 − x) | dialog-step `migration` |
 | I1 | dialog ProxySVARCommand (pymetrix:proxy_svar) | `alpha` → `coverage` (value 1 − x) | dialog-step `migration` |

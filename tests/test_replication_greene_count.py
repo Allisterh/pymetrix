@@ -3,8 +3,10 @@ and for the number of children on Mroz's (1987) data (examples/replications/gree
 
 Against Greene (2008), Economics Letters 99, Table 2 (Poisson, NB1, NB2 and NBP for men, coefficients and t ratios),
 and against Greene's NLOGIT output in his lecture slides (data/published/greene_count.json, kept as printed): Poisson,
-NB2 and NBP on all person-years, with average partial effects for the first two; the Poisson with three regressors and its likelihood ratio and Wald
-tests; Poissons for men and women apart; and a Poisson for the number of children on Mroz's data. Each is compared to
+NB2 and NBP on all person-years, with average partial effects for the first two; Vuong's statistic for NB2 against
+NB1 in the paper's text; the Poisson with three regressors and its likelihood ratio and Wald
+tests; Poissons for men and women apart; and a Poisson for the number of children on Mroz's data, with the logit of
+participation that takes its fitted count as a regressor and Murphy and Topel's corrected standard errors. Each is compared to
 half a unit in its last printed digit, but Table 2, to a unit: several of its values lie just past a rounding boundary
 from pymetrix's (the widest, NB2's HSAT coefficient, -0.239271 against -0.2392, and its AGESQ t ratio, 4.7768
 against 4.77), as the small differences in the data below would make them. NLOGIT's NB2 standard errors (and the paper's t ratios) are the outer product
@@ -18,8 +20,8 @@ coefficient as printed and the column's other t ratios within 0.6 of a unit.
 
 The health care data may be used only for scientific studies (the archive's readme) and Table F5.1 states no licence
 to redistribute: the notebook downloads both into ~/.cache/pymetrix/replications/ (pinned by SHA-256), and this test
-reads them from there, never from the network, and is skipped without them. The negative binomial fits take a minute
-or two each: ``slow``.
+reads them from there, never from the network, and is skipped without them. The negative binomial fits take a few
+seconds each, the module about forty: ``slow``.
 """
 
 import importlib.util
@@ -30,7 +32,7 @@ import numpy as np
 import pytest
 
 from _replications import FOLDER, gallery
-from pymetrix import ML, Dataset, Equation, Poisson
+from pymetrix import ML, Dataset, Equation, Logit, Poisson, murphy_topel, vuong
 from pymetrix.estimation import NegativeBinomial
 
 
@@ -168,6 +170,18 @@ def test_table_2(health, published, name):
     check({"loglike": ref["loglike"]}, {"loglike": model.stats["loglike"]})
 
 
+@pytest.mark.slow
+@pytest.mark.reference("vuong", ref="Greene (2008), Economics Letters 99, section 3 (men, German health care data)",
+                       what="Vuong's statistic for NB2 against NB1 (eq. 2-16), the Table 2 specification",
+                       tol="half a unit in the last printed digit")
+def test_vuong_nb2_against_nb1(health, published):
+    men = health[health["FEMALE"] == 0]
+    nb2, nb1 = (fit(men, TABLE_2, NegativeBinomial(form=form)) for form in ("nb2", "nb1"))
+    result = vuong(nb2, nb1)
+    check({"V": published["table_2"]["vuong"]["nb2_against_nb1"]}, {"V": result.statistic})
+    assert result.details["favours"] == "the second" and not result.reject()
+
+
 @pytest.mark.reference("Equation", ref="Greene's NLOGIT output, Econometrics I slides, part 20 (German health care data)",
                        what="Poisson: the likelihood ratio and Wald tests that three slopes are zero; Poissons for men "
                             "and women apart and pooled",
@@ -206,3 +220,25 @@ def test_mroz_children(published):
     check({"loglike": ref["loglike"]}, {"loglike": model.stats["loglike"]})
     check(ref["values"], table(model))
     check(ref["standard_errors"], table(model, "se"))
+
+
+@pytest.mark.reference("murphy_topel", ref="Greene's NLOGIT output, Econometrics I slides, part 20 (Mroz's data)",
+                       what="Two-step logit with the Poisson's fitted count: estimates, standard errors and Murphy-Topel "
+                            "corrected standard errors",
+                       tol="half a unit in the last printed digit")
+def test_mroz_two_step(published):
+    if not greene.available("mroz"):
+        pytest.skip("Greene's Table F5.1 is not downloaded: run the notebook (no licence to keep it here is stated)")
+    frame = greene.mroz().reset_index(drop=True)
+    frame["KIDS_N"] = frame["KL6"] + frame["K618"]
+    frame["INCOME"], frame["WIFEINC"] = frame["FAMINC"] / 10000, frame["WW"] * frame["WHRS"] / 1000
+    data = Dataset.from_frame(frame, entity="obs")
+    kids = Equation("KIDS_N ~ WA + WE + INCOME + WIFEINC", family=Poisson()).fit(data, method=ML())
+    data = data.with_series(LAMBDA=kids.fitted)
+    lfp = Equation("LFP ~ WA + WE + HA + HE + INCOME + LAMBDA", family=Logit()).fit(data, method=ML())
+    corrected = murphy_topel(kids, lfp, generated="LAMBDA")
+    ref = published["econometrics_i"]["mroz_two_step"]
+    check({"loglike": ref["loglike"]}, {"loglike": lfp.stats["loglike"]})
+    check(ref["values"], table(lfp))
+    check(ref["standard_errors"], table(lfp, "se"))
+    check(ref["corrected_standard_errors"], table(corrected, "se"))

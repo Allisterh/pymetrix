@@ -39,6 +39,10 @@ from pymetrix.metadata import Adjustment, DatasetMeta, Variable, Vintage
 from pymetrix.extension import PluginInfo
 
 from ._version import __version__
+from ._beta import positional
+
+# the tier of this plugin's public names that state none of their own: a data store under Get data (docs/features.md)
+__maturity__ = "beta"
 
 __all__ = ["PLUGIN", "PsetsCatalogue", "PsetsIssueWarning", "__version__", "psets_vintages", "read_psets", "register"]
 
@@ -68,6 +72,7 @@ class PsetsIssueWarning(UserWarning):
 # -- reading -----------------------------------------------------------------------------------------------------
 
 
+@positional()
 def read_psets(source: str, vintage: str | None = None, **options: Any) -> Dataset:
     """``psets://<alias>/<code>,<code>?start=&end=&freq=&agg=``: the series, as one dataset (one frequency).
 

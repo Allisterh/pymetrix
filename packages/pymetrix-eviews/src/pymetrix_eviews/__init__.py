@@ -39,6 +39,9 @@ from pymetrix.extension import PluginInfo
 
 from ._version import __version__
 
+# the tier of this plugin's public names that state none of their own: EViews workfiles and programs (docs/features.md)
+__maturity__ = "experimental"
+
 PLUGIN = PluginInfo(
     name="pymetrix-eviews",
     version=__version__,
