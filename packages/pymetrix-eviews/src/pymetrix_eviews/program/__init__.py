@@ -34,6 +34,7 @@ from .data import Outcome, Translator, _Page, _Py, _UNKNOWN
 from .ir import Code, quote
 from .parse import Program, parse_program
 from .report import LANGUAGE, LEFT, NOTE, STATUSES, TRANSLATED, ProgramTranslation, ReportRow, TranslationReport
+from .._beta import positional
 
 __all__ = ["STATUSES", "WHILE_CAP", "ProgramTranslation", "ReportRow", "TranslationReport", "parse_program", "translate_program"]
 
@@ -51,6 +52,7 @@ def _source(source: Any) -> tuple[str, str, Path | None]:
     return str(source), "", None
 
 
+@positional()
 def translate_program(source: Any, bundle: Any = None, *, read_options: dict[str, Any] | None = None,
                       args: Any = (), objects: Any = None, folder: Any = None) -> ProgramTranslation:
     """An EViews program translated: ``.script`` (readable Python), ``.report`` (a row per line: translated,

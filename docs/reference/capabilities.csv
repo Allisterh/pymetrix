@@ -129,7 +129,7 @@ Single equations & tests,Equation,class,pymetrix,yes
 Single equations & tests,EstimateOf,class,pymetrix,
 Single equations & tests,ForecastAt,class,pymetrix,
 Single equations & tests,gets,function,pymetrix,yes
-Single equations & tests,inequality,function,pymetrix,
+Single equations & tests,inequality,function,pymetrix,yes
 Single equations & tests,isat,function,pymetrix,yes
 Single equations & tests,j_test,function,pymetrix,yes
 Single equations & tests,JarqueBera,class,tests registry (pymetrix),
@@ -138,10 +138,11 @@ Single equations & tests,kernel_regression,function,pymetrix,yes
 Single equations & tests,LjungBox,class,tests registry (pymetrix),
 Single equations & tests,LongRunEffect,class,pymetrix,
 Single equations & tests,ML,class,pymetrix,yes
-Single equations & tests,mobility,function,pymetrix,
-Single equations & tests,mobility_indices,function,pymetrix,
+Single equations & tests,mobility,function,pymetrix,yes
+Single equations & tests,mobility_indices,function,pymetrix,yes
 Single equations & tests,MonteCarlo,class,pymetrix,
 Single equations & tests,MultiplicativeHeteroskedasticity,class,pymetrix,yes
+Single equations & tests,murphy_topel,function,pymetrix,yes
 Single equations & tests,NeuralNetwork (test),class,tests registry (pymetrix),
 Single equations & tests,OLS,class,pymetrix,yes
 Single equations & tests,ols,function,pymetrix,yes
@@ -158,6 +159,7 @@ Single equations & tests,RollingFit,class,pymetrix,
 Single equations & tests,selection_stability,function,pymetrix,yes
 Single equations & tests,shapley_r2,function,pymetrix,yes
 Single equations & tests,specification_grid,function,pymetrix,yes
+Single equations & tests,vuong,function,pymetrix,yes
 Single equations & tests,Wald,class,tests registry (pymetrix),
 Single equations & tests,White,class,tests registry (pymetrix),
 Single equations & tests,Windows,class,pymetrix,
@@ -175,7 +177,7 @@ Single equations & tests,Hausman,dialog,Test → Hausman (compare two fits)…,
 Single equations & tests,LassoStability,dialog,Estimate → Selection stability…,
 Single equations & tests,MeasureInequality,dialog,Data → Inequality…,
 Single equations & tests,MeasureMobility,dialog,Data → Mobility…,
-Single equations & tests,NonNestedTest,dialog,"Test → Non-nested tests (J, Cox)…",
+Single equations & tests,NonNestedTest,dialog,"Test → Non-nested tests (J, Cox, Vuong)…",
 Single equations & tests,OmittedVariablesTest,dialog,Test → Omitted variables (add regressors)…,
 Single equations & tests,QuantileProcessPlot,dialog,Estimate → Quantile process…,
 Single equations & tests,RunTest,dialog,Test → Run test…,
@@ -249,6 +251,7 @@ Panels & microeconometrics,nested_logit,function,pymetrix,yes
 Panels & microeconometrics,OrderedCLogLog,class,pymetrix,yes
 Panels & microeconometrics,OrderedLogit,class,pymetrix,yes
 Panels & microeconometrics,OrderedProbit,class,pymetrix,yes
+Panels & microeconometrics,PanelPoisson,class,pymetrix,yes
 Panels & microeconometrics,Pedroni,class,tests registry (pymetrix),
 Panels & microeconometrics,Poisson,class,pymetrix,yes
 Panels & microeconometrics,pooled_mean_group,function,pymetrix,yes

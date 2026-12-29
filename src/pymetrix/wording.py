@@ -156,6 +156,7 @@ FIELD_LABELS: dict[str, str] = {
     "priors": "Priors",
     "fixed": "Fixed values",
     "guess": "Starting values",
+    "start_params": "Starting values",
     "seed": "Seed",
     "draws": "Draws",
     "reps": "Replications",
@@ -687,7 +688,7 @@ FIELD_LABELS: dict[str, str] = {
 
 COMMAND_LABELS: dict[str, dict[str, str]] = {
     "FitTransitionMatrix": {"state": "Series of states", "states": "States, in order", "homogeneity": "Test homogeneity by"},
-    "MeasureInequality": {"series": "Series measured", "epsilon": "Atkinson's aversion (epsilon)", "top": "Top shares (fractions)",
+    "MeasureInequality": {"series": "Series measured", "epsilon": "Atkinson's aversion (epsilon)", "top": "Shares of the richest (fractions)",
                           "ratios": "Percentile ratios", "draws": "Bootstrap draws", "cluster": "Clusters (sampling units)", "strata": "Strata"},
     "MeasureMobility": {"origin": "Origin (from)", "destination": "Destination (to)", "groups": "Quantile groups", "draws": "Bootstrap draws"},
     "DiscretiseAR": {"rho": "Autoregressive coefficient (rho)", "sigma": "Innovation standard deviation (sigma)",
@@ -1132,6 +1133,7 @@ CHOICE_LABELS: dict[str, dict[Any, str]] = {  # codes kept in scripts, words in 
     "family": {"gaussian": "Gaussian", "negative binomial": "negative binomial (NB2)",
                "negative binomial nb1": "negative binomial (NB1)", "negative binomial nbp": "negative binomial (NBP, P estimated)",
                "zero-inflated poisson": "zero-inflated Poisson",
+               "poisson fixed effects": "Poisson, fixed effects (panel)", "poisson random effects": "Poisson, random effects (panel)",
                "poisson": "Poisson", "t": "Student's t", "clayton": "Clayton", "gumbel": "Gumbel", "frank": "Frank", "joe": "Joe",
                "sjc": "symmetrised Joe-Clayton", "cloglog": "complementary log-log", "ordered cloglog": "ordered complementary log-log"},
     "margins": {"empirical": "empirical (ranks)", "t": "Student's t", "skewt": "skewed t", "fitted": "the copula's fitted margins"},
@@ -1405,6 +1407,8 @@ _KEEP_LOWER = ("pymetrix", "t-statistic", "t-stat", "iid")  # written in lower c
 TITLES: dict[str, str] = {
     # a dialog's title: its menu item's words unless they say too little out of the menu
     "FitEquation": "Estimate an equation",
+    "MeasureInequality": "Measure inequality",
+    "MeasureMobility": "Measure mobility",
     "Forecast": "Forecast from an estimated equation or VAR",
     "ForecastModel": "Forecast from an estimated model",
     "SpectralAnalysis": "Spectral analysis",
@@ -1452,6 +1456,12 @@ def dialog_window_title(cls: type, menu: str | None = None) -> str:
 
     title = dialog_title(cls, menu)
     return f"{title} — experimental" if tier_of(cls) == "experimental" else title
+
+
+EXPERIMENTAL_MENU_NOTE = "Experimental: working but thinly checked, and likely to change (its help says more)"
+"""The tooltip of an experimental command's menu item, which is also shown in italics with an amber mark (the beta
+plan's marking of experimental features in the menus, as ``dialog_window_title`` marks the dialog's title bar). Its
+text stays the menu path the docs and help cite."""
 
 
 # ------------------------------------------------------------------------------------------- summary statistics

@@ -62,8 +62,8 @@ def test_nonlinear_indexes_against_statsmodels(data):
         warnings.simplefilter("ignore")
         ref1 = PowerLogit(yb, np.ones((len(x), 1))).fit(start_params=[0, 1, 1], method="bfgs", disp=0, maxiter=2000, gtol=1e-10)
         ref2 = IdentityPoisson(yc, np.ones((len(x), 1))).fit(start_params=[1, 1], method="bfgs", disp=0, maxiter=2000, gtol=1e-10)
-    ours1 = Equation("yb ~ a + b*x^c", params=["a", "b", "c"], family=Logit()).fit(data, method=ML(start={"a": 0, "b": 1, "c": 1}))
-    ours2 = Equation("yc ~ log(a + b*x)", params=["a", "b"], family=Poisson()).fit(data, method=ML(start={"a": 1, "b": 1}))
+    ours1 = Equation("yb ~ a + b*x^c", params=["a", "b", "c"], family=Logit()).fit(data, method=ML(start_params={"a": 0, "b": 1, "c": 1}))
+    ours2 = Equation("yc ~ log(a + b*x)", params=["a", "b"], family=Poisson()).fit(data, method=ML(start_params={"a": 1, "b": 1}))
     from scipy.special import gammaln
 
     for ours, ref, constant in ((ours1, ref1, 0.0), (ours2, ref2, -np.sum(gammaln(yc + 1)))):  # the reference leaves out -ln y!
@@ -74,9 +74,9 @@ def test_nonlinear_indexes_against_statsmodels(data):
 
 def test_bounds_and_refusals(data):
     bounded = Equation("yb ~ a + b*x^c", params=["a", "b", Param("c", bounds=(0.5, 1.2), start=1.0)], family=Logit()).fit(
-        data, method=ML(start={"a": 0, "b": 1}))
+        data, method=ML(start_params={"a": 0, "b": 1}))
     assert bounded.params.as_dict()["c"] <= 1.2 + 1e-12
     with pytest.raises(SpecificationError, match="starting values"):
-        Equation("yc ~ log(a + b*x)", params=["a", "b"], family=Poisson()).fit(data, method=ML(start={"a": -5, "b": 0}))
+        Equation("yc ~ log(a + b*x)", params=["a", "b"], family=Poisson()).fit(data, method=ML(start_params={"a": -5, "b": 0}))
     with pytest.raises(SpecificationError, match="0/1"):
         Equation("yc ~ a + b*x", params=["a", "b"], family=Logit()).fit(data, method=ML())

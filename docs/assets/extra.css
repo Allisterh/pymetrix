@@ -1013,3 +1013,19 @@
     grid-template-areas: "centre" "a" "b" "c" "d";
   }
 }
+
+/* the replication gallery's pages: a notebook's tables (pandas' HTML) scroll sideways when wider than the page */
+.pmx-output {
+  overflow-x: auto;
+  margin: 0 0 1.2em;
+  font-size: 0.72rem;
+}
+.pmx-output table.dataframe {
+  border-collapse: collapse;
+}
+.pmx-output table.dataframe th,
+.pmx-output table.dataframe td {
+  padding: 0.15em 0.6em;
+  text-align: right;
+  white-space: nowrap;
+}

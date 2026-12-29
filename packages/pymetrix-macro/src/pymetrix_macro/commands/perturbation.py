@@ -24,6 +24,7 @@ class SolveSecondOrder(Command):
     Order 3 (Dynare's stoch_simul(order=3)) adds the cubic terms and the corrections for risk to the responses to
     states and shocks; its result adds moments from a long pruned simulation.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ("perturbation", "forward-looking-models")
 

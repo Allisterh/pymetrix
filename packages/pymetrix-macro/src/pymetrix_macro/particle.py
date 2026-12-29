@@ -64,6 +64,7 @@ from pymetrix.output import Table
 from pymetrix import ModelError
 from pymetrix.extension import random_number_generator as make_rng
 from pymetrix import get_random_generator
+from ._beta import maturity, positional
 
 __all__ = ["ParticleFilter", "particle_filter", "PROPOSALS"]
 
@@ -511,6 +512,8 @@ def _settled(sf: np.ndarray, ss: np.ndarray | None, lags: list[np.ndarray], M: i
     return True
 
 
+@maturity("experimental")
+@positional()
 def particle_filter(solution: Any, data: Any, measurement: Any, shock_sd: Mapping[str, float] | None = None,
                     span: Any = None, particles: int = 2000, seed: int | None = 0, resample: float = 0.5,
                     proposal: str = "bootstrap", burn: int | None = None, presample: int = 0,

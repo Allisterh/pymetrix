@@ -1007,7 +1007,14 @@ add_topic("maximum-likelihood", "Maximum likelihood", """
     Hessian, huge standard errors or a fit stopped at its iteration limit are the signs.
     A likelihood can have several maxima, so check that other starting values give the
     same estimates and log likelihood.
+
+    Two steps. When one model's prediction is a regressor in another (a fitted count in
+    a logit, a first-stage residual in a probit), the second fit's standard errors treat
+    that regressor as known and are too small. murphy_topel(first, second, generated)
+    gives the second fit Murphy and Topel's covariance, which adds the first model's
+    estimation error; the estimates are unchanged.
     """, ("Greene, W. H. (2018). Econometric Analysis, 8th ed., chapter 14, \"Maximum likelihood estimation\". Pearson.",
+          "Murphy, K. M. and Topel, R. H. (1985). Estimation and inference in two-step econometric models. Journal of Business and Economic Statistics 3(4), 370-379.",
           "White, H. (1982). Maximum likelihood estimation of misspecified models. Econometrica 50(1), 1-25. doi:10.2307/1912526",
           ("Engle, R. F. (1984). Wald, likelihood ratio, and Lagrange multiplier tests in econometrics. In Griliches, Z. and Intriligator, M. D. (eds.), Handbook of Econometrics, volume 2, chapter 13, 775-826. North-Holland. doi:10.1016/s1573-4412(84)02005-5")))
 add_topic("garch", "Volatility models (GARCH)", """

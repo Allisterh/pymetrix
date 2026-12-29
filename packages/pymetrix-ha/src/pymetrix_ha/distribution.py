@@ -96,13 +96,9 @@ def group_weights(block: Any, internals: dict[str, np.ndarray], by: str = "wealt
 
 def lorenz(values: np.ndarray, mass: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The Lorenz curve: the cumulative share of households (from 0) and of the total of ``values`` they hold,
-    households ordered by value. Core pymetrix's ``lorenz_points`` (after 0.1.0a31), which survey data use too; with an
-    older core, the same computed here."""
-    try:
-        from pymetrix.inequality import lorenz_points
-    except ImportError:  # core pymetrix 0.1.0a31 and older
-        return _lorenz(values, mass)
-    return lorenz_points(np.asarray(values, dtype=float).ravel(), np.asarray(mass, dtype=float).ravel())
+    households ordered by value (the same as core pymetrix's ``pymetrix.inequality.lorenz_points``, which is not part
+    of the extension API's stable modules, so it is computed here)."""
+    return _lorenz(values, mass)
 
 
 def _lorenz(values: np.ndarray, mass: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -114,14 +110,10 @@ def _lorenz(values: np.ndarray, mass: np.ndarray) -> tuple[np.ndarray, np.ndarra
 
 
 def gini(values: np.ndarray, mass: np.ndarray) -> float:
-    """The Gini coefficient, one less twice the area under the Lorenz curve (exact for a discrete distribution): core
-    pymetrix's ``gini_index`` (after 0.1.0a31), with an older core the same computed here."""
-    try:
-        from pymetrix.inequality import gini_index
-    except ImportError:  # core pymetrix 0.1.0a31 and older
-        F, L = _lorenz(values, mass)
-        return float(1.0 - np.sum(np.diff(F) * (L[1:] + L[:-1])))
-    return gini_index(np.asarray(values, dtype=float).ravel(), np.asarray(mass, dtype=float).ravel())
+    """The Gini coefficient, one less twice the area under the Lorenz curve (exact for a discrete distribution; the
+    same as core pymetrix's ``pymetrix.inequality.gini_index``, computed here for the reason ``lorenz`` gives)."""
+    F, L = _lorenz(values, mass)
+    return float(1.0 - np.sum(np.diff(F) * (L[1:] + L[:-1])))
 
 
 def top_shares(values: np.ndarray, mass: np.ndarray) -> dict[str, float]:

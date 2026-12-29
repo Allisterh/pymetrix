@@ -16,6 +16,7 @@ from .equation_tests import (
     HansenJ,
     JarqueBera,
     LjungBox,
+    NeuralNetwork,
     Sargan,
     Wald,
     White,
@@ -40,7 +41,10 @@ from .omitted import omitted_variables
 
 __all__ = [
     "ADF", "DFGLS", "KPSS", "EngleGranger", "PhillipsOuliaris", "PhillipsPerron", "VarianceRatio", "ZivotAndrews", "ARCH", "CUSUM", "CUSUMSQ", "QuandtAndrews", "StructuralBreaks", "bai_perron", "Granger", "Portmanteau", "VARNormality", "RESET", "BreuschGodfrey", "BreuschPagan", "Chow", "Endogeneity", "FirstStage",
-    "JarqueBera", "LjungBox", "Sargan", "Test", "TestResult", "Wald", "White", "available_tests", "compare",
+    "JarqueBera", "LjungBox", "Sargan", "Test",
+    # the panel tests and the two equation tests run by name (data.test("cips", ...)), public as the others are
+    "Breitung", "CIPS", "FisherADF", "Hadri", "ImPesaranShin", "LevinLinChu", "Kao", "Pedroni", "Westerlund", "HansenJ",
+    "NeuralNetwork", "TestResult", "Wald", "White", "available_tests", "compare",
     "OrderSelection", "acf", "diagnostics", "forecast_accuracy", "pacf", "register", "run_test", "select_order",
     "berkowitz", "crps_mixture", "crps_normal", "crps_sample", "log_score_mixture", "log_score_normal", "log_score_sample", "pit_mixture",
     "pit_normal", "pit_sample", "Predictive", "crps_quantiles", "knuppel", "pit_histogram", "pit_uniformity", "rossi_sekhposyan",
