@@ -462,6 +462,9 @@
   at once, since they do not depend on the draws. The arithmetic and the normals drawn are the same, so for a given
   seed every draw is unchanged to the last bit: `BVARSV(...).fit(draws=500, burn=250)` on three series and 200
   quarters went from 9.3 to 1.2 s, `TVPVAR(...).fit(draws=300, burn=150)` from 10.5 to 3.6 s.
+- **`Dataset.to_freq` counts each period's sub-periods in one step**, instead of building a `pd.period_range` for every
+  converted period. The result is the same; nowcast backtests, tracking and news, which convert the monthly data on
+  every day they look at, are about 1.3 times faster (a bridge backtest over 2019-24: 19.5 to 15.0 s).
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
   imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the
