@@ -64,6 +64,13 @@ def _found() -> dict[str, str]:
             obj = getattr(module, name, None)
             if obj is not None and not (getattr(obj, "__module__", "") or "").startswith("pymetrix_"):
                 visit(f"{module_name}.{name}", obj)
+    # the tests run by name (``data.test("cips", draws=...)``) take their options as keywords, whether or not the class
+    # is in an __all__: pymetrix.stats imports them all
+    from pymetrix.plugins import registry
+
+    for entry in registry("tests").entries():
+        if (entry.obj.__module__ or "").startswith("pymetrix."):
+            visit(f"pymetrix.stats.{entry.obj.__name__}", entry.obj)
     return out
 
 

@@ -1,6 +1,6 @@
 from .covariance import Cluster
 from .equation import Equation, Term
-from .families import CLogLog, Gaussian, Logit, Multinomial, NegativeBinomial, OrderedCLogLog, OrderedLogit, OrderedProbit, Poisson, Probit, Tobit, ZeroInflatedPoisson
+from .families import CLogLog, Gaussian, Logit, Multinomial, NegativeBinomial, OrderedCLogLog, PanelPoisson, OrderedLogit, OrderedProbit, Poisson, Probit, Tobit, ZeroInflatedPoisson
 from .fitted import FittedEquation
 from .methods import (
     IV,
@@ -17,6 +17,8 @@ from .bayes_quantile import BayesQuantile
 from .quantile import Quantile, QuantileProcess, quantile_process
 from .robust import RobustLS
 from .ml import ML
+from .twostep import murphy_topel
+from .vuong import vuong
 from .regression_extras import CochraneOrcutt, MultiplicativeHeteroskedasticity, PraisWinsten, StochasticFrontier, cox_test, j_test
 from .params import Draws, Params, PointEstimate
 from .priors import Beta, Gamma, InvGamma, InvGamma1, InvGamma2, Normal, Uniform
@@ -28,9 +30,9 @@ from .timeseries import ARMA, GARCH
 __all__ = [
     "APARCH", "ARMA", "EGARCH", "FIGARCH", "GARCH", "TARCH", "GMM", "MomentGMM", "FittedGMM", "IV", "IVGMM", "LIML", "ML", "OLS", "ArellanoBond", "Bayes", "Beta", "Between", "Calibrated",
     "Cluster", "Draws", "Equation", "FamaMacBeth", "FirstDifference", "FittedEquation", "Gamma", "Gaussian",
-    "CLogLog", "OrderedCLogLog", "Heckman", "marginal_effects", "predictive_margins", "NegativeBinomial", "OrderedLogit", "OrderedProbit", "ZeroInflatedPoisson", "InvGamma", "InvGamma1", "InvGamma2", "Logit", "Multinomial", "Normal", "Params", "PointEstimate", "Poisson", "Probit", "BayesQuantile", "Quantile", "QuantileProcess", "quantile_process", "RobustLS",
+    "CLogLog", "OrderedCLogLog", "Heckman", "marginal_effects", "predictive_margins", "NegativeBinomial", "PanelPoisson", "OrderedLogit", "OrderedProbit", "ZeroInflatedPoisson", "InvGamma", "InvGamma1", "InvGamma2", "Logit", "Multinomial", "Normal", "Params", "PointEstimate", "Poisson", "Probit", "BayesQuantile", "Quantile", "QuantileProcess", "quantile_process", "RobustLS",
     "RandomEffects", "RollingFit", "Term", "Tobit", "Uniform", "CochraneOrcutt", "PraisWinsten", "MultiplicativeHeteroskedasticity",
-    "StochasticFrontier", "j_test", "cox_test", "ols",
+    "StochasticFrontier", "j_test", "cox_test", "vuong", "murphy_topel", "ols",
 ]
 
 _PLUGIN_NAMES = {

@@ -45,6 +45,7 @@ from collections.abc import Iterable, Mapping
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
+from ._beta import positional
 
 __all__ = ["CORE_PACKAGES", "DIFFERS", "SAME", "UNSPECIFIED", "acknowledge_handover", "current_environment",
            "declare_author", "declare_branches", "declare_environment", "declare_external_step", "environment_changes",
@@ -107,6 +108,7 @@ def _lock(listed: Iterable[str]) -> str:
     return hashlib.sha256("\n".join(sorted(listed)).encode("utf-8")).hexdigest()
 
 
+@positional()
 def current_environment(distributions: bool = True) -> dict[str, Any]:
     """The environment of this process, as the lab book records it (see the module docstring); ``distributions``:
     with the full list of installed distributions. Read once a process (the installed versions do not change while
@@ -209,6 +211,7 @@ def adopt_author(session: Any) -> dict[str, str] | None:
     return {"declared": name, "how": how}
 
 
+@positional()
 def open_project(path: str | Path, author: str | None = None, **kwargs: Any) -> Any:
     """``pymetrix.commands.load_project(path, **kwargs)``, declaring who works in the session: the ``opened`` entry
     keeps the account label it was opened under and records ``author`` as declared; the entries after it are by
@@ -226,6 +229,7 @@ def open_project(path: str | Path, author: str | None = None, **kwargs: Any) -> 
     return session
 
 
+@positional()
 def declare_author(session: Any, author: str, note: str = "") -> dict[str, Any]:
     """Declare who works in ``session`` from now on, after it was opened: an ``author`` entry, linked to the session
     and distinct from the account label its ``opened`` entry has; the entries after it are by ``author``, marked
@@ -252,6 +256,7 @@ def _account(session: Any) -> dict[str, Any]:
     return declared_by(session, actor.as_dict())
 
 
+@positional(2)
 def acknowledge_handover(session: Any, note: str = "") -> dict[str, Any]:
     """Record that the person now working in ``session`` took over the work as last saved: a ``handover`` entry naming
     the save it acknowledges (its entry, session and who saved it). Like every entry it is kept when the project is
@@ -270,6 +275,7 @@ def acknowledge_handover(session: Any, note: str = "") -> dict[str, Any]:
     return book.append("handover", data, by=_account(session))
 
 
+@positional(2)
 def declare_environment(session: Any, stage: str = "preparation", lock: str | Path | None = None,
                         python: str = "", platform: str = "", packages: Mapping[str, str] | None = None,
                         note: str = "") -> dict[str, Any]:
@@ -301,6 +307,7 @@ def declare_environment(session: Any, stage: str = "preparation", lock: str | Pa
     return lab_book(session).append("environment", data, by=_account(session))
 
 
+@positional()
 def declare_branches(session: Any, files: Iterable[str | Path], note: str = "") -> dict[str, Any]:
     """Name the workfiles that are branches of this one (sibling copies other authors worked on), so ``verify`` can say
     which are present beside it and compare each with this one (``compare_runs`` on the fits both have; the branch is
@@ -328,6 +335,7 @@ def _file_record(given: str | Path, what: str) -> dict[str, Any]:
     return {"file": path.name, "sha256": digest, "bytes": path.stat().st_size}
 
 
+@positional(3)
 def declare_external_step(session: Any, name: str, command: str | None = None,
                           inputs: Iterable[str | Path] = (), outputs: Iterable[str | Path] = (),
                           note: str = "") -> dict[str, Any]:

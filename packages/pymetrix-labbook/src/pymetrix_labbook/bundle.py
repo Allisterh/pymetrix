@@ -36,6 +36,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
+from ._beta import positional
 
 __all__ = ["REVIEW", "REVIEW_HTML", "ReviewBundle", "export_review_bundle"]
 
@@ -456,6 +457,7 @@ def _zip(members: dict[str, bytes]) -> bytes:
     return out.getvalue()
 
 
+@positional(2)
 def export_review_bundle(project: str | Path, path: str | Path | None = None, *, deposit: str | Path | None = None,
                          replay: bool = True, trust: bool | None = None, sources: Any = None) -> ReviewBundle:
     """Write a review bundle for a saved workfile (see the module docstring) to ``path``: a zip file, or a folder for

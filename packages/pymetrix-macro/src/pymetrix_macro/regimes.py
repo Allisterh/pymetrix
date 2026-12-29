@@ -55,7 +55,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -65,6 +65,7 @@ from pymetrix.extension import api
 from pymetrix.errors import SpecificationError
 from pymetrix.output import Table
 from pymetrix import ModelError
+from ._beta import maturity, positional
 
 __all__ = ["Regime", "RegimeFilter", "parse_regimes", "regime_filter"]
 
@@ -73,12 +74,14 @@ REGIMES = "regimes"  # the decompositions' part for the regimes' constants
 _NAME = re.compile(r"[A-Za-z0-9_.]+")
 
 
+@positional(3)
 @dataclass(frozen=True)
 class Regime:
     """Parameter values (``params``) and equations replaced by name (``equations``) from period ``start`` on: see the
     module docstring. ``end``: the last period of a temporary regime, after which the regime before it resumes.
     ``expected=False``: a surprise, unknown until it starts and then believed permanent. ``description``: what it is,
     for people (a model text's quoted description of the regime)."""
+    maturity: ClassVar[str] = "experimental"
 
     start: Any
     params: Mapping[str, float] = field(default_factory=dict)
@@ -113,6 +116,7 @@ class Regime:
         return hash((self.start, tuple(self.params.items()), tuple(self.equations.items()), self.name, self.end, self.expected))
 
 
+@maturity("experimental")
 @api("pymetrix:parse_regimes")
 def parse_regimes(text: str) -> tuple[Regime, ...]:
     """Regimes written as text, as the dialogs take them: ``"2009Q1: phi_pi=1.2; 2025Q1..2026Q4: rho=1, phi_pi=0"``.
@@ -805,6 +809,7 @@ def smooth(sol: Any, system: Any, regimes: Any, data: Any, span: Any = None, sta
                         tuple(system.observables), as_regimes(regimes), rules)
 
 
+@maturity("experimental")
 @api("pymetrix:regime_filter")
 def regime_filter(obj: Any, data: Any, regimes: Any = None, measurement: Any = None, shock_sd: Mapping[str, float] | None = None,
                   span: Any = None, start: str = "auto", presample: int = 0, shocks: Sequence[str] | None = None) -> RegimeFilter:

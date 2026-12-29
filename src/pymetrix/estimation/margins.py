@@ -54,6 +54,9 @@ def _setup(fit: FittedEquation) -> dict[str, Any]:
     terms = {t.label: t.expr for t in getattr(fit.equation, "terms", ())}
     exprs: dict[str, dict[str, Expr]] = {"X": terms}
     if isinstance(family, LIMITED):
+        from .limited import _refuse_fixed_effects
+
+        _refuse_fixed_effects(fit, "marginal effects")
         model, theta, cov = _rebuild(fit)
         response, inputs, names = model.response, model.inputs, model.input_names
         categories = model.categories if isinstance(family, (*ORDERED, Multinomial)) else []

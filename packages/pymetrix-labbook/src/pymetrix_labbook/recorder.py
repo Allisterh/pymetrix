@@ -33,6 +33,7 @@ import weakref
 from typing import Any
 
 from .chain import Chain
+from ._beta import positional
 
 __all__ = ["FILE", "KEY", "SCHEME", "fingerprint", "fingerprint_parts", "lab_book", "observe", "saved_history_fingerprint"]
 
@@ -164,6 +165,7 @@ def fingerprint_parts(obj: Any) -> dict[str, str]:
     return out
 
 
+@positional()
 def fingerprint(obj: Any, scheme: int = SCHEME) -> str | None:
     """A short fingerprint of a dataset's values or a result's estimates, for checking a replay; None for objects it
     cannot fingerprint. Estimates are rounded to 10 significant digits, so a replay on another machine matches.
@@ -261,6 +263,7 @@ def saved_history_fingerprint(history: Any) -> str:
     return _history_fingerprint([r for r in history if r.ok or r.skipped or r.pruned or r.deferred])
 
 
+@positional()
 def lab_book(session: Any, new: tuple[Any, ...] = (), opening: bool = False) -> Chain:
     """The lab book of a session: read from its project, or started now (a ``start`` entry). ``new``: the records of
     the event that starts it, which are not work done before it; ``opening``: it starts at a project's opening."""
@@ -309,7 +312,7 @@ def observe(event: Any) -> None:
     session = event.session
     if event.kind in ("step", "failed") and event.during == "opening":
         return
-    book = lab_book(session, tuple(event.records) if event.kind in ("step", "failed") else (), event.kind == "opened")
+    book = lab_book(session, new=tuple(event.records) if event.kind in ("step", "failed") else (), opening=event.kind == "opened")
     when, by = event.time, _by(event)
     if event.kind in ("step", "failed"):
         from .plan import plan_label
