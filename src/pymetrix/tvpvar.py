@@ -58,7 +58,9 @@ def ffbs(y: np.ndarray, Z: np.ndarray, H: np.ndarray, Q: np.ndarray, a0: np.ndar
     One state and one series (each stochastic-volatility draw) take a path in plain floats; otherwise the backward
     pass's gains and Cholesky factors, which do not depend on the draws, are computed for every period at once. Both
     do the same arithmetic in the same order as the period-by-period matrix recursions and draw the same normals
-    from ``rng``, so the draws are unchanged, only faster."""
+    from ``rng``. The stacked path gives the same draws to the last bit; the float path does too where the linear
+    algebra library rounds a 1 x 1 product and solve as plain floats do (OpenBLAS), and to rounding elsewhere (macOS's
+    Accelerate rounds them its own way)."""
     if len(a0) == 1 and np.shape(y)[1] == 1:
         return _ffbs_scalar(y, Z, H, Q, a0, P0, rng, c)
     T, k = len(y), len(a0)

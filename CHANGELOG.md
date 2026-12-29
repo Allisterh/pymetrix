@@ -460,8 +460,9 @@
   sampler behind both (`pymetrix.tvpvar.ffbs`) takes each stochastic-volatility draw (one state, one series) in plain
   floats rather than 1 x 1 matrix calls, and computes the backward pass's gains and Cholesky factors for every period
   at once, since they do not depend on the draws. The arithmetic and the normals drawn are the same, so for a given
-  seed every draw is unchanged to the last bit: `BVARSV(...).fit(draws=500, burn=250)` on three series and 200
-  quarters went from 9.3 to 1.2 s, `TVPVAR(...).fit(draws=300, burn=150)` from 10.5 to 3.6 s.
+  seed every draw is unchanged: to the last bit with OpenBLAS (Linux), and to rounding on macOS, whose Accelerate
+  library rounds the old 1 x 1 matrix calls differently from plain floats. `BVARSV(...).fit(draws=500, burn=250)`
+  on three series and 200 quarters went from 9.3 to 1.2 s, `TVPVAR(...).fit(draws=300, burn=150)` from 10.5 to 3.6 s.
 - **`Dataset.to_freq` counts each period's sub-periods in one step**, instead of building a `pd.period_range` for every
   converted period. The result is the same; nowcast backtests, tracking and news, which convert the monthly data on
   every day they look at, are about 1.3 times faster (a bridge backtest over 2019-24: 19.5 to 15.0 s).
