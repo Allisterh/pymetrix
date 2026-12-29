@@ -1355,7 +1355,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.special.gamma` | FittedDurationModel (predict); acd (per) |
 | `scipy.special.gammaln` | and 21 internal helpers |
 | `scipy.special.log_ndtr` | and 6 internal helpers |
-| `scipy.special.logsumexp` | BMA.fit; and 2 internal helpers |
+| `scipy.special.logsumexp` | BMA.fit; and 1 internal helper |
 | `scipy.special.multigammaln` | and 2 internal helpers |
 | `scipy.special.ndtr` | Probit (mean); and 11 internal helpers |
 | `scipy.special.ndtri` | TwoPieceNormal (band); and 10 internal helpers |
