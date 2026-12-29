@@ -18,6 +18,9 @@ from pymetrix.extension import register as add
 
 from ._version import __version__
 
+# the tier of this plugin's public names that state none of their own: seasonal adjustment (docs/features.md)
+__maturity__ = "beta"
+
 PLUGIN = PluginInfo(
     name="pymetrix-seasonal",
     version=__version__,

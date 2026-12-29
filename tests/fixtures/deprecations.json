@@ -199,6 +199,16 @@
   "since": "0.1.0a23",
   "use": "coverage="
  },
+ "pymetrix.GMM(start=)": {
+  "removal": "0.2",
+  "since": "Unreleased",
+  "use": "start_params="
+ },
+ "pymetrix.IV(start=)": {
+  "removal": "0.2",
+  "since": "Unreleased",
+  "use": "start_params="
+ },
  "pymetrix.LocalProjection.fit(alpha=)": {
   "removal": "0.1.0b1",
   "since": "0.1.0a23",
@@ -209,10 +219,20 @@
   "since": "0.1.0a23",
   "use": "coverage="
  },
+ "pymetrix.ML(start=)": {
+  "removal": "0.2",
+  "since": "Unreleased",
+  "use": "start_params="
+ },
  "pymetrix.Matrix.__pow__ (a square matrix to a whole power)": {
   "removal": "0.2",
   "since": "0.1.0a10",
   "use": "A.power(n) for the matrix power; A ** n becomes element by element"
+ },
+ "pymetrix.MomentGMM(start=)": {
+  "removal": "0.2",
+  "since": "Unreleased",
+  "use": "start_params="
  },
  "pymetrix.NowcastDensity(level=)": {
   "removal": "0.1.0b1",
@@ -229,6 +249,11 @@
   "since": "0.1.0a23",
   "use": ".coverage"
  },
+ "pymetrix.OLS(start=)": {
+  "removal": "0.2",
+  "since": "Unreleased",
+  "use": "start_params="
+ },
  "pymetrix.ProxySVAR.historical_decomposition(alpha=)": {
   "removal": "0.1.0b1",
   "since": "0.1.0a23",
@@ -243,6 +268,16 @@
   "removal": "0.1.0b1",
   "since": "0.1.0a23",
   "use": ".diagnostics_alpha"
+ },
+ "pymetrix.StateSpace.fit(start=)": {
+  "removal": "0.2",
+  "since": "Unreleased",
+  "use": "start_params="
+ },
+ "pymetrix.System.fit(start=)": {
+  "removal": "0.2",
+  "since": "Unreleased",
+  "use": "start_params="
  },
  "pymetrix.TreatmentEffect(covariates=)": {
   "removal": "0.1.0b1",
@@ -394,12 +429,52 @@
   "since": "0.1.0a23",
   "use": "controls="
  },
+ "pymetrix.stats.CIPS(replications=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.stats.CIPS.replications": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
+ "pymetrix.stats.ImPesaranShin(replications=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.stats.ImPesaranShin.replications": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
+ "pymetrix.stats.Pedroni(replications=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.stats.Pedroni.replications": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
  "pymetrix.stats.PerronBreak(reps=)": {
   "removal": "0.1.0b1",
   "since": "0.1.0a23",
   "use": "draws="
  },
  "pymetrix.stats.PerronBreak.reps": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
+ "pymetrix.stats.Westerlund(replications=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.stats.Westerlund.replications": {
   "removal": "0.1.0b1",
   "since": "0.1.0a23",
   "use": ".draws"

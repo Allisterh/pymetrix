@@ -34,6 +34,7 @@ from pymetrix.extension import plugin_context
 from . import PLUGIN
 from .blacklitterman import BlackLittermanPosterior, view_label
 from .portfolio import _solve
+from ._beta import positional
 
 if TYPE_CHECKING:
     from pymetrix.data import Dataset
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
 STRATEGIES = ("equal_weight", "inverse_volatility", "min_variance", "max_sharpe", "risk_parity")
 
 
+@positional(2)
 def risk_parity_weights(cov: Any, budgets: Any = None) -> np.ndarray:
     """Long-only weights whose shares of the portfolio's variance are ``budgets`` (equal by default)."""
     S = np.asarray(cov, float)

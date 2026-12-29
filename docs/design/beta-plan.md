@@ -45,42 +45,50 @@ A checklist for tagging 0.1.0b1. Each item is small enough to check by a test or
   them (24 December 2026).
 - [ ] [Stability and versions](../stability.md) states the beta's promises: what is public, each tier's promise, the
   deprecation policy, the project file promise, the extension API promise, and the Python and dependency window.
-- [ ] One definition of "public" (section 2), with its list of public modules in the code, read by the docs build,
+- [x] One definition of "public" (section 2), with its list of public modules in the code, read by the docs build,
   the API pages and the tests.
 
 **Tiers**
 
-- [ ] Every public name has a tier, or belongs to a category whose tier is stated once. Result classes take their
+- [x] Every public name has a tier, or belongs to a category whose tier is stated once. Result classes take their
   estimator's tier, and errors and data types are interface-stable. A test fails on an untiered public name.
-- [ ] Functions can carry a tier, it is shown on their help and API pages, and features.md agrees with it
+- [x] Functions can carry a tier, it is shown on their help and API pages, and features.md agrees with it
   (tests/test_features_maturity.py extended to functions).
-- [ ] Experimental features are marked in the API, the dialogs, the help, reports' provenance and the docs (section 4).
+- [x] Experimental features are marked in the API, the dialogs, the help, reports' provenance and the docs (section 4).
 
 **Surface**
 
-- [ ] A test pins the public surface: the names and signatures of every public module, grown from
+- [x] A test pins the public surface: the names and signatures of every public module, grown from
   `scripts/public_surface.py`. A change fails it until the snapshot is updated in the same commit as a CHANGELOG entry.
-- [ ] A test pins the extension API's names and their signatures, per minor version.
+- [x] A test pins the extension API's names and their signatures, per minor version.
 - [ ] The renames deprecated in 0.1.0a23 (74 callables) are removed, as a30 announced. Their migrations stay, so
   saved projects keep opening.
-- [ ] Arguments beyond each callable's leading positional ones are keyword-only in the promise, and a warning says so
+- [x] Arguments beyond each callable's leading positional ones are keyword-only in the promise, and a warning says so
   when they are passed by position (section 3).
-- [ ] The lock-in items of the audit are resolved:
+- [x] The lock-in items of the audit are resolved:
   - the `FactorModel` name collision;
   - `PlannedError` and the stale module docstring;
   - V1 and P1, either landed or dropped for good;
   - the plugins' version ceilings.
-- [ ] The docs and examples import only from public modules. The plugin example uses `pymetrix.extension`.
+- [x] The docs and examples import only from public modules. The plugin example uses `pymetrix.extension`.
 
 **Process**
 
-- [ ] The CHANGELOG has a fixed layout for every release: Added, Changed, Deprecated, Removed (breaking), Results that
+- [x] The CHANGELOG has a fixed layout for every release: Added, Changed, Deprecated, Removed (breaking), Results that
   change, Fixed. Every entry that changes results is marked.
 - [x] CI runs Python 3.14, as well as the versions in the support window.
 - [ ] The release gates pass (`pytest -m release_gate --run-slow`).
 - [ ] The first collaborators' must-fix findings are fixed (GOVERNANCE.md, Decided 5).
 - [x] The contribution terms are settled as the owner decides (section 8), and CONTRIBUTING.md and GOVERNANCE.md
   say the same. Open: whether the sign-off is checked automatically, and when broad code contributions open.
+
+*Checked on `research/road-to-beta`, 26 December 2026 (phase 5). What is left for 0.1.0b1: the stability page and the
+a23 renames' removal, which are the release commit's (item 15); the release gates (`pytest -m release_gate
+--run-slow`), which run with the release once CI resumes; and the first collaborators' must-fix findings, which are
+outside the repository. One tick has a caveat: the first-party plugins' functions warn past their lead only with a
+pymetrix that has the extension API 1.24, since their floor, 0.1.0a31, has 1.22. Experimental entries are marked in
+the menus since 29 December 2026 (in italics, with an amber mark and a tooltip; their text stays the menu path the
+docs cite).*
 
 ## 2. What "public" means
 
@@ -450,6 +458,15 @@ out there; every other library and plugin installs, and a sample of 40 test file
 are written as steps (docs/releasing.md, "The first beta"), with `scripts/deprecations.py` listing what 0.1.0b1
 removes and where, and printing its CHANGELOG entry; the removal itself, the stability page, the README and the move
 from "alpha" to "beta" are the release commit's, so they wait for the owner's go-ahead.*
+
+*Phase 5, on `research/road-to-beta` (26 December 2026), the entry criteria checked and the items left from phase 2.
+Item 7: P1 landed (`start` -> `start_params` on `OLS`, `IV`, `ML`, `GMM`, `MomentGMM`, `StateSpace.fit` and
+`System.fit`, deprecated until 0.2, with saved settings, recorded calls and dialog steps migrated); V1 dropped. Item 8:
+the docs, examples and the plugin template's generated tests import only public modules (`NOT_YET` is empty;
+`pymetrix.io` joins the modules users are taught). Item 5's plugin batch and the plugins' tiers: each first-party
+plugin states its package's tier (`__maturity__`, read by `pymetrix._maturity.plugin_tier`), its dialogs and settings
+classes their own, pymetrix-macro's experimental functions theirs, and the plugins' 35 unrecorded public functions and
+four settings classes take `@positional` through a `_beta.py` that falls back on 0.1.0a31, so the floors stay.*
 
 **Phase 4: the support window and the beta (0.1.0a35, then 0.1.0b1).**
 
