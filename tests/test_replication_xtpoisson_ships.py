@@ -6,8 +6,8 @@ months of service as the exposure, as Stata's Longitudinal-Data/Panel-Data Refer
 Example 1) fits them: the gamma random-effects and the conditional fixed-effects Poisson
 (data/published/xtpoisson_ships.json, Stata's printed output). The log likelihoods, the incidence-rate ratios
 (exp(b)), alpha and its log, and the Wald statistics are compared to half a unit in the last printed digit; the
-standard errors to that or 2e-6 relative, whichever is wider: Stata's and pymetrix's numerical second derivatives differ at that level, which
-moves the seventh printed digit by up to nine units (the standard error of ln(alpha)).
+standard errors to that or 2e-6 relative, whichever is wider: Stata's and pymetrix's numerical second derivatives
+differ at that level, which moves the seventh printed digit by up to nine units (the standard error of ln(alpha)).
 
 The data are Stata Press's ships.dta, which states no licence for redistribution: the notebook downloads it into
 ~/.cache/pymetrix/replications/stata-press/, and this test reads it from there, never from the network, and is

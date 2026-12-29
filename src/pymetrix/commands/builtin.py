@@ -506,6 +506,7 @@ class DefineEquation(Command):
 _FAMILIES = {"logit": Logit, "probit": Probit, "poisson": Poisson, "cloglog": CLogLog}
 _LIMITED_FAMILIES = ("negative binomial", "negative binomial nb1", "negative binomial nbp", "zero-inflated poisson",
                      "poisson fixed effects", "poisson random effects",
+                     "negative binomial fixed effects", "negative binomial random effects",
                      "ordered logit", "ordered probit", "multinomial logit", "tobit", "ordered cloglog")
 
 
@@ -576,9 +577,10 @@ class FitEquation(Command):
     family: Annotated[Literal["gaussian", "logit", "probit", "poisson", "negative binomial", "negative binomial nb1",
                               "negative binomial nbp", "zero-inflated poisson", "ordered logit", "ordered probit",
                               "multinomial logit", "tobit", "cloglog", "ordered cloglog", "poisson fixed effects",
-                              "poisson random effects"], Widget("choice", show_if=("method", _kind("ml", "bayes")),
+                              "poisson random effects", "negative binomial fixed effects",
+                              "negative binomial random effects"], Widget("choice", show_if=("method", _kind("ml", "bayes")),
                       help="logit, probit, complementary log-log for 0/1 outcomes; poisson, negative binomial, zero-inflated for counts "
-                           "(and Poisson with fixed or random effects on a panel); ordered, "
+                           "(and Poisson or negative binomial with fixed or random effects on a panel); ordered, "
                            "multinomial for choices; tobit if censored")] = "gaussian"
     censor_left: Annotated[str, Widget("text", show_if=("family", ("tobit",)), help="the lower limit (empty: none)")] = "0"
     censor_right: Annotated[str, Widget("text", show_if=("family", ("tobit",)), help="the upper limit (empty: none)")] = ""
@@ -738,6 +740,10 @@ class FitEquation(Command):
             from ..estimation import PanelPoisson
 
             return PanelPoisson(effects=self.family.split()[1])
+        if self.family in ("negative binomial fixed effects", "negative binomial random effects"):
+            from ..estimation import PanelNegativeBinomial
+
+            return PanelNegativeBinomial(effects=self.family.split()[2])
         if self.family.startswith("negative binomial"):  # "negative binomial" is NB2; " nb1" and " nbp" the others
             return NegativeBinomial(form=self.family.removeprefix("negative binomial").strip() or "nb2")
         return {"ordered logit": OrderedLogit, "ordered probit": OrderedProbit,
