@@ -411,6 +411,13 @@
 
 ### Changed
 
+- **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
+  `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
+  imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the
+  public surface's pin missed them. They are now listed beside `ADF` and the others, and check their arguments as
+  those do: the variable or variables by position, the rest by keyword (a `DeprecationWarning` now, keyword-only
+  from 0.2).
+
 - **Experimental commands are marked in the menus** (docs/design/beta-plan.md, section 4). A dialog whose tier is
   experimental is listed in italics, with an amber mark and a tooltip saying what experimental means, as its title bar
   and help already say; its text is unchanged, so the menu paths in the docs and help still read the same. Three
