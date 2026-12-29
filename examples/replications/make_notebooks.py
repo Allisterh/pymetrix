@@ -1399,8 +1399,8 @@ of Greene (2008), Poisson, NB1, NB2 and NBP for men with Riphahn, Wambach and Mi
 coefficients and t ratios. And Greene's NLOGIT output as his slides print it, program output from the textbook's
 author: Poisson, NB2 and NBP on all person-years, with average partial effects for the first two; a Poisson with
 three regressors and its likelihood ratio and Wald tests; Poissons for men and women apart; and a Poisson for the
-number of children on Mroz's data. Not compared: the zero-inflated Poisson (below) and the Murphy-Topel correction
-on the Mroz slides (pymetrix has none).
+number of children on Mroz's data, then a logit of participation with the fitted count as a regressor and Murphy
+and Topel's corrected standard errors. Not compared: the zero-inflated Poisson (below).
 
 **Data.** The Journal of Applied Econometrics data archive's file, whose readme restricts its use to scientific
 studies: **this notebook downloads it** (pinned by SHA-256, `jae.py`) into `~/.cache/pymetrix/replications/jae/`,
@@ -1410,7 +1410,8 @@ age squared over 1,000: neither is stated, both are what reproduce his estimates
 
 **In pymetrix.** `Equation(..., family=Poisson())` and `family=NegativeBinomial()` (NB2; `form="nb1"` and
 `form="nbp"` for the others) fitted by `ML()`; the negative binomial's standard errors as NLOGIT computes them by
-`ML(cov="opg")`, the outer product of the scores (BHHH); average partial effects by `marginal_effects()`; Vuong's test by `vuong()`."""),
+`ML(cov="opg")`, the outer product of the scores (BHHH); average partial effects by `marginal_effects()`; Vuong's test by `vuong()`;
+Murphy and Topel's standard errors by `murphy_topel()`."""),
     ("code", SETUP + """
 import greene
 import jae
