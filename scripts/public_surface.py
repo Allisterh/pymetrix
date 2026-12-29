@@ -274,6 +274,8 @@ def imports() -> dict[str, Any]:
             add(examples, "examples", _imports_in_text(f.read_text(encoding="utf-8").replace("\\n", "\n")))
     docs: dict[str, dict[str, set[str]]] = {}
     for f in sorted((ROOT / "docs").rglob("*.md")):
+        if f.relative_to(ROOT / "docs").parts[0] in ("design", "reference"):
+            continue  # design notes cite pymetrix's internals on purpose; the reference is generated
         add(docs, "docs", _imports_in_text(f.read_text(encoding="utf-8")))
 
     def summarise(table: dict[str, dict[str, set[str]]]) -> dict[str, Any]:

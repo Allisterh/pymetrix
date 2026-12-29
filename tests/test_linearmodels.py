@@ -223,7 +223,7 @@ def test_method_settings_sub_form(ivdata):
     settings.sub["backend_options"].widget.setText("")
     assert isinstance(settings.sub["tol"].widget, QtWidgets.QLineEdit)  # small tolerances are typed, not spun
     dialog.editors["method"].widget.setCurrentText("ML")
-    assert list(dialog.editors["method_settings"].sub) == ["optimizer", "max_iter", "tol", "start"]
+    assert list(dialog.editors["method_settings"].sub) == ["optimizer", "max_iter", "tol", "start_params"]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         assert dialog.row_visible("family")

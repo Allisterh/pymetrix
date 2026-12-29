@@ -31,6 +31,7 @@ from pymetrix.translation import (ERROR, NOTE, TRANSLATED, Arg, Code, New, Outco
 from .expressions import Converter, Gap, py_name
 from .left import COVERED, reason
 from .parse import Node, Program, RStatement, parse_r, show
+from ._beta import positional
 
 __all__ = ["RTranslation", "translate_r"]
 
@@ -1811,6 +1812,7 @@ def _merge_lines(program: Program) -> Program:
     return Program(program.source, program.lines, tuple(out), program.comments)
 
 
+@positional(2)
 def translate_r(source: Any, data: Any = None, *, read_options: Any = None, folder: Any = None,
                 fixest_vcov: str = "cluster") -> RTranslation:
     """An R script translated: ``.script`` (readable Python), ``.report`` (a row per line: translated, translated

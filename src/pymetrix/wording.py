@@ -156,6 +156,7 @@ FIELD_LABELS: dict[str, str] = {
     "priors": "Priors",
     "fixed": "Fixed values",
     "guess": "Starting values",
+    "start_params": "Starting values",
     "seed": "Seed",
     "draws": "Draws",
     "reps": "Replications",
@@ -1446,6 +1447,12 @@ def dialog_window_title(cls: type, menu: str | None = None) -> str:
 
     title = dialog_title(cls, menu)
     return f"{title} — experimental" if tier_of(cls) == "experimental" else title
+
+
+EXPERIMENTAL_MENU_NOTE = "Experimental: working but thinly checked, and likely to change (its help says more)"
+"""The tooltip of an experimental command's menu item, which is also shown in italics with an amber mark (the beta
+plan's marking of experimental features in the menus, as ``dialog_window_title`` marks the dialog's title bar). Its
+text stays the menu path the docs and help cite."""
 
 
 # ------------------------------------------------------------------------------------------- summary statistics

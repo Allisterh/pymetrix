@@ -17,7 +17,7 @@ from typing import Annotated, ClassVar, Literal
 import numpy as np
 
 from pymetrix import Dataset, Equation, toolkit
-from pymetrix.forms import Widget
+from pymetrix.extension import Widget
 
 
 @dataclass(frozen=True)
