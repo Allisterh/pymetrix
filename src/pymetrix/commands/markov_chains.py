@@ -138,7 +138,7 @@ class DiscretiseAR(Command):
     mean: Annotated[float, Widget("number", step=0.1, help="the process's unconditional mean")] = 0.0
     width: Annotated[float, Widget("number", min=0.5, max=10.0, step=0.5, advanced=True,
                                    help="Tauchen only: the grid spans this many unconditional standard deviations either side of the mean")] = 3.0
-    floden: Annotated[bool, Widget("checkbox", advanced=True, label="Flodén's base standard deviation",
+    floden: Annotated[bool, Widget("checkbox", advanced=True, label="Base standard deviation (Flodén)",
                                    help="Tauchen-Hussey only: Flodén's base, better for persistent processes")] = False
     name: str = "chain"
 

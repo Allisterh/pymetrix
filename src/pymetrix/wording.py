@@ -156,6 +156,7 @@ FIELD_LABELS: dict[str, str] = {
     "priors": "Priors",
     "fixed": "Fixed values",
     "guess": "Starting values",
+    "start_params": "Starting values",
     "seed": "Seed",
     "draws": "Draws",
     "reps": "Replications",
@@ -1129,6 +1130,7 @@ CHOICE_LABELS: dict[str, dict[Any, str]] = {  # codes kept in scripts, words in 
     "family": {"gaussian": "Gaussian", "negative binomial": "negative binomial (NB2)",
                "negative binomial nb1": "negative binomial (NB1)", "negative binomial nbp": "negative binomial (NBP, P estimated)",
                "zero-inflated poisson": "zero-inflated Poisson",
+               "poisson fixed effects": "Poisson, fixed effects (panel)", "poisson random effects": "Poisson, random effects (panel)",
                "poisson": "Poisson", "t": "Student's t", "clayton": "Clayton", "gumbel": "Gumbel", "frank": "Frank", "joe": "Joe",
                "sjc": "symmetrised Joe-Clayton", "cloglog": "complementary log-log", "ordered cloglog": "ordered complementary log-log"},
     "margins": {"empirical": "empirical (ranks)", "t": "Student's t", "skewt": "skewed t", "fitted": "the copula's fitted margins"},
@@ -1449,6 +1451,12 @@ def dialog_window_title(cls: type, menu: str | None = None) -> str:
 
     title = dialog_title(cls, menu)
     return f"{title} — experimental" if tier_of(cls) == "experimental" else title
+
+
+EXPERIMENTAL_MENU_NOTE = "Experimental: working but thinly checked, and likely to change (its help says more)"
+"""The tooltip of an experimental command's menu item, which is also shown in italics with an amber mark (the beta
+plan's marking of experimental features in the menus, as ``dialog_window_title`` marks the dialog's title bar). Its
+text stays the menu path the docs and help cite."""
 
 
 # ------------------------------------------------------------------------------------------- summary statistics

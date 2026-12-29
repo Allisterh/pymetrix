@@ -34,6 +34,7 @@ class SolveOptimalPolicy(Command):
     determines the instrument is dropped; name it if the instrument is not its target. The result shows the loss,
     the responses to shocks and the decision rules (under commitment with the Lagrange multipliers as states).
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 
@@ -84,6 +85,7 @@ class OptimalSimpleRule(Command):
     search is numerical (Nelder-Mead from the model's current coefficients, then a bounded refinement) and may find a
     local minimum, so check that the result is stable when the bounds or the model's coefficients change.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
 

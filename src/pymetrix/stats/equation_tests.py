@@ -559,6 +559,7 @@ class RESET(Test):
         return _f_result("RESET", self.null, float(u @ u), _ssr(y, np.column_stack([X, extra])), q, len(y) - X.shape[1] - q)
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class NeuralNetwork(Test):
@@ -720,6 +721,7 @@ def _weak_details(extra: Any) -> dict[str, float]:
     return out
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class HansenJ(Test):

@@ -38,6 +38,7 @@ from pymetrix.extension import api
 from pymetrix.errors import SpecificationError
 from pymetrix.output import Table
 from pymetrix import ModelError
+from ._beta import positional
 
 __all__ = ["AlgebraicEquation", "Translation", "algebraic_equations", "export_model", "write_latex"]
 
@@ -623,6 +624,7 @@ class AlgebraicEquation:
     kind: str = "equation"  # or "measurement"
 
 
+@positional(2)
 def algebraic_equations(obj: Any, style: str = "unicode") -> tuple[AlgebraicEquation, ...]:
     """The equations of ``obj`` (a template, a Dynare model or a Model with named parameters) in algebraic notation,
     ``style`` "unicode" or "latex": time as a subscript, Greek names as letters, ``d(x)`` as Δx; then the measurement

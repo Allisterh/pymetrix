@@ -27,6 +27,7 @@ from .design import cov_groups, linear_design, provenance
 from .families import CLogLog, Gaussian, Logit, Poisson, Probit
 from .fitted import FittedEquation
 from .params import point
+from .._api import renamed_arguments
 from .._positional import positional
 
 if TYPE_CHECKING:
@@ -52,7 +53,7 @@ class ML:
     observation exactly; one that predicts only some exactly is marked as not converged, with a warning. Fixed effects are not supported, since in short panels they bias the other
     coefficients (the incidental-parameters problem). ARMA errors and GARCH variance have their own optimiser, so
     the optimiser settings below do not apply to them, and their standard errors are classic or white. An
-    explicit-form equation (``y ~ a + b*exp(c*x)`` as the index) is fitted by quasi-Newton from ``start``; the
+    explicit-form equation (``y ~ a + b*exp(c*x)`` as the index) is fitted by quasi-Newton from ``start_params``; the
     optimiser choice does not apply to it.
 
     With ``weights=``, each row's log likelihood is multiplied by its weight, so the estimates are those of the data
@@ -111,7 +112,7 @@ class ML:
     tol: Annotated[float, Widget("", min=1e-14, max=1e-2, advanced=True,
                                  help="relative change in the estimates and log likelihood at which the search stops "
                                       "(not explicit-form equations)")] = 1e-10
-    start: Annotated[Mapping[str, float] | None, Widget("", advanced=True,
+    start_params: Annotated[Mapping[str, float] | None, Widget("", advanced=True,
                      help="starting values for explicit-form equations, e.g. b0=0.5, b1=0.1")] = None
     weight_kind: Annotated[Literal["sampling", "frequency"], Widget("choice", advanced=True,
                            help="what weights= are (with weights only): sampling, inverse probabilities of selection "
@@ -196,7 +197,7 @@ class ML:
 
 def _ml_explicit(m: ML, eq: Equation, data: Dataset, span: Any, where: Any, weights: Any, missing: str) -> FittedEquation:
     """An explicit-form equation's right-hand side as the family's index, eta(x; theta): ``y ~ a + b*exp(c*x)`` with
-    ``family=Logit()`` (or Probit, Poisson). Quasi-Newton on the log likelihood with its analytic score, from ``start``
+    ``family=Logit()`` (or Probit, Poisson). Quasi-Newton on the log likelihood with its analytic score, from ``start_params``
     (or each parameter's start, else 0.1), within any bounds; the classic covariance is the inverse of the exact
     Hessian, which includes the index's second derivatives; white, OPG and clustered ones use the scores."""
     from scipy.optimize import minimize
@@ -225,9 +226,9 @@ def _ml_explicit(m: ML, eq: Equation, data: Dataset, span: Any, where: Any, weig
         s, _ = _score_hessian(family, y, column(eq.rhs, theta))
         return -np.array([np.sum(w * s * column(g, theta)) for g in grads])
 
-    theta0 = _start(eq, m.start)
+    theta0 = _start(eq, m.start_params)
     if not np.isfinite(negloglike(theta0)) or negloglike(theta0) >= 1e300:
-        raise SpecificationError("the likelihood cannot be evaluated at the starting values; set start={...} or Param(start=...)")
+        raise SpecificationError("the likelihood cannot be evaluated at the starting values; set start_params={...} or Param(start=...)")
     # a right-hand side linear in its parameters is a linear index on the design d eta / d theta: perfect
     # prediction there means the likelihood has no finite maximum, whatever the optimiser reports
     probe = theta0 + np.linspace(0.37, 1.13, len(names))
@@ -499,3 +500,7 @@ def _null_loglike(family: Any, y: np.ndarray, w: np.ndarray, intercept: bool) ->
 
 
 register("methods", ML)
+
+
+# P1 (docs/notes/api-conventions.md): the starting values were `start` until this release, which deprecates it
+ML.__init__ = renamed_arguments(start="start_params")(ML.__init__)  # type: ignore[method-assign]

@@ -102,7 +102,7 @@ def test_least_squares_as_moments_is_ols_with_white_errors():
     y = 1 + 2 * x + rng.normal(size=n) * (1 + np.abs(x))
     frame = pd.DataFrame({"y": y, "x": x})
     fit = MomentGMM(lambda p, f: np.column_stack([f.y - p["a"] - p["b"] * f.x, (f.y - p["a"] - p["b"] * f.x) * f.x]),
-                    start={"a": 0.0, "b": 0.0}).fit(frame)
+                    start_params={"a": 0.0, "b": 0.0}).fit(frame)
     X = np.column_stack([np.ones(n), x])
     b = np.linalg.lstsq(X, y, rcond=None)[0]
     e = y - X @ b
@@ -119,18 +119,18 @@ def test_span_bounds_and_refusals(reference):
     assert short.stats["nobs"] == 200 and short.provenance.sample == ("1950Q1", "1999Q4")
     bounded = MomentGMM(euler, START, bounds={"gamma": (0.0, 2.0)}, weights="identity").fit(data)
     assert bounded.params.as_dict()["gamma"] <= 2.0 + 1e-12
-    for kwargs, message in (({"moments": 1}, "is a function"), ({"start": {}}, "starting values"),
+    for kwargs, message in (({"moments": 1}, "is a function"), ({"start_params": {}}, "starting values"),
                             ({"bounds": {"delta": (0, 1)}}, "not parameters"), ({"steps": "cue", "weights": "identity"}, "weights optimally")):
         with pytest.raises(SpecificationError, match=message):
-            MomentGMM(**{"moments": euler, "start": START, **kwargs})
+            MomentGMM(**{"moments": euler, "start_params": START, **kwargs})
     with pytest.raises(SpecificationError, match="underidentified"):
-        MomentGMM(lambda p, f: (f.r - p["a"]).to_numpy(), start={"a": 1.0, "b": 0.0}).fit(data)
+        MomentGMM(lambda p, f: (f.r - p["a"]).to_numpy(), start_params={"a": 1.0, "b": 0.0}).fit(data)
     with pytest.raises(SpecificationError, match="one row per row"):
-        MomentGMM(lambda p, f: np.zeros((3, 2)), start={"a": 1.0}).fit(data)
+        MomentGMM(lambda p, f: np.zeros((3, 2)), start_params={"a": 1.0}).fit(data)
     with pytest.raises(SpecificationError, match="cov='white' or 'hac'"):
         MomentGMM(euler, START, cov="classic").fit(data)
     with pytest.raises(SpecificationError, match="HAC weighting needs a time series"):
-        MomentGMM(lambda p, f: np.column_stack([f.y - p["a"], (f.y - p["a"]) ** 3]), start={"a": 0.0}, cov="hac").fit(
+        MomentGMM(lambda p, f: np.column_stack([f.y - p["a"], (f.y - p["a"]) ** 3]), start_params={"a": 0.0}, cov="hac").fit(
             pd.DataFrame({"y": np.random.default_rng(1).normal(size=50)}))
 
 
@@ -154,7 +154,7 @@ def test_an_omitted_period_is_the_same_gap_as_a_blank_one():
         u = d.y - p["b"] * d.x.shift(1)
         return np.column_stack([u * d.x.shift(1), u * d.x.shift(2)])
 
-    spec = MomentGMM(moments, start={"b": 0.1})
+    spec = MomentGMM(moments, start_params={"b": 0.1})
     a = spec.fit(Dataset.from_frame(blank))
     b = spec.fit(Dataset.from_frame(frame.drop(index=gone)))
     assert b.params.values == pytest.approx(a.params.values, rel=1e-12)

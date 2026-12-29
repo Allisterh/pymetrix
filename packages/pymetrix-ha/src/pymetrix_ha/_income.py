@@ -37,7 +37,7 @@ def rouwenhorst_income(rho, sd, n):
     discretisation of log income, an AR(1) with persistence ``rho`` and unconditional standard deviation ``sd``, on
     ``n`` states."""
     try:
-        from pymetrix.markov_chains import rouwenhorst
+        from pymetrix import rouwenhorst
     except ImportError:  # core pymetrix 0.1.0a31 and older
         from sequence_jacobian import grids
 

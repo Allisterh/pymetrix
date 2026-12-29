@@ -26,6 +26,9 @@ from pymetrix.extension import PluginInfo
 
 from ._version import __version__
 
+# the tier of this plugin's public names that state none of their own: R scripts (docs/features.md)
+__maturity__ = "experimental"
+
 PLUGIN = PluginInfo(
     name="pymetrix-r",
     version=__version__,

@@ -18,6 +18,9 @@ and what each step addresses.
 from __future__ import annotations
 
 from ._version import __version__
+
+# the tier of this plugin's public names that state none of their own: the research audit's first stage (docs/design/research-audit.md)
+__maturity__ = "experimental"
 from pymetrix.extension import PluginInfo, SessionObserver
 
 PLUGIN = PluginInfo(
