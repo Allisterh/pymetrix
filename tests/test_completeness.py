@@ -43,9 +43,13 @@ NOT_RESULTS = {
 # Results shown by the demo projects rather than a builder in tests/_gallery.py (test_result_windows.py opens both)
 FROM_DEMOS = {"Decomposition", "FittedEquation", "FittedModel", "ForecastRound", "Identification", "OSRResult",
               "OccBinPath", "OptimalPolicy", "Posterior", "SecondOrderSolution", "SweepResult"}
-# gallery builders that need a library beyond the core (tests/_gallery.py leaves them out without it)
-GALLERY_NEEDS = {"FittedLearner": "sklearn", "FittedClassifier": "sklearn", "LearnerTuning": "sklearn", "FittedCausalForest": "sklearn",
-                 "ShapValues": "shap", "SelectionStability": "sklearn"}
+# gallery builders that need a library beyond the core (tests/_gallery.py leaves them out without it): the HA plugin's
+# results come only from a solve by sequence-jacobian, which imports numba (_gallery._HA_READY)
+_HA_NEEDS = ("sequence_jacobian", "numba")
+GALLERY_NEEDS: dict[str, str | tuple[str, ...]] = {
+    "FittedLearner": "sklearn", "FittedClassifier": "sklearn", "LearnerTuning": "sklearn", "FittedCausalForest": "sklearn",
+    "ShapValues": "shap", "SelectionStability": "sklearn",
+    "HASteadyState": _HA_NEEDS, "HALinear": _HA_NEEDS, "HADecomposition": _HA_NEEDS, "HATransition": _HA_NEEDS}
 
 # provenance is being added type by type (docs/notes/api-conventions.md, section 6)
 NO_PROVENANCE: dict[str, str] = {
@@ -270,8 +274,8 @@ def _in_gallery(cls: type) -> bool:
     sys.path.insert(0, str(ROOT / "tests"))
     import _gallery
 
-    needs = GALLERY_NEEDS.get(cls.__name__)
-    if needs and importlib.util.find_spec(needs) is None:
+    needs = GALLERY_NEEDS.get(cls.__name__, ())
+    if any(importlib.util.find_spec(m) is None for m in ((needs,) if isinstance(needs, str) else needs)):
         return True  # its builder needs a library not installed here (as in test_result_windows.py)
     return cls.__name__ in _gallery.BUILDERS or cls.__name__ in FROM_DEMOS
 
