@@ -688,6 +688,9 @@ FIELD_LABELS: dict[str, str] = {
 
 COMMAND_LABELS: dict[str, dict[str, str]] = {
     "FitTransitionMatrix": {"state": "Series of states", "states": "States, in order", "homogeneity": "Test homogeneity by"},
+    "MeasureInequality": {"series": "Series measured", "epsilon": "Atkinson's aversion (epsilon)", "top": "Shares of the richest (fractions)",
+                          "ratios": "Percentile ratios", "draws": "Bootstrap draws", "cluster": "Clusters (sampling units)", "strata": "Strata"},
+    "MeasureMobility": {"origin": "Origin (from)", "destination": "Destination (to)", "groups": "Quantile groups", "draws": "Bootstrap draws"},
     "DiscretiseAR": {"rho": "Autoregressive coefficient (rho)", "sigma": "Innovation standard deviation (sigma)",
                      "n": "Number of states", "mean": "Unconditional mean", "width": "Width (standard deviations)"},
     "ShapleyDecomposition": {"fit": "Fitted equation", "groups": "Groups of regressors", "controls": "Held in every regression",
@@ -1406,6 +1409,8 @@ _KEEP_LOWER = ("pymetrix", "t-statistic", "t-stat", "iid")  # written in lower c
 TITLES: dict[str, str] = {
     # a dialog's title: its menu item's words unless they say too little out of the menu
     "FitEquation": "Estimate an equation",
+    "MeasureInequality": "Measure inequality",
+    "MeasureMobility": "Measure mobility",
     "Forecast": "Forecast from an estimated equation or VAR",
     "ForecastModel": "Forecast from an estimated model",
     "SpectralAnalysis": "Spectral analysis",

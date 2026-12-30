@@ -160,6 +160,9 @@ These are in `tests/` only; they are not part of the `pymetrix` sdist or wheel.
 - **Reference values from statsmodels' test suite** (`tests/fixtures/reference/`): certified and published values
   transcribed from statsmodels' test results (BSD-3-Clause): the NIST StRD Longley data and certified values (NIST,
   public domain), gretl's exact ML ARMA estimates and JMulTi's VAR estimates on statsmodels' data.
+- **Values recorded from QuantEcon.py** (`tests/fixtures/reference/quantecon_inequality.json`): the output of
+  QuantEcon.py 0.13.1 (BSD-3-Clause; Copyright © QuantEcon) for samples and matrices written by pymetrix, made by
+  `quantecon_inequality.py` beside it, to check pymetrix's own implementation; no QuantEcon code is copied.
 - **Values recorded from QuantEcon.py** (`tests/fixtures/reference/quantecon_markov.json`): the output of
   QuantEcon.py 0.13.1 (BSD-3-Clause; Copyright © QuantEcon) for Markov-chain inputs written by pymetrix, made by
   `quantecon_markov.py` beside it, to check pymetrix's own implementation; no QuantEcon code is copied. The finite

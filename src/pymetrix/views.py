@@ -2279,3 +2279,21 @@ def _register_markov_chains() -> None:
 
 
 _register_markov_chains()
+
+
+def _register_inequality() -> None:
+    """Inequality and mobility in survey data."""
+    from .inequality import FittedInequality, FittedMobility
+
+    @register_view(FittedInequality)
+    def _(obj: FittedInequality) -> list[Section]:
+        return [("Summary", obj.summary()), *_figure(obj.plot),
+                ("Lorenz curve", _frame_table(obj.lorenz(21), "Cumulative share of the total by cumulative share of the population")),
+                *_provenance(obj)]
+
+    @register_view(FittedMobility)
+    def _(obj: FittedMobility) -> list[Section]:
+        return [("Summary", obj.summary()), ("Matrix", obj.matrix_table()), *_figure(obj.plot), *_provenance(obj)]
+
+
+_register_inequality()
