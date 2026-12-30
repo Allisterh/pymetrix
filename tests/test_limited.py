@@ -395,6 +395,46 @@ def test_tobit_score_and_standard_errors_by_the_closed_forms(left, right):
         assert fit.params.se == pytest.approx(np.sqrt(np.diag(J @ V @ J)), rel=1e-8)
 
 
+@pytest.mark.reference("NegativeBinomial", ref="hand formula", what="score and standard errors",
+                       tol="1e-6 (score against finite differences), 1e-8 (s.e.)")
+def test_negative_binomial_score_and_standard_errors_by_the_closed_forms(sim):
+    """The negative binomial climbs with its analytic score in all three forms: it equals the log likelihood's
+    finite-difference gradient, NB2's in the P = 2 corner of NBP's; and NB2's standard errors equal those of the
+    closed-form observed information, with eta = x'b, r = 1/alpha, m = exp(eta): d2l/deta2 = -r m (r + y) / (r + m)^2,
+    d2l/deta dlog(alpha) = -r m (y - m) / (r + m)^2, d2l/dlog(alpha)2 = r D + r^2 D' with D = dl/dr (classic), and of
+    the sandwich with the scores (white)."""
+    from scipy.special import digamma, polygamma
+
+    from pymetrix.estimation.limited import build
+    from pymetrix.estimation.numdiff import jacobian
+
+    f = sim.frame.reset_index(drop=True)
+    y = f["nb"].to_numpy(float)
+    X = np.column_stack([np.ones(len(f)), f["x1"], f["x2"]])
+    rng = np.random.default_rng(5)
+    for form in ("nb2", "nb1", "nbp"):
+        model = build(NegativeBinomial(form=form), y, X, ["const", "x1", "x2"])
+        theta = model.start + rng.normal(scale=0.1, size=len(model.start))
+        numeric = jacobian(lambda t: np.atleast_1d(model.loglike(t).sum()), theta)[0]
+        assert model.score(theta).sum(axis=0) == pytest.approx(numeric, rel=1e-6, abs=1e-6)
+    nb2, nbp = (build(NegativeBinomial(form=f), y, X, ["const", "x1", "x2"]) for f in ("nb2", "nbp"))
+    assert np.array_equal(nbp.score(np.r_[theta[:4], 2.0])[:, :4], nb2.score(theta[:4]))
+    for cov in ("classic", "white"):
+        fit = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial()), sim, ML(cov=cov))
+        b, alpha = fit.params.values[:3], fit.params.values[3]
+        m, r = np.exp(X @ b), 1 / alpha
+        D = digamma(y + r) - digamma(r) + np.log(r / (r + m)) + (m - y) / (r + m)
+        dD = polygamma(1, y + r) - polygamma(1, r) + 1 / r - 1 / (r + m) - (m - y) / (r + m) ** 2
+        H = np.block([[(X * (-r * m * (r + y) / (r + m) ** 2)[:, None]).T @ X, (X.T @ (-r * m * (y - m) / (r + m) ** 2))[:, None]],
+                      [(X.T @ (-r * m * (y - m) / (r + m) ** 2))[None, :], np.array([[np.sum(r * D + r**2 * dD)]])]])
+        bread = np.linalg.inv(-H)
+        S = np.column_stack([(r * (y - m) / (r + m))[:, None] * X, -r * D])
+        V = bread if cov == "classic" else bread @ (S.T @ S) @ bread
+        J = np.diag([1.0, 1.0, 1.0, alpha])  # log(alpha) to alpha
+        assert fit.params.se == pytest.approx(np.sqrt(np.diag(J @ V @ J)), rel=1e-8)
+        assert np.abs(S.sum(axis=0)).max() < 1e-6  # the score is zero at the estimates
+
+
 def test_marginal_effects_by_hand_and_the_probit_formula(sim, mroz):
     probit = _fit(Equation("inlf ~ nwifeinc + educ + kidslt6", family=Probit()), mroz)
     me = probit.marginal_effects()

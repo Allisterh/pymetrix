@@ -104,11 +104,33 @@ def _negbin(y: np.ndarray, X: np.ndarray, names: list[str], form: str = "nb2") -
         log_rm = np.logaddexp(log_r, np.log(m))
         return gammaln(y + r) - gammaln(r) - gammaln(y + 1) + r * (log_r - log_rm) + y * (np.log(m) - log_rm)
 
+    def score(t: np.ndarray) -> np.ndarray:
+        """Each row's derivative of the log likelihood with respect to theta. With dl/dr = digamma(y + r) - digamma(r)
+        + log(r / (r + m)) + (m - y) / (r + m) and dl/dm = r (y - m) / (m (r + m)): beta through log m (which also
+        moves r = m^(2-P) / alpha), log alpha and P through r alone."""
+        eta = X @ t[:k]
+        log_m = np.clip(eta, -700, 700)
+        m = np.exp(log_m)
+        power = fixed if fixed is not None else t[k + 1]
+        raw_log_r = (2 - power) * log_m - t[k]
+        log_r = np.clip(raw_log_r, -700, 700)
+        r = np.exp(log_r)
+        log_rm = np.logaddexp(log_r, log_m)
+        # each row's r dl/dr (zero where r is clipped, as the log likelihood is flat there)
+        r_dr = np.where(np.abs(raw_log_r) < 700,
+                        r * (digamma(y + r) - digamma(r) + (log_r - log_rm) + (m - y) / (r + m)), 0.0)
+        d_log_m = np.where(np.abs(eta) < 700, np.exp(log_r - log_rm) * (y - m) + (2 - power) * r_dr, 0.0)
+        cols = [d_log_m[:, None] * X, -r_dr[:, None]]
+        if fixed is None:
+            cols.append((-log_m * r_dr)[:, None])
+        return np.hstack(cols)
+
     start = np.r_[_poisson_start(y, X), np.log(0.5)]
     if fixed is None:
         return _Model(names + ["alpha", "P"], np.r_[start, 1.5], ll, lambda t: np.r_[t[:k], np.exp(t[k]), t[k + 1]], mu,
-                      {"X": X}, {"X": names})
-    return _Model(names + ["alpha"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mu, {"X": X}, {"X": names})
+                      {"X": X}, {"X": names}, score=score, score_in_fit=True)
+    return _Model(names + ["alpha"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mu, {"X": X}, {"X": names},
+                  score=score, score_in_fit=True)
 
 
 def _panel_poisson(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.ndarray, effects: str,
