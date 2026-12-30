@@ -20,6 +20,7 @@ The impulse responses at a date hold that date's coefficients and covariance fix
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -52,7 +53,16 @@ KSC_VARIANCES = np.array([5.79596, 2.61369, 5.17950, 0.16735, 0.64009, 0.34023, 
 def ffbs(y: np.ndarray, Z: np.ndarray, H: np.ndarray, Q: np.ndarray, a0: np.ndarray, P0: np.ndarray, rng: np.random.Generator,
          c: np.ndarray | None = None) -> np.ndarray:
     """A draw of the states of y_t = c_t + Z_t s_t + e_t, e_t ~ N(0, H_t), s_t = s_(t-1) + v_t, v_t ~ N(0, Q), s_0 ~ N(a0, P0)
-    (forward filtering, backward sampling). y (T, n), Z (T, n, k), H (T, n, n); returns (T, k)."""
+    (forward filtering, backward sampling). y (T, n), Z (T, n, k), H (T, n, n); returns (T, k).
+
+    One state and one series (each stochastic-volatility draw) take a path in plain floats; otherwise the backward
+    pass's gains and Cholesky factors, which do not depend on the draws, are computed for every period at once. Both
+    do the same arithmetic in the same order as the period-by-period matrix recursions and draw the same normals
+    from ``rng``. The stacked path gives the same draws to the last bit; the float path does too where the linear
+    algebra library rounds a 1 x 1 product and solve as plain floats do (OpenBLAS), and to rounding elsewhere (macOS's
+    Accelerate rounds them its own way)."""
+    if len(a0) == 1 and np.shape(y)[1] == 1:
+        return _ffbs_scalar(y, Z, H, Q, a0, P0, rng, c)
     T, k = len(y), len(a0)
     a_f, P_f = np.empty((T, k)), np.empty((T, k, k))
     a, P = a0.astype(float), P0.astype(float)
@@ -68,13 +78,45 @@ def ffbs(y: np.ndarray, Z: np.ndarray, H: np.ndarray, Q: np.ndarray, a0: np.ndar
         a_f[t], P_f[t] = a, P
     out = np.empty((T, k))
     out[-1] = rng.multivariate_normal(a_f[-1], P_f[-1], method="cholesky") if k > 1 else a_f[-1] + np.sqrt(max(P_f[-1][0, 0], 0)) * rng.standard_normal(1)
+    # the gains P_f[t] (P_f[t] + Q)^-1 (both symmetric) and the conditional covariances' Cholesky factors, all periods
+    G = np.swapaxes(np.linalg.solve(P_f[:-1] + Q, P_f[:-1]), 1, 2)
+    cov = P_f[:-1] - G @ P_f[:-1]
+    L = np.linalg.cholesky((cov + np.swapaxes(cov, 1, 2)) / 2 + 1e-12 * np.eye(k))
     for t in range(T - 2, -1, -1):
-        Pp = P_f[t] + Q
-        G = np.linalg.solve(Pp, P_f[t]).T  # P_f[t] Pp^-1 (both symmetric)
-        mean = a_f[t] + G @ (out[t + 1] - a_f[t])
-        cov = P_f[t] - G @ P_f[t]
-        cov = (cov + cov.T) / 2 + 1e-12 * np.eye(k)
-        out[t] = mean + np.linalg.cholesky(cov) @ rng.standard_normal(k)
+        mean = a_f[t] + G[t] @ (out[t + 1] - a_f[t])
+        out[t] = mean + L[t] @ rng.standard_normal(k)
+    return out
+
+
+def _ffbs_scalar(y: np.ndarray, Z: np.ndarray, H: np.ndarray, Q: np.ndarray, a0: np.ndarray, P0: np.ndarray,
+                 rng: np.random.Generator, c: np.ndarray | None) -> np.ndarray:
+    """``ffbs`` with one state and one series: the same recursions on floats (a 1 x 1 solve is a division, its
+    Cholesky factor a square root), and the backward pass's T - 1 normals drawn in one call, the same stream as one
+    at a time."""
+    T = len(y)
+    yv, z, h, q = np.asarray(y, float)[:, 0], np.asarray(Z, float)[:, 0, 0], np.asarray(H, float)[:, 0, 0], float(Q[0, 0])
+    cv = None if c is None else np.asarray(c, float).reshape(T)
+    a, P = float(a0[0]), float(P0[0, 0])
+    a_f, P_f = np.empty(T), np.empty(T)
+    for t in range(T):
+        P = P + q
+        zt = z[t]
+        F = zt * P * zt + h[t]
+        K = (zt * P) / F
+        resid = yv[t] - zt * a
+        if cv is not None:
+            resid = resid - cv[t]
+        a = a + K * resid
+        P = P - K * zt * P
+        a_f[t], P_f[t] = a, P
+    out = np.empty((T, 1))
+    out[-1, 0] = a_f[-1] + math.sqrt(max(P_f[-1], 0.0)) * rng.standard_normal(1)[0]
+    e = rng.standard_normal(T - 1)
+    prev = out[-1, 0]
+    for i, t in enumerate(range(T - 2, -1, -1)):
+        G = P_f[t] / (P_f[t] + q)
+        prev = a_f[t] + G * (prev - a_f[t]) + math.sqrt(P_f[t] - G * P_f[t] + 1e-12) * e[i]
+        out[t, 0] = prev
     return out
 
 
