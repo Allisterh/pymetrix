@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-668 checks of 320 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
+669 checks of 320 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -690,3 +690,4 @@ Each row is one test that checks an estimator or function against something outs
 | `XGBoost` | xgboost (wrapped), fitted directly | predictions | 1e-12 | `tests/test_boosting_learners.py::test_xgboost_is_xgboost` | ml, xgboost |
 | `XGBoostClassifier` | xgboost.XGBClassifier and lightgbm.LGBMClassifier, fitted directly on the same folds | in-sample and cross-validated probabilities, binary and three classes | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_xgboost_and_lightgbm_classifiers_are_their_libraries` | lightgbm, ml, xgboost |
 | `ZeroInflatedPoisson` | statsmodels ZeroInflatedPoisson | coefficients and standard errors | 1e-4 (s.e. 1e-3) | `tests/test_limited.py::test_zero_inflated_poisson_matches_statsmodels` |  |
+| `ZeroInflatedPoisson` | hand formula | score and standard errors | 1e-6 (score against finite differences), 1e-9 (s.e.) | `tests/test_limited.py::test_zero_inflated_poisson_score_and_standard_errors_by_the_closed_forms` |  |

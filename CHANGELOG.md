@@ -490,6 +490,7 @@
 ### Changed
 
 - The numerical Hessian behind maximum-likelihood standard errors (`pymetrix.estimation.numdiff.hessian`, also `pymetrix.extension.numerical_hessian`) evaluates the likelihood at the estimates once, instead of twice for every parameter, where a diagonal entry's middle points are exactly the estimates in floating point (almost always): 2k - 1 fewer evaluations of 2k(k + 1), 21% fewer with three parameters, 7% with twelve. The entries are the same to the last bit; see Results that change for the one exception.
+- The zero-inflated Poisson (`ZeroInflatedPoisson()` under `ML()`) is fitted with its analytic score, as the multinomial logit is: about 3 times faster (n = 5,000). The estimates and log likelihood are the same to within the optimiser's tolerance (estimates 7e-8 relative, log likelihood unchanged); the classic and robust standard errors move by up to 3e-6 relative, towards the closed-form Hessian's, which they now match to 6e-11.
 - **BVARs with stochastic volatility about 7 times faster, TVP-VARs about 3 times, with the same draws.** The state
   sampler behind both (`pymetrix.tvpvar.ffbs`) takes each stochastic-volatility draw (one state, one series) in plain
   floats rather than 1 x 1 matrix calls, and computes the backward pass's gains and Cholesky factors for every period
