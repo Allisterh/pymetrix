@@ -6,6 +6,8 @@ import warnings
 from pymetrix_timeseriesdesk import (PLUGIN, TimeSeriesDeskCatalogue, TimeSeriesDeskIssueWarning, __version__,
                                      read_tsdesk, register, tsdesk_vintages)
 
+__maturity__ = "beta"  # as pymetrix_timeseriesdesk
+
 PsetsCatalogue = TimeSeriesDeskCatalogue
 PsetsIssueWarning = TimeSeriesDeskIssueWarning
 psets_vintages = tsdesk_vintages
