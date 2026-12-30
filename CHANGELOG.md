@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Inequality and mobility** (experimental). `inequality(data, series, weights=)` gives the weighted Gini
+  coefficient, Theil's T and L, Atkinson's index for any epsilon, top shares and percentile ratios, with bootstrap
+  standard errors and percentile intervals that resample the units, or a survey's clusters within strata (Rao and
+  Wu), and the Lorenz curve. `mobility(data, origin, destination)` gives the rank-rank slope, the expected rank at the
+  origin's 25th percentile and the quantile-group transition matrix with its indices, and `mobility_indices(P)` the
+  trace (Shorrocks), determinant, eigenvalue and Bartholomew indices of any transition matrix, `MarkovChain` or
+  estimated `transition_matrix`. The measures on arrays are in `pymetrix.inequality` (`gini_index`, `lorenz_points`,
+  `theil_index`, `atkinson_index`, `top_share`, `percentile_ratio`). Dialogs: Data → Statistics → Inequality… and
+  Mobility…. pymetrix-ha's Lorenz curve and Gini coefficient now come from the core (the plugin's own on an older
+  core), with the same numbers.
 - **Finite Markov chains** (experimental). `rouwenhorst`, `tauchen` and `tauchen_hussey` (with Flodén's base,
   `floden=True`) discretise an AR(1), and `tauchen_var` a VAR(1), into a `MarkovChain` whose states carry the
   process's values. `MarkovChain(P)` gives the stationary distribution (one per recurrent class), communication and
