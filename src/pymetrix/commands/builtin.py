@@ -190,8 +190,8 @@ class LoadData(Command):
     fiscal_label: Annotated[Literal["end", "start"],
                             Widget("choice", label="Fiscal years named by", show_if=("freq", ("Y-JUN", "Y-MAR", "Y-SEP")),
                                    help="for a time column of plain years (2023): end = the fiscal year ending in it (as "
-                                        "pandas names them), start = the one starting in it (as the IMF's databases name "
-                                        "a year ending by June); labels such as 2022-23 say both years")] = "end"
+                                        "pandas names them), start = the one starting in it (as the IMF's WEO names "
+                                        "India's; check the source's notes); labels such as 2022-23 say both years")] = "end"
     date_order: Annotated[Literal["", "day/month/year", "month/day/year"],
                           Widget("choice", label="Date order",
                                  help="for dates written like 03/04/2024 (3 April or March 4): needed when every date in "

@@ -285,11 +285,32 @@ def _as_of(data: Dataset, tables: Mapping[str, Any], end: pd.Period,
     day = _release_day(firsts if firsts is not None else {n: t.first_release_dates() for n, t in tables.items()}, end)
     if day is None:
         return None, "", "not published"
+    used: list[str] = []
+    vintaged = _vintaged(data, tables, day, used)
+    return _cut(vintaged, end), str(day.date()), "; ".join(used)
+
+
+def _vintaged(data: Dataset, tables: Mapping[str, Any], day: pd.Timestamp, used: list[str]) -> Dataset:
+    """The data with each vintaged series as published on ``day``, for ``_cut``: its derived series are left as they
+    were, since ``_cut`` recomputes every one of them from the cut data (a recipe reads only its inputs, never itself),
+    rather than also recomputed here over the whole sample first. A recipe that carries its last run's notes (X-13)
+    takes the full path, so that its notes are those of the same runs as before."""
+    from dataclasses import replace
+
+    from .data import Dataset
     from .nowcast_backtest import _Known
 
-    used: list[str] = []
-    vintaged = _Known(vintages=dict(tables))._vintage(data, day, used)
-    return _cut(vintaged, end), str(day.date()), "; ".join(used)
+    known = _Known(vintages=dict(tables))
+    recipes = data.derived
+    if not recipes or any(hasattr(r, "compute_noted") for r in recipes.values()):
+        return known._vintage(data, day, used)
+    plain = {n: replace(v, recipe=None) if n in recipes else v for n, v in data.variables.items()}
+    out = known._vintage(Dataset(data.frame, data.axes, plain, data.flags, data.meta), day, used)
+    variables = dict(out.variables)
+    for name, recipe in recipes.items():
+        if name not in tables:  # a vintaged series replaced by its published values is a plain one, as before
+            variables[name] = replace(variables[name], recipe=recipe)
+    return Dataset(out.frame, out.axes, variables, out.flags, out.meta)
 
 
 @dataclass(frozen=True)

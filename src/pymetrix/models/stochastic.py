@@ -1013,6 +1013,7 @@ def posterior(post: Any, span: Any, scenario: Any, data: Any, tunes: Any, draws:
     normal with that draw's measurement-error covariance (``MeasurementMap.error_covariance``: the estimated or given
     ``errors`` and ``error_corr``), so their bands are those of the data rather than of the model's variables; raw
     series rebuilt from observed ones carry them too. Not with OccBin."""
+    from .._lineage import unrecorded
     from ..progress import report
     from .model import with_simulation
     from .plans import _solve_plan
@@ -1042,41 +1043,42 @@ def posterior(post: Any, span: Any, scenario: Any, data: Any, tunes: Any, draws:
     paths: list[np.ndarray] = []
     names: tuple[str, ...] = ()
     failed = 0
-    for k, values in enumerate(samples):
-        report(None, f"forecast at posterior draw {k + 1} of {len(samples)}")  # the app's progress bar; Cancel stops here
-        try:
-            model, solution, system = fit.evaluate(values)
-            drawn = with_values(own, values) if own else ()  # the regimes at this draw's values
-            if occbin:
-                path, sims = _occbin_draw(fit, model, solution, system, span, scenario, data, shocks, int(rng.integers(2**63)),
-                                          drawn, extra)
-                names = names or sims.names
-                paths.append(sims.values[0][:, [sims.names.index(n) for n in names]])
-                continue
-            if drawn:
-                smooth = layer("regimes", "smooth")
+    with unrecorded():  # each draw keeps only its numbers: the data's record is the forecast's own, made once
+        for k, values in enumerate(samples):
+            report(None, f"forecast at posterior draw {k + 1} of {len(samples)}")  # the app's progress bar; Cancel stops here
+            try:
+                model, solution, system = fit.evaluate(values)
+                drawn = with_values(own, values) if own else ()  # the regimes at this draw's values
+                if occbin:
+                    path, sims = _occbin_draw(fit, model, solution, system, span, scenario, data, shocks, int(rng.integers(2**63)),
+                                              drawn, extra)
+                    names = names or sims.names
+                    paths.append(sims.values[0][:, [sims.names.index(n) for n in names]])
+                    continue
+                if drawn:
+                    smooth = layer("regimes", "smooth")
 
-                history = fit.data if data is None else data
-                smoothed = smooth(solution, system, drawn, history, fit.span if data is None else None, shocks=False).smoothed
-                path, used, plan = _solve_plan(solution, smoothed, span, scenario, (*drawn, *extra))
-            else:
-                smoothed = system.filter(fit.data, fit.span, tunes=tunes) if data is None else system.filter(data, tunes=tunes)
-                path, used, plan = _solve_plan(solution, smoothed, span, scenario, extra or None)
-            if shocks:
-                rules = None if plan is None else [(P, Q) for P, _, Q in plan.period_rules(len(plan.periods))]
-                sims = first_order(used, path, 1, system.shock_sd, int(rng.integers(2**63)), rules=rules,
-                                   shock_corr=getattr(system, "shock_corr", None))
-            else:
-                observed = list(solution.model.observed)
-                periods = pd.period_range(*path.span, freq=path.frame.index.freq)
-                sims = Simulations(path.frame.loc[periods, observed].to_numpy(float)[None], tuple(observed), periods)
-            noise = _measurement_noise(system.measurement, len(sims.periods), rng) if measurement_errors else None
-            sims = observables(system.measurement, path, sims, fit.data if data is None else data, noise)
-        except (ModelError, ValueError, np.linalg.LinAlgError):  # a draw the model cannot be solved at
-            failed += 1
-            continue
-        names = names or sims.names
-        paths.append(sims.values[0][:, [sims.names.index(n) for n in names]])
+                    history = fit.data if data is None else data
+                    smoothed = smooth(solution, system, drawn, history, fit.span if data is None else None, shocks=False).smoothed
+                    path, used, plan = _solve_plan(solution, smoothed, span, scenario, (*drawn, *extra))
+                else:
+                    smoothed = system.filter(fit.data, fit.span, tunes=tunes) if data is None else system.filter(data, tunes=tunes)
+                    path, used, plan = _solve_plan(solution, smoothed, span, scenario, extra or None)
+                if shocks:
+                    rules = None if plan is None else [(P, Q) for P, _, Q in plan.period_rules(len(plan.periods))]
+                    sims = first_order(used, path, 1, system.shock_sd, int(rng.integers(2**63)), rules=rules,
+                                       shock_corr=getattr(system, "shock_corr", None))
+                else:
+                    observed = list(solution.model.observed)
+                    periods = pd.period_range(*path.span, freq=path.frame.index.freq)
+                    sims = Simulations(path.frame.loc[periods, observed].to_numpy(float)[None], tuple(observed), periods)
+                noise = _measurement_noise(system.measurement, len(sims.periods), rng) if measurement_errors else None
+                sims = observables(system.measurement, path, sims, fit.data if data is None else data, noise)
+            except (ModelError, ValueError, np.linalg.LinAlgError):  # a draw the model cannot be solved at
+                failed += 1
+                continue
+            names = names or sims.names
+            paths.append(sims.values[0][:, [sims.names.index(n) for n in names]])
     if len(paths) < 2:
         raise ModelError(f"the model could be solved at {len(paths)} of {len(samples)} posterior draws: too few to forecast")
     info = {"method": "posterior draws (spread evenly over the chains), each solved and filtered again"

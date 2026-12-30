@@ -2259,3 +2259,23 @@ def _(obj: tuple) -> list[Section]:
     if obj and all(isinstance(v, (np.ndarray, pd.DataFrame, pd.Series)) for v in obj):
         return [(f"Item {i}", table) for i, v in enumerate(obj) for _, table in _matrix_sections(v)]
     return [("Value", Table(["value"], [[repr(obj)]]))]
+
+
+def _register_markov_chains() -> None:
+    """Finite Markov chains: a chain (a discretised process, or one given), and a transition matrix estimated from data."""
+    from .markov_chains import FittedTransitionMatrix, MarkovChain
+
+    @register_view(MarkovChain)
+    def _(obj: MarkovChain) -> list[Section]:
+        return [("Summary", obj.summary()), ("Properties", obj.properties()), *_figure(obj.plot),
+                ("Matrix", _frame_table(obj.to_frame(), "Transition probabilities, from the row's state to the column's")),
+                *_provenance(obj)]
+
+    @register_view(FittedTransitionMatrix)
+    def _(obj: FittedTransitionMatrix) -> list[Section]:
+        return [("Summary", obj.summary()), ("Matrix", obj.matrix_table()), *_figure(obj.plot),
+                ("Standard errors", _frame_table(obj.se, "Standard errors of the estimated probabilities")),
+                ("Counts", _frame_table(obj.counts, "Moves observed, from the row's state to the column's")), *_provenance(obj)]
+
+
+_register_markov_chains()

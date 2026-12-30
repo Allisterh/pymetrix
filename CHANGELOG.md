@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Finite Markov chains** (experimental). `rouwenhorst`, `tauchen` and `tauchen_hussey` (with Flodén's base,
+  `floden=True`) discretise an AR(1), and `tauchen_var` a VAR(1), into a `MarkovChain` whose states carry the
+  process's values. `MarkovChain(P)` gives the stationary distribution (one per recurrent class), communication and
+  recurrent classes, periods, irreducibility, aperiodicity and ergodicity, the spectral gap, the mixing time, the
+  chain's moments and seeded simulation. `transition_matrix(data, state)` estimates a transition matrix by maximum
+  likelihood from one sequence of states or a panel (credit-rating migrations, labour-market flows), counting only
+  moves between consecutive periods, with standard errors and an optional likelihood-ratio test of time-homogeneity
+  (`homogeneity="period"`, a number of blocks or a series). Dialogs: Estimate → Time series → Transition matrix… and
+  Discretise AR(1)…. pymetrix-ha's household income processes now take Rouwenhorst's matrix from core pymetrix (with
+  sequence-jacobian's own function on a core without it), its numbers unchanged.
 - **Explicit refit instructions for an 0.1.0a30 growth-at-risk step, and a compatibility table** (#21).
   `inspect_project(path)` gives a step of `growth_at_risk` or of the Growth at risk dialog (removed in 0.1.0a31) a
   `refit` entry, written from the step's own fields without running anything: the `at_risk(...)` call that refits it
@@ -305,16 +315,29 @@
   they match R urca's `ca.jo` and, without the options, statsmodels' `coint_johansen`. The defaults, and their
   results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
   an unrestricted constant unless `rank_test_terms=True`).
+- **The WEO's fiscal years, read through `sdmx://IMF`.** The IMF's World Economic Outlook states, for each country and
+  indicator, the months of its fiscal year and the calendar year it is published under (`FY(t/t+1) = CY(t)`: by the
+  year it starts, as for India; `FY(t-1/t) = CY(t)`: by the year it ends, as for Pakistan and Egypt). SDMX-ML group
+  attributes are now read, and each series keeps that statement in `extra["fiscal_year"]` (`months`, `freq`,
+  `named_by`) with a `description` saying what its periods mean; the periods stay as published. `fiscal=1` (in the
+  address or as `fiscal=True`) puts the annual series on their fiscal-year frequency, each labelled by the year it ends
+  (India's published 2023 is `Y-MAR` 2024); series with different fiscal years, or a fiscal year whose mapping the
+  notes do not give, are refused with it. Tested on the WEO's answer recorded on 29 December 2026.
 - **Fiscal-year labels and the year a plain fiscal year is named by.** A time column of fiscal years written as
   `2022-23`, `2022/23`, `2022/2023` or `FY2022/23` is read at a fiscal frequency (`Y-JUN`, `Y-MAR`, `Y-SEP`) as the
   years it names; before, such labels were refused (or, for `2000-01, 2001-02...`, read as January and February at
   `Y-JUN`, a year early). `Dataset.read`, `read_csv`, `read_excel`, `Dataset.from_frame`
   and `to_periods` take `fiscal_label="start"` for files that name a fiscal year by the calendar year it starts in, as
-  the IMF's databases do for years ending by June; the default, `"end"` (pandas' naming), is unchanged. File → Load
+  the IMF's WEO does for India; the default, `"end"` (pandas' naming), is unchanged. The IMF has no single rule:
+  the WEO names Pakistan's and Egypt's July-June years by the year they end, and states each country's mapping in its
+  methodology notes. File → Load
   data… gets Fiscal years named by, and offers April-March (`Y-MAR`) and October-September (`Y-SEP`) years beside
   July-June, as do File → New dataset… and Convert frequency. Labels at calendar years (`Y`) are refused with the
-  fiscal frequencies named; a label whose years are not consecutive (`2022-24`) is refused with an example. A
-  chain-linking reference year may now also be written `FY2020/21`.
+  fiscal frequencies named; a label whose years are not consecutive (`2022-24`) is refused with an example, at its
+  own row (not at a good label before it), and labels with no `freq=` are refused naming the fiscal frequencies. A
+  load of plain years at a fiscal frequency says in its notes which year named them, by default as well as with
+  `fiscal_label="start"`. A chain-linking reference year may now also be written `FY2020/21` or `2020-21`
+  (`2020-12` is still December 2020).
 
 - **LDA partitions and published at-risk results rebuilt from live data (growth at risk, phase 7).**
   `partitions(data, groups, method="lda", outcome="gdp")` builds each financial conditions index as the group's first
@@ -457,6 +480,26 @@
 ### Changed
 
 - The numerical Hessian behind maximum-likelihood standard errors (`pymetrix.estimation.numdiff.hessian`, also `pymetrix.extension.numerical_hessian`) evaluates the likelihood at the estimates once, instead of twice for every parameter, where a diagonal entry's middle points are exactly the estimates in floating point (almost always): 2k - 1 fewer evaluations of 2k(k + 1), 21% fewer with three parameters, 7% with twelve. The entries are the same to the last bit; see Results that change for the one exception.
+- **BVARs with stochastic volatility about 7 times faster, TVP-VARs about 3 times, with the same draws.** The state
+  sampler behind both (`pymetrix.tvpvar.ffbs`) takes each stochastic-volatility draw (one state, one series) in plain
+  floats rather than 1 x 1 matrix calls, and computes the backward pass's gains and Cholesky factors for every period
+  at once, since they do not depend on the draws. The arithmetic and the normals drawn are the same, so for a given
+  seed every draw is unchanged: to the last bit with OpenBLAS (Linux), and to rounding on macOS, whose Accelerate
+  library rounds the old 1 x 1 matrix calls differently from plain floats. `BVARSV(...).fit(draws=500, burn=250)`
+  on three series and 200 quarters went from 9.3 to 1.2 s, `TVPVAR(...).fit(draws=300, burn=150)` from 10.5 to 3.6 s.
+- **`Dataset.to_freq` counts each period's sub-periods in one step**, instead of building a `pd.period_range` for every
+  converted period. The result is the same; nowcast backtests, tracking and news, which convert the monthly data on
+  every day they look at, are about 1.3 times faster (a bridge backtest over 2019-24: 19.5 to 15.0 s).
+- Nowcast backtests work out each dataset's release days once per run instead of on every day, and `as_of` hides unreleased values for all series in one step. The data as known on each day, and so the backtest's scores and paths, are unchanged; the bridge backtest example runs in 16.8 s instead of 19.5 s.
+- Posterior forecasts no longer rebuild the record of the data read (fingerprint, release dates, tunes) at every draw: each draw keeps only its numbers, and the forecast's own result keeps the record as before. The draws and the result's provenance are unchanged; a 400-draw posterior forecast of an AR(1) model takes 2.4 s instead of 3.3 s.
+- The time-varying state-space filter behind state-space temporal disaggregation and the mixed-frequency models makes its rank-one updates without `np.outer`, in place: the same products, so the same likelihoods and estimates; the annual-target dynamic factor model's example fit takes 11.5 s instead of 14.6 s.
+- The multinomial logit (`Multinomial()` under `ML()`) is fitted with its analytic score, (d_j - p_j) x, in place of finite differences of the log likelihood, and its probabilities use a shifted log-sum-exp written out. Fits are about 10 times faster (n = 5,000, four outcomes: 0.9 s to 0.08 s). Estimates move within the optimiser's tolerance (at most 7e-8 relative) and the log likelihood by rounding (1e-16). Standard errors move by up to 2e-6 (classic) and 2e-5 (white), toward the closed-form information matrix, which they now match to 1e-10.
+- Real-time gap studies with vintages no longer recompute every derived series over the whole sample before cutting the data at each end, which recomputes them all again, and derived series' formulas are parsed once rather than at every recomputation. The data as of each end, and so every real-time estimate, are unchanged; the check 5 real-time studies use about 9% less CPU time.
+- At-risk models' downside and upside entropies read each density through a scalar function with its constants worked out once, instead of `Predictive.pdf` at every quadrature point. The entropies change by rounding alone (at most 6e-14); an at-risk model's risk tables over three horizons take 1.0 s instead of 1.9 s with the skewed t, and 1.7 s instead of 5.8 s with the interpolated fit.
+- A step run from the window returns as soon as it is done, instead of at the window's next 100 ms check: up to 0.1 s less waiting on every step longer than 50 ms (2–4 ms of extra wait instead of 50–90 ms). Results are unchanged.
+- `at_risk(..., workers=n)` on a time series now fits each horizon's skewed-t or skew-normal distributions in its own process, as it already did for a panel's entities. The numbers are the same as with one worker; a three-horizon skewed-t fit of the at-risk example takes about 10 s with three workers instead of 15 s.
+- Regressions with ARMA errors run the errors' Kalman filter only until its variance reaches the steady state, then the ARMA inversion by `lfilter`: the predictions agree with the full Kalman filter to rounding (3e-13), and fits whose MA roots are well inside the unit circle are 2.4 to 4 times faster. A fit whose MA root sits on the invertibility boundary keeps the Kalman filter throughout, but its optimum, which rounding alone moves (log likelihood by about 2e-7), can move by as much.
+- The mixed-frequency plugin's comparison with statsmodels' `DynamicFactorMQ` (about 100 s) is marked slow, so it runs in the nightly and release test runs and not in every one; the plugin's test folder now skips its slow tests also when it is run on its own.
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
   imported there and run by name (`data.test("cips", "y")`), but were in no `__all__`, so the beta's promises and the
