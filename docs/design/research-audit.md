@@ -274,9 +274,9 @@ outside it. There are two ways to narrow the gap:
   an RFC 3161 time-stamping authority, a commit to a public repository or OSF, or a journal's registered-report
   system. Then even the researcher cannot backdate the plan.
 - **Signed data releases.** This is the strongest option. Where data are released under control, by a trusted
-  research environment, a statistical office, or a store such as PSETS, the custodian signs each release with its
+  research environment, a statistical office, or a store such as TimeSeriesDesk, the custodian signs each release with its
   fingerprint and time. The custodian releases only after a plan is registered. The lab book's first `read` then
-  becomes provably the first access. PSETS already records the publisher's release as each series' vintage
+  becomes provably the first access. TimeSeriesDesk already records the publisher's release as each series' vintage
   ([plugins.md](plugins.md)), and signing its plug-in API's releases would be the natural extension.
 
 ## Design questions
@@ -331,7 +331,7 @@ outside it. There are two ways to narrow the gap:
    `pymetrix-labbook audit project.pymx`, a separate read-only MCP server over the project file (summary, entries,
    brief, deviations, specifications, verify report), so no core hook was needed; decision 5 below taken as
    recommended.
-6. **External time-stamping and signed data releases,** designed with PSETS and data custodians.
+6. **External time-stamping and signed data releases,** designed with TimeSeriesDesk and data custodians.
 
 ## Decisions needed
 

@@ -3,15 +3,15 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "pymetrix-psets"
+name = "pymetrix-timeseriesdesk"
 dynamic = ["version"]
-description = "Read PSETS series into pymetrix, with their metadata, vintages, provenance and known publisher issues"
+description = "Read TimeSeriesDesk series into pymetrix, with their metadata, vintages, provenance and known publisher issues"
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Geoffrey Heenan" }]
-# PSETS itself is not a dependency: it is not on PyPI, and its base install brings the Excel add-in's packages. It
+# TimeSeriesDesk itself is not a dependency: it is not on PyPI, and its base install brings the Excel add-in's packages. It
 # is installed from its repository (see the README); until it is, the plugin is listed as unavailable, with how to
 # install it.
 dependencies = ["pymetrix>=0.1.0a31,<0.2"]  # with the extension API 1.13 (only public names)
@@ -19,7 +19,7 @@ dependencies = ["pymetrix>=0.1.0a31,<0.2"]  # with the extension API 1.13 (only 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"
 Documentation = "https://docs.pymetrix.org"
-Source = "https://github.com/GeoffHeenan/pymetrix/tree/main/packages/pymetrix-psets"
+Source = "https://github.com/GeoffHeenan/pymetrix/tree/main/packages/pymetrix-timeseriesdesk"
 Issues = "https://github.com/GeoffHeenan/pymetrix/issues"
 Changelog = "https://github.com/GeoffHeenan/pymetrix/blob/main/CHANGELOG.md"
 
@@ -27,10 +27,10 @@ Changelog = "https://github.com/GeoffHeenan/pymetrix/blob/main/CHANGELOG.md"
 test = ["pytest>=9.0.3"]
 
 [project.entry-points."pymetrix.io"]
-psets = "pymetrix_psets:register"
+tsdesk = "pymetrix_timeseriesdesk:register"
 
 [tool.hatch.version]
-path = "src/pymetrix_psets/_version.py"
+path = "src/pymetrix_timeseriesdesk/_version.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pymetrix_psets"]
+packages = ["src/pymetrix_timeseriesdesk", "src/pymetrix_psets"]  # pymetrix_psets: the former name, kept for older scripts

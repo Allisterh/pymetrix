@@ -12,7 +12,7 @@ short; nothing here is built by this note
 
 How does a package from outside pymetrix extend it in both the app and in code? This note looks at four cases:
 
-- an institution's statistical data store, such as PSETS;
+- an institution's statistical data store, such as TimeSeriesDesk;
 - a public data API;
 - an additional quantitative library;
 - an additional graphics library.
@@ -24,7 +24,7 @@ every installed one when the group is first used:
 
 ```toml
 [project.entry-points."pymetrix.io"]
-psets = "pymetrix_psets:register"         # a function: called, and it registers itself
+tsdesk = "pymetrix_timeseriesdesk:register"         # a function: called, and it registers itself
 
 [project.entry-points."pymetrix.methods"]
 liml = "pymetrix_linearmodels:LIML"       # a class: registered under the entry point's name
@@ -60,7 +60,7 @@ written against this API only, and `tests/sample_plugin.py` is a minimal outside
 worked examples.
 
 The first-party plugins in `packages/` are packages of their own, written against the same API and listed in
-`plugins.FIRST_PARTY`: pymetrix-finance, -labbook, -guide, -assistant, -psets, -seasonal, -eviews, -ha
+`plugins.FIRST_PARTY`: pymetrix-finance, -labbook, -guide, -assistant, -timeseriesdesk, -seasonal, -eviews, -ha
 (heterogeneous-agent models by sequence-jacobian; [heterogeneous-agents.md](heterogeneous-agents.md)) and -r (R
 scripts translated; [r-translator.md](r-translator.md)).
 
@@ -141,49 +141,50 @@ checks them.
 | `open_archive(path, label="")` | a `zipfile.ZipFile`, checked as projects are before anything in them is read (`pymetrix._archive`): more than 20,000 files, a file over 2 GiB or more than 4 GiB in all unpacked, a file packed far more tightly than real data, or a path that is absolute, on a drive or goes through `..`, refused with a `SpecificationError`; a file that is not a zip archive too. pymetrix-labbook opens projects through it |
 | `trading_calendar(index, holidays=())`, `on_trading_calendar(x, holidays=())`, `next_trading_days(last, horizon, observed, holidays=())`, `holiday_dates(holidays, start=None, end=None)`, `weekdays_only(index)` | the trading calendar of `pymetrix._calendar`: every trading day from an index's first to its last (weekdays for daily data observed on weekdays, listed holidays without data left out), a series on it with a missing trading day blank, the days a forecast covers, and holidays (a list, a string of dates, a pandas holiday calendar or a `CustomBusinessDay`) as ISO dates. pymetrix-finance's realised volatility and HAR count days with these |
 
-## Case 1: an institutional data store (PSETS)
+## Case 1: an institutional data store (TimeSeriesDesk)
 
-pymetrix is not tied to any institution's data systems; the built-in PSETS reader stub was removed (decided 11
+pymetrix is not tied to any institution's data systems; the built-in TimeSeriesDesk reader stub was removed (decided 11
 October 2026). A store connects through a reader plugin.
 
-### PSETS's own API
+### TimeSeriesDesk's own API
 
-PSETS (Pretty Simple Economic Time Series, the `Econ_timeseries_DB` repository) already has a host API for
-programs like pymetrix: the `psets` package, API version 1.0, specified in its `docs/plugin_api.md`. It is
-read-only on purpose; loading figures stays with PSETS's CLI and Excel add-in, where its rules are enforced.
+TimeSeriesDesk (formerly PSETS) already has a host API for
+programs like pymetrix: the `timeseriesdesk` package, API version 1.0, specified in its `docs/plugin_api.md`. It is
+read-only on purpose; loading figures stays with TimeSeriesDesk's CLI and Excel add-in, where its rules are enforced.
 
 ```python
-import psets
+import timeseriesdesk
 
-db = psets.open("forecasts")                 # a registry alias, a path, or (no argument) the user's default
+db = timeseriesdesk.open("forecasts")                 # a registry alias, a path, or (no argument) the user's default
 db.search("consumer price", freq="M")        # a frame: series_id, title, freq, unit, source, dataset, first/last period
 db.facets(freq="Q")                          # what could narrow the search next, with counts
-db.series("PCPI_LOC.M")                      # one series' metadata (psets.Series)
+db.series("PCPI_LOC.M")                      # one series' metadata (timeseriesdesk.Series)
 db.frame(["PCPI_LOC.M", "NGDP.A"], start="2010-01-01", as_of="2020-03-29")   # figures, wide
 db.vintages(code), db.revisions(code, period), db.triangle(code)            # what was known when
 db.provenance(code), db.issues(code)         # what a canonical code is built from; known publisher problems
 ```
 
-A PSETS vintage is the publisher's release date, never the load date, which is pymetrix's rule too. A missing
+A TimeSeriesDesk vintage is the publisher's release date, never the load date, which is pymetrix's rule too. A missing
 code raises `UnknownSeries` rather than returning an empty frame.
 
-### The `pymetrix-psets` plugin
+### The `pymetrix-timeseriesdesk` plugin
 
-The plugin is a thin reader over that API. It is built: [`packages/pymetrix-psets`](../../packages/pymetrix-psets/README.md),
-a package of its own (`pip install "pymetrix[psets]"`), outside pymetrix's core. It is tested against a stand-in for
-`psets` in CI, and against PSETS itself, with a real database built by PSETS's migrations, wherever PSETS is installed.
+The plugin is a thin reader over that API. It is built: [`packages/pymetrix-timeseriesdesk`](../../packages/pymetrix-timeseriesdesk/README.md),
+a package of its own (`pip install "pymetrix[timeseriesdesk]"`), outside pymetrix's core. It is tested against a stand-in for
+`timeseriesdesk` in CI, and against TimeSeriesDesk itself, with a real database built by TimeSeriesDesk's migrations, wherever TimeSeriesDesk is installed.
 
-- **The address.** `psets://<alias>/<code>,<code>`, with an empty alias for the user's default database
-  (`psets:///PCPI_LOC.M`). An alias rather than a file path keeps projects portable between machines.
-- **Reading.** `Dataset.read("psets://forecasts/PCPI_LOC.M,NGDP_R.Q", vintage="2020-03-29")` becomes:
-  - `db.frame(codes, as_of=...)`, where pymetrix's `vintage` is PSETS's `as_of`;
+- **The address.** `tsdesk://<alias>/<code>,<code>`, with an empty alias for the user's default database
+  (`tsdesk:///PCPI_LOC.M`). An alias rather than a file path keeps projects portable between machines. `psets://`, the
+  scheme before PSETS became TimeSeriesDesk, reads the same way, so older projects replay.
+- **Reading.** `Dataset.read("tsdesk://forecasts/PCPI_LOC.M,NGDP_R.Q", vintage="2020-03-29")` becomes:
+  - `db.frame(codes, as_of=...)`, where pymetrix's `vintage` is TimeSeriesDesk's `as_of`;
   - `long=True` when the codes' frequencies differ;
-  - PSETS's periods (end-of-period dates) read as pandas periods.
+  - TimeSeriesDesk's periods (end-of-period dates) read as pandas periods.
 
-  PSETS's own `freq` with `agg` (downward conversion only) may be passed through as reader options.
+  TimeSeriesDesk's own `freq` with `agg` (downward conversion only) may be passed through as reader options.
 - **Metadata.** `db.series(code)` fills each series' `Variable`:
 
-  | `psets.Series` | pymetrix `Variable` |
+  | `timeseriesdesk.Series` | pymetrix `Variable` |
   | --- | --- |
   | `title` | `label` |
   | `notes` | `description` |
@@ -195,21 +196,21 @@ a package of its own (`pip install "pymetrix[psets]"`), outside pymetrix's core.
   | the latest of `db.vintages(code)`, or the `as_of` asked for | `vintage` |
   | `freq`, `first_period`, `last_period`, `dataset`, `sector`, `topic`, `geo` | `extra` |
 
-  `retrieved` is the time of the read. `external_ref` is `psets://<alias>/<code>@<vintage>`, which the plugin
+  `retrieved` is the time of the read. `external_ref` is `tsdesk://<alias>/<code>@<vintage>`, which the plugin
   can resolve back to the series and its release.
 - **Trust.** `db.provenance(code)` (the source series behind a canonical code, with link factors) and
-  `db.issues(code)` (publisher problems PSETS knows about) go in each series' `extra`. Open issues should also
+  `db.issues(code)` (publisher problems TimeSeriesDesk knows about) go in each series' `extra`. Open issues should also
   appear as a caution when a step uses the series, which is where they would stop someone.
 - **Real-time data.** `db.as_of(date)` gives the data as released on a date. That is exactly what
   `backtest(..., vintages={origin: dataset})` takes, so a backtest can use the data available at each origin.
   The plugin can offer a helper that builds that mapping.
-- **No credentials, no cache.** PSETS is a local or shared-drive SQLite file found by alias, so decisions 2 and
+- **No credentials, no cache.** TimeSeriesDesk is a local or shared-drive SQLite file found by alias, so decisions 2 and
   3 below do not arise for it.
-- **Installing PSETS.** PSETS is now a package (`python/pyproject.toml`, everything under `psets`), and `import psets`
+- **Installing TimeSeriesDesk.** TimeSeriesDesk is now a package (`python/pyproject.toml`, everything under `timeseriesdesk`), and `import timeseriesdesk`
   loads none of its Qt console, xlwings or openpyxl. It is not on PyPI, so it installs from its repository:
-  `pip install "PSETS @ git+https://github.com/GeoffHeenan/Econ_timeseries_DB#subdirectory=python"`. Its base install
+  `pip install "TimeSeriesDesk @ git+https://github.com/GeoffHeenan/timeseriesdesk#subdirectory=python"`. Its base install
   still brings the Excel add-in's packages, so the plugin does not depend on it. It is listed as a requirement, and
-  **Help → Plugins** shows that command until PSETS is installed.
+  **Help → Plugins** shows that command until TimeSeriesDesk is installed.
 
 ### What pymetrix provides any store's plugin
 
@@ -221,7 +222,7 @@ a package of its own (`pip install "pymetrix[psets]"`), outside pymetrix's core.
   - `retrieved`, when the values were fetched.
 
   It does not copy the store's own, richer record into pymetrix. It sets `external_ref`
-  (`psets://forecasts/PCPI_LOC.M@2026-09-30`), which pymetrix keeps in datasets, Parquet files and projects,
+  (`tsdesk://forecasts/PCPI_LOC.M@2026-09-30`), which pymetrix keeps in datasets, Parquet files and projects,
   shows in the data dictionary and never interprets; the plugin can resolve it. A series whose values are
   replaced loses these fields, since they described the old values.
 - **Recording.** The read is recorded as a `Dataset.read` call. Generated code always writes the vintage asked
@@ -298,7 +299,7 @@ Because a `Figure` keeps its data and every style call, three routes are open:
 
 ## Proposal for decision 1: browsing series, and requests kept for reuse
 
-*Phase 1 built (December 2026); phase 2 not.* Built: the catalogue hook (`pymetrix.catalogues`, extension API 1.17), catalogues for the bundled connectors and PSETS, *Data → Get data…*, the keychain for API keys (`connectors.remember_api_key`) and a size-limited cache. Decided: short names are made from the provider's code and can be edited before reading (`Dataset.read(..., names=)`). Not built: `DataRequest` (saved requests, the dialog's *Saved requests*) and snapshots (layer 3). The seam is `catalogues.read_calls`, which turns the basket's (description, short name) pairs into the `Dataset.read` calls recorded; a `DataRequest` would keep the same pairs and call it. As built, `search` takes `facets` and `page`/`size` and returns a `Page`; `describe(code)` returns a `Description` (title, units, frequency, source, licence, last update, period, vintages) rather than a `Variable`. Readers today only read. This adds an optional catalogue for browsing, and a request
+*Phase 1 built (December 2026); phase 2 not.* Built: the catalogue hook (`pymetrix.catalogues`, extension API 1.17), catalogues for the bundled connectors and TimeSeriesDesk, *Data → Get data…*, the keychain for API keys (`connectors.remember_api_key`) and a size-limited cache. Decided: short names are made from the provider's code and can be edited before reading (`Dataset.read(..., names=)`). Not built: `DataRequest` (saved requests, the dialog's *Saved requests*) and snapshots (layer 3). The seam is `catalogues.read_calls`, which turns the basket's (description, short name) pairs into the `Dataset.read` calls recorded; a `DataRequest` would keep the same pairs and call it. As built, `search` takes `facets` and `page`/`size` and returns a `Page`; `describe(code)` returns a `Description` (title, units, frequency, source, licence, last update, period, vintages) rather than a `Variable`. Readers today only read. This adds an optional catalogue for browsing, and a request
 object for reading the same series again.
 
 ### A catalogue next to the reader
@@ -307,12 +308,12 @@ A data plugin registers a catalogue for its scheme beside its reader:
 
 ```python
 def register() -> None:
-    register_reader("psets", read_psets)
-    register_catalogue("psets", PsetsCatalogue())   # optional
+    register_reader("tsdesk", read_tsdesk)
+    register_catalogue("tsdesk", TimeSeriesDeskCatalogue())   # optional
 ```
 
 A catalogue answers up to five questions. A plugin implements only those its store supports: a plain list of
-codes can offer just `search`; PSETS has `search`, `facets` and `describe`; an SDMX service has `dimensions`
+codes can offer just `search`; TimeSeriesDesk has `search`, `facets` and `describe`; an SDMX service has `dimensions`
 too.
 
 | Method | Answers | Returns |
@@ -331,9 +332,9 @@ What the browser shows is then exactly what lands in the dataset; there is no se
 bundled SDMX connector would gain a catalogue from its providers' structure queries, which also fills the
 code-list gap in Case 2.
 
-For PSETS each method is one call: `search` is `db.search(text, **filters)`, `facets` is
+For TimeSeriesDesk each method is one call: `search` is `db.search(text, **filters)`, `facets` is
 `db.facets(**filters)` (freq, source, dataset, sector, topic, geo, publisher, concept), `describe` is
-`db.series(code)` mapped as in Case 1, and the vintages are `db.vintages(code)`. PSETS's own Find Series dialog
+`db.series(code)` mapped as in Case 1, and the vintages are `db.vintages(code)`. TimeSeriesDesk's own Find Series dialog
 is a faceted search, so the browser should offer facets as well as a tree; a tree alone would not suit it.
 
 **The dialog.** *Data → Get data* holds:
@@ -351,7 +352,7 @@ code preview as every dialog has. Browsing creates no new kind of step: it is a 
 
 There are three layers.
 
-1. **The read step (built).** A project already records `data = Dataset.read("psets://...", vintage='latest')`
+1. **The read step (built).** A project already records `data = Dataset.read("tsdesk://...", vintage='latest')`
    as a call.
    - Reopening or re-running the project fetches the newest release.
    - A fixed vintage reproduces exactly.
@@ -360,7 +361,7 @@ There are three layers.
    short name. A request is a setting like any other:
 
    ```python
-   gdp_pack = DataRequest("psets://forecasts",                       # the store, and which database
+   gdp_pack = DataRequest("tsdesk://forecasts",                       # the store, and which database
        series={"y": "NGDP_R.Q", "y_n": "NGDP.Q", "cpi": "PCPI_LOC.M"},  # short name: code
        span=("2000Q1", None), vintage="latest",
        options={"freq": "Q", "agg": "avg"})                          # applied by the store as it reads
@@ -378,14 +379,14 @@ There are three layers.
    - still has a URI form, `request.to_uri()`.
 
    Transformations stay out of a request. `dlog` and the like belong in derived series, so one request feeds
-   many analyses. Options the store itself applies when reading, such as PSETS's downward frequency conversion
+   many analyses. Options the store itself applies when reading, such as TimeSeriesDesk's downward frequency conversion
    (`freq="Q", agg="avg"`), may be kept in the request's `options` and passed to the reader.
 
-   **PSETS's precedent.** PSETS already keeps requests of this kind: a model register
-   (`registers/models/<model>_mapping.csv`) lists each model code, the PSETS code it comes from, a transform
+   **TimeSeriesDesk's precedent.** TimeSeriesDesk already keeps requests of this kind: a model register
+   (`registers/models/<model>_mapping.csv`) lists each model code, the TimeSeriesDesk code it comes from, a transform
    and a scale, and `model_pull` reads it as of a date. A `DataRequest` is the same idea as a setting. The
-   PSETS plugin should read a register directly (`psets_request("registers/models/<model>_mapping.csv")`),
-   so one register serves the model, PSETS and pymetrix.
+   TimeSeriesDesk plugin should read a register directly (`tsdesk_request("registers/models/<model>_mapping.csv")`),
+   so one register serves the model, TimeSeriesDesk and pymetrix.
 3. **Refresh and snapshot.** A project may keep both the request and a Parquet snapshot of what it returned.
    - On opening, the user chooses *Use saved data* (works offline, reproduces the session) or *Refresh*.
    - A refresh reports what changed: the series revised, the new observations, and the vintage before and after.
@@ -398,7 +399,7 @@ There are three layers.
   library* as an explicit action.
 - **Short names for series.** Codes such as `PCPI_LOC.M` are not valid series names, so a request needs a
   short name for each. Either the user always gives one, or pymetrix makes one from the code. *Suggested:*
-  pymetrix makes one (`pcpi_loc_m`), and the user can change it; a PSETS model register already gives one (its
+  pymetrix makes one (`pcpi_loc_m`), and the user can change it; a TimeSeriesDesk model register already gives one (its
   `model_code` column).
 - **Snapshots:** whether a project keeps its data by default (bigger files, reproducible offline) or only when
   asked.
@@ -428,5 +429,5 @@ There are three layers.
   through projects.
 - `tests/test_plugin_versions.py`: missing and unsupported library versions, and the install hints.
 - `tests/test_connectors.py`: readers by scheme, provenance fields, `external_ref` kept through Parquet and
-  projects (with a `psets://` reference), vintages.
+  projects (with a `tsdesk://` reference), vintages.
 - `tests/test_sklearn_plugin.py` and the linearmodels and arch tests: whole wrappers through the adapters.

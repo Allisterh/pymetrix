@@ -559,7 +559,7 @@ Through `pymetrix.extension`, under public names (API 1.14, additive; built 5 De
 
 ### 3.8 Teaching: a CPI lab
 
-An exercise pack (`pymetrix.exercises`, as `pymetrix-psets` does) in the plugin:
+An exercise pack (`pymetrix.exercises`, as `pymetrix-timeseriesdesk` does) in the plugin:
 
 1. The four-product example from the Manual: Carli, Dutot, Jevons, direct and chained; the price bounce.
 2. Why a Dutot of heterogeneous products depends on units.

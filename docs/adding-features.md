@@ -289,8 +289,8 @@ itself:
 - units, and whether the series is derived (its recipe), as for any series.
 
 A plugin for a system with its own, richer record of sources and vintages (a statistical data management
-system such as PSETS) does not copy that record into pymetrix. It sets `external_ref` to its own reference
-for the series (e.g. `psets://national-accounts/gdp/2026-09`), which pymetrix keeps in datasets, Parquet
+system such as TimeSeriesDesk) does not copy that record into pymetrix. It sets `external_ref` to its own reference
+for the series (e.g. `tsdesk://national-accounts/gdp/2026-09`), which pymetrix keeps in datasets, Parquet
 files and projects, shows in the data dictionary and does not interpret; the plugin can resolve it. A
 series whose values are replaced loses its source, vintage, retrieval time and external reference, since
 they described the old values.

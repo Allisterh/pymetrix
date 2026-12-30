@@ -33,7 +33,7 @@ def _first_party(req: str) -> str | None:
 # an unpublished one there would make pip install pymetrix[all] fail for everyone
 NOT_IN_ALL = {
     "pymetrix-ha": "brings numba, which supports new Python versions late",
-    "pymetrix-psets": "not yet on PyPI; PSETS itself installs from its repository",
+    "pymetrix-timeseriesdesk": "not yet on PyPI; TimeSeriesDesk itself installs from its repository",
     "pymetrix-mixedfreq": "experimental; not yet on PyPI (P11 of docs/design/temporal-disaggregation-stage0.md)",
 }
 

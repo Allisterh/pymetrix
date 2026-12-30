@@ -318,7 +318,7 @@ The plugin offers 1 to 5 behind one argument, `shocks=`, with a reaction functio
 | VARs | `FittedVAR` (`conditional_forecast(..., bootstrap=)` gives summaries only); `FittedBVAR.predictive_draws(data, span, draws, seed)` (joint paths) | VAR-based shocks: a Bayesian VAR's paths are available now; a least-squares VAR's simulated paths are not (a **gap** for phase 2) |
 | Heat maps | `surveillance_heatmap`, `figures.Heatmap` | the stress-test heat map's drawing |
 | Reports and provenance | `Report`, `Report.from_template`, `Provenance`, the validation register (`@pytest.mark.reference`, `docs/reference/validation-register.md`) | the DSA's report and its appendix; the checks of section 9 registered |
-| Data | `sdmx://IMF/...` through `https://api.imf.org/external/sdmx/2.1` and `worldbank://` (`pymetrix.ext.connectors`); `pymetrix-psets` for national databases; vintages (`read_vintages`) | WEO and GFS series if the IMF's SDMX service carries them as dataflows *(unconfirmed: the dataflow list was not queried for this note)*; the World Bank's International Debt Statistics through its API *(unconfirmed)* |
+| Data | `sdmx://IMF/...` through `https://api.imf.org/external/sdmx/2.1` and `worldbank://` (`pymetrix.ext.connectors`); `pymetrix-timeseriesdesk` for national databases; vintages (`read_vintages`) | WEO and GFS series if the IMF's SDMX service carries them as dataflows *(unconfirmed: the dataflow list was not queried for this note)*; the World Bank's International Debt Statistics through its API *(unconfirmed)* |
 
 What is missing in core for the stochastic phase: `Model.solve(errors=...)` resamples single periods, not blocks; and
 `run_draws` is not in `pymetrix.extension` (plugins import core only through it and the stable modules,
@@ -434,7 +434,7 @@ modules (`pymetrix`, `pymetrix.data`, `pymetrix.figures`, `pymetrix.output`, `py
 - **History:** WEO (debt, primary balance, GDP, deflator), GFS (interest, composition), IFS (exchange rates)
   through `sdmx://IMF/...` if the IMF's SDMX 2.1 service carries those dataflows *(unconfirmed; the connector's
   endpoint is `api.imf.org/external/sdmx/2.1`)*; the World Bank's International Debt Statistics through
-  `worldbank://` *(unconfirmed)*; national data by file or `psets://`. IMF statistical data may be reused with
+  `worldbank://` *(unconfirmed)*; national data by file or `tsdesk://`. IMF statistical data may be reused with
   attribution under the IMF's special terms for data (IMF, "Copyright and Usage"), which the provenance's source
   line gives.
 - **Composition and amortisation:** from the debt office's recording system exports (the Commonwealth Secretariat's

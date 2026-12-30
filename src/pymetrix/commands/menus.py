@@ -155,7 +155,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
 # for. An item found by one of its terms ranks as if it were named so (``pymetrix.ui.palette.rank``).
 SEARCH_TERMS: dict[str, tuple[str, ...]] = {
     # Browse series…, in File until 0.1.0a30, when Get data took over its countries and its search of a dataflow's codes
-    GET_DATA: ("get data", "find series", "catalogue", "browse data", "search data", "fred", "sdmx", "psets", "browse series",
+    GET_DATA: ("get data", "find series", "catalogue", "browse data", "search data", "fred", "sdmx", "timeseriesdesk", "psets", "browse series",
                "series browser", "world bank countries", "find codes"),
     # "Generate series" its label until 0.1.0a25, "Calculate series (fixed values)" until 0.1.0a30; since 0.1.0a30 it
     # also does what Create derived series and Derived series for each selected series did

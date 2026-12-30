@@ -1794,7 +1794,7 @@ Division and any registered with `structure_url=`), FRED and ALFRED, the World B
 Real-Time Data Set (`philly://`), Rates and markets (the U.S. Treasury, the New York Fed, the Board's GSW curves, the
 OFR, Japan's Ministry of Finance and the Bank of Japan, with ready-made ECB and Bank of Canada series), Emerging markets
 (the Banco Central do Brasil, the Banco Central de Reserva del Perú and the Hong Kong Monetary Authority), and those plugins
-add, such as a PSETS database (`pymetrix-psets`); Statistics Canada has none yet and is read by code, as are Bank of
+add, such as a TimeSeriesDesk database (`pymetrix-timeseriesdesk`); Statistics Canada has none yet and is read by code, as are Bank of
 Canada series beyond the group's. The dialog holds a source picker, a tree to browse
 (for stores with one), a search box with the source's facets (and their counts, where the store gives them), a
 results table a page at a time (**More results**), a metadata pane, and a basket of the series chosen. Selecting a

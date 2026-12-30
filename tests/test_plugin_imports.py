@@ -24,7 +24,7 @@ from pymetrix.extension import STABLE
 PACKAGES = Path(__file__).resolve().parents[1] / "packages"
 
 # (package, the import as reported below) -> why it is allowed for now. Empty since extension API 1.13, which made
-# public what pymetrix-ha, -eviews, -assistant, -psets, -r and -labbook took from inside pymetrix.
+# public what pymetrix-ha, -eviews, -assistant, -timeseriesdesk, -r and -labbook took from inside pymetrix.
 ALLOWED: dict[tuple[str, str], str] = {}
 
 

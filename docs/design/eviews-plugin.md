@@ -20,7 +20,7 @@ replay?
 
 ## Short answer
 
-- **A first-party plugin, `pymetrix-eviews`.** It is a bridge to another product, as `pymetrix-psets` is. The core
+- **A first-party plugin, `pymetrix-eviews`.** It is a bridge to another product, as `pymetrix-timeseriesdesk` is. The core
   reader stays in core, unchanged: `read_eviews`, `check_eviews`, `read_eviews_xml`, `read_eviews_sspace`,
   `convert_expression` and `eviews_series`. The plugin builds on them.
 - **Data through EViews itself.** The plugin ships an export program. The user runs it once in their own EViews,
@@ -184,13 +184,13 @@ check every fixture against it.
 import's report *(verify what encoding EViews writes text files in)*.
 
 **Recorded steps.** The plugin registers a reader for the extension `.evbundle` (`pymetrix.io.registry`, as
-`pymetrix-psets` registers its scheme). One import writes one line per page in the History and the script:
+`pymetrix-timeseriesdesk` registers its scheme). One import writes one line per page in the History and the script:
 
 ```python
 quarterly = Dataset.read("C:/work/macro-export/macro.evbundle", page="quarterly")
 ```
 
-Replaying the project therefore needs the plugin, as a PSETS project needs `pymetrix-psets` (decision 3).
+Replaying the project therefore needs the plugin, as a TimeSeriesDesk project needs `pymetrix-timeseriesdesk` (decision 3).
 
 ## 2. Programs: translation
 
@@ -347,7 +347,7 @@ The plugin follows the extension API (1.10) and the existing first-party plugins
 - **Help → Plugins** lists the plugin. When `pywin32` is missing, it lists route 2 as unavailable, with
   `pip install "pymetrix-eviews[com]"`.
 
-Package layout, as `pymetrix-psets` and `pymetrix-labbook`:
+Package layout, as `pymetrix-timeseriesdesk` and `pymetrix-labbook`:
 
 ```
 packages/pymetrix-eviews/
@@ -457,7 +457,7 @@ Decided 24 November 2026.
    then programs phases 1 and 2. Programs are the main deliverable, since they need no EViews to build or test.
 2. **Script and steps:** both, from one parse. The app runs steps and attaches the script and the report to the
    project.
-3. **Replay needs the plugin:** accepted, as with PSETS, with *Save the data as Parquet* on the import to cut the
+3. **Replay needs the plugin:** accepted, as with TimeSeriesDesk, with *Save the data as Parquet* on the import to cut the
    dependency.
 4. **Core helpers public** (extension API 1.9, additive): yes. Built as 1.10, since 1.9 had been used meanwhile.
 5. **Two core additions** (an empty dated Dataset; assignment within a sample): yes.

@@ -149,8 +149,8 @@ appears in *Data → Get data…*, browsed, searched with facets and described b
 from a code.
 
     def register() -> None:
-        register_reader("psets", read_psets)
-        register_catalogue("psets", PsetsCatalogue())
+        register_reader("tsdesk", read_tsdesk)
+        register_catalogue("tsdesk", TimeSeriesDeskCatalogue())
 
 1.18 adds the report's statement of AI use. ``CommandRecord.agent`` names the AI agent that took a step itself
 (through the MCP server, where ``commands.events.acting`` marks it), as ``proposed_by`` names the assistant that

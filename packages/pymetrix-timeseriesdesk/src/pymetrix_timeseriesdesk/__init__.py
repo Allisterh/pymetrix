@@ -1,30 +1,36 @@
-"""pymetrix-psets: series from a PSETS database, read through PSETS's plug-in API (``psets`` 1.x).
+"""pymetrix-timeseriesdesk: series from a TimeSeriesDesk database, read through its plug-in API (``timeseriesdesk`` 1.x).
 
-The reader described in pymetrix's ``docs/design/plugins.md`` (Case 1), over PSETS's read-only host API
-(``Econ_timeseries_DB``: ``docs/plugin_api.md``). It is written against pymetrix's Extension API only, as an outside
+The reader described in pymetrix's ``docs/design/plugins.md`` (Case 1), over TimeSeriesDesk's read-only host API
+(``docs/plugin_api.md``). It is written against pymetrix's Extension API only, as an outside
 package would be.
 
-    data = Dataset.read("psets://forecasts/NGDP_R.Q,NGDP.Q")              # alias "forecasts", two codes
-    data = Dataset.read("psets:///PCPI_LOC.M?start=2010-01-01")           # the user's default database
-    data = Dataset.read("psets://forecasts/PCPI_LOC.M?freq=Q&agg=avg")    # PSETS converts downward as it reads
-    data = Dataset.read("psets://forecasts/NGDP_R.Q", vintage="2020-03-29")   # as released by that date
+    data = Dataset.read("tsdesk://forecasts/NGDP_R.Q,NGDP.Q")              # alias "forecasts", two codes
+    data = Dataset.read("tsdesk:///PCPI_LOC.M?start=2010-01-01")           # the user's default database
+    data = Dataset.read("tsdesk://forecasts/PCPI_LOC.M?freq=Q&agg=avg")    # TimeSeriesDesk converts downward as it reads
+    data = Dataset.read("tsdesk://forecasts/NGDP_R.Q", vintage="2020-03-29")   # as released by that date
 
 What it adds to each series:
 
-- its PSETS metadata, as pymetrix's ``Variable`` (label, units, adjustment, source, the release it came from);
-- ``external_ref`` = ``psets://<alias>/<code>@<vintage>``: PSETS's own record stays the authority;
+- its TimeSeriesDesk metadata, as pymetrix's ``Variable`` (label, units, adjustment, source, the release it came from);
+- ``external_ref`` = ``tsdesk://<alias>/<code>@<vintage>``: TimeSeriesDesk's own record stays the authority;
 - in ``extra``: frequency, coverage, dataset, sector, topic, geography, multiplier, what a canonical code is
-  built from (``provenance``), and the publisher problems PSETS knows about (``issues``). Open issues are also
-  raised as a ``PsetsIssueWarning`` when the data are read, where they would stop someone.
+  built from (``provenance``), and the publisher problems TimeSeriesDesk knows about (``issues``). Open issues are also
+  raised as a ``TimeSeriesDeskIssueWarning`` when the data are read, where they would stop someone.
 
-Its catalogue (``PsetsCatalogue``) puts PSETS in pymetrix's *Data → Get data…*: a search by words and facets, each
-series' metadata before it is read. Not here, by design: writing to PSETS (its API is read-only; figures go in
-through its own tools).
+TimeSeriesDesk was called PSETS until December 2026. ``psets://`` addresses still read, ``import pymetrix_psets`` still
+works, and the ``psets_`` keys of ``extra`` keep their names, since saved datasets and projects hold them.
+
+Its catalogue (``TimeSeriesDeskCatalogue``) puts TimeSeriesDesk in pymetrix's *Data → Get data…*: a search by words
+and facets, each series' metadata before it is read. Not here, by design: writing to TimeSeriesDesk (its API is
+read-only; figures go in through its own tools).
 """
 
 from __future__ import annotations
 
+import importlib
+import importlib.util
 import re
+import sys
 import urllib.parse
 import warnings
 from collections.abc import Iterable, Mapping
@@ -44,44 +50,55 @@ from ._beta import positional
 # the tier of this plugin's public names that state none of their own: a data store under Get data (docs/features.md)
 __maturity__ = "beta"
 
-__all__ = ["PLUGIN", "PsetsCatalogue", "PsetsIssueWarning", "__version__", "psets_vintages", "read_psets", "register"]
+__all__ = ["PLUGIN", "TimeSeriesDeskCatalogue", "TimeSeriesDeskIssueWarning", "__version__", "read_tsdesk", "register",
+           "tsdesk_vintages"]
+
+
+def _host_module() -> str:
+    """The module TimeSeriesDesk is imported as: ``psets`` where only a version from before its rename is installed."""
+    found = [m for m in ("timeseriesdesk", "psets") if m in sys.modules or importlib.util.find_spec(m) is not None]
+    return found[0] if found else "timeseriesdesk"
+
 
 PLUGIN = PluginInfo(
-    name="pymetrix-psets",
+    name="pymetrix-timeseriesdesk",
     version=__version__,
     api="1.13",  # the oldest it works with: register_reader (1.13)
-    requires={"psets": ""},  # PSETS's API version is checked on use (_open): psets.__version__ is the API's, not the project's
+    requires={_host_module(): ""},  # its API version is checked on use (_open): timeseriesdesk.__version__ is the API's, not the project's
     license="BSD-3-Clause",
     maintainer="Geoffrey Heenan",
-    description="Series from a PSETS database: metadata, vintages, provenance and known publisher issues",
-    install='pip install "PSETS @ git+https://github.com/GeoffHeenan/Econ_timeseries_DB#subdirectory=python"',
+    description="Series from a TimeSeriesDesk database: metadata, vintages, provenance and known publisher issues",
+    install='pip install "TimeSeriesDesk @ git+https://github.com/GeoffHeenan/timeseriesdesk#subdirectory=python"',
 )
 
-API = "1"  # the PSETS plug-in API major version this plugin is written against
+#: The scheme of the addresses, and the one they had while TimeSeriesDesk was called PSETS: saved projects use it.
+SCHEMES = ("tsdesk", "psets")
 
-#: PSETS frequency codes as pandas period frequencies. FY needs the series' fiscal year end (Y-JUN).
+API = "1"  # the TimeSeriesDesk plug-in API major version this plugin is written against
+
+#: TimeSeriesDesk frequency codes as pandas period frequencies. FY needs the series' fiscal year end (Y-JUN).
 _FREQ = {"D": "D", "W": "W", "M": "M", "Q": "Q", "A": "Y"}
 _MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 _OPTIONS = ("start", "end", "freq", "agg")  # what an address's query may carry, passed to db.frame
 
 
-class PsetsIssueWarning(UserWarning):
-    """A publisher problem PSETS knows about, in a series just read."""
+class TimeSeriesDeskIssueWarning(UserWarning):
+    """A publisher problem TimeSeriesDesk knows about, in a series just read."""
 
 
 # -- reading -----------------------------------------------------------------------------------------------------
 
 
 @positional()
-def read_psets(source: str, vintage: str | None = None, **options: Any) -> Dataset:
-    """``psets://<alias>/<code>,<code>?start=&end=&freq=&agg=``: the series, as one dataset (one frequency).
+def read_tsdesk(source: str, vintage: str | None = None, **options: Any) -> Dataset:
+    """``tsdesk://<alias>/<code>,<code>?start=&end=&freq=&agg=``: the series, as one dataset (one frequency).
 
-    ``vintage`` (from ``Dataset.read(..., vintage=...)``) is PSETS's ``as_of``: the data as the publishers had
+    ``vintage`` (from ``Dataset.read(..., vintage=...)``) is TimeSeriesDesk's ``as_of``: the data as the publishers had
     released them by that date. Options in the address and keywords both reach ``db.frame``."""
     alias, codes, query = _parse(source)
     settings = {**query, **{k: str(v) for k, v in options.items() if k in _OPTIONS and v}}
     db = _open(alias)
-    infos = {code: db.series(code) for code in codes}  # raises psets.UnknownSeries for a code it does not hold
+    infos = {code: db.series(code) for code in codes}  # raises timeseriesdesk.UnknownSeries for a code it does not hold
     freqs = {_period_freq(info, settings.get("freq", "")) for info in infos.values()}
     if len(freqs) > 1:
         raise SpecificationError(f"the series have different frequencies ({', '.join(sorted(freqs))}): read them "
@@ -100,7 +117,7 @@ def read_psets(source: str, vintage: str | None = None, **options: Any) -> Datas
     frame = pd.DataFrame(columns).sort_index()
     frame.index.name = "time"
     label = db.alias or db.path
-    meta = DatasetMeta(title=f"PSETS {label}: {', '.join(codes)}",
+    meta = DatasetMeta(title=f"TimeSeriesDesk {label}: {', '.join(codes)}",
                        extra={"retrieved": retrieved, "psets_database": label, "psets_api": _api_version()})
     data = Dataset.from_frame(frame, variables=variables, meta=meta)
     _warn_issues(variables)
@@ -109,36 +126,34 @@ def read_psets(source: str, vintage: str | None = None, **options: Any) -> Datas
 
 def _parse(source: str) -> tuple[str, list[str], dict[str, str]]:
     parts = urllib.parse.urlsplit(source)
-    if parts.scheme.lower() != "psets":
-        raise SpecificationError(f"{source!r} is not a psets:// address")
+    if parts.scheme.lower() not in SCHEMES:
+        raise SpecificationError(f"{source!r} is not a tsdesk:// address")
     codes = [c.strip() for c in parts.path.strip("/").split(",") if c.strip()]
     if not codes:
-        raise SpecificationError("give PSETS series codes, e.g. psets://forecasts/NGDP_R.Q,PCPI_LOC.M")
+        raise SpecificationError("give TimeSeriesDesk series codes, e.g. tsdesk://forecasts/NGDP_R.Q,PCPI_LOC.M")
     query = dict(urllib.parse.parse_qsl(parts.query))
     unknown = sorted(set(query) - set(_OPTIONS))
     if unknown:
-        raise SpecificationError(f"psets:// addresses take {', '.join(_OPTIONS)}, not {', '.join(unknown)}")
+        raise SpecificationError(f"tsdesk:// addresses take {', '.join(_OPTIONS)}, not {', '.join(unknown)}")
     return parts.netloc, codes, query
 
 
 def _open(alias: str) -> Any:
-    """The database by alias (or the user's default), refusing a PSETS API this plugin was not written for."""
-    import psets
-
-    found = str(getattr(psets, "__version__", ""))
+    """The database by alias (or the user's default), refusing a TimeSeriesDesk API this plugin was not written for."""
+    host = importlib.import_module(_host_module())
+    found = str(getattr(host, "__version__", ""))
     if found.split(".")[0] != API:
-        raise SpecificationError(f"pymetrix-psets needs PSETS plug-in API {API}.x; this PSETS has {found or 'none'}")
-    return psets.open(alias)
+        raise SpecificationError(f"pymetrix-timeseriesdesk needs TimeSeriesDesk plug-in API {API}.x; this TimeSeriesDesk "
+                                 f"has {found or 'none'}")
+    return host.open(alias)
 
 
 def _api_version() -> str:
-    import psets
-
-    return str(getattr(psets, "__version__", ""))
+    return str(getattr(importlib.import_module(_host_module()), "__version__", ""))
 
 
 def _period_freq(info: Any, target: str) -> str:
-    """The pandas frequency of a series as read: its own, or ``freq=`` when PSETS converts it."""
+    """The pandas frequency of a series as read: its own, or ``freq=`` when TimeSeriesDesk converts it."""
     code = (target or info.freq).upper()
     if code == "FY":
         month = _fiscal_month(info.fiscal_year_end)
@@ -158,7 +173,7 @@ def _fiscal_month(text: str) -> str:
 
 
 def _names(codes: Iterable[str]) -> dict[str, str]:
-    """pymetrix series names from PSETS codes: PCPI_LOC.M -> pcpi_loc_m."""
+    """pymetrix series names from TimeSeriesDesk codes: PCPI_LOC.M -> pcpi_loc_m."""
     out = {}
     for code in codes:
         name = re.sub(r"\W+", "_", code).strip("_").lower()
@@ -172,7 +187,7 @@ def _newest(vintages: Iterable[Any]) -> date | None:
 
 
 def _variable(name: str, info: Any, db: Any, released: date | None, retrieved: str) -> Variable:
-    """A PSETS series' metadata as pymetrix keeps it; the rest in ``extra``, and PSETS's record by reference."""
+    """A TimeSeriesDesk series' metadata as pymetrix keeps it; the rest in ``extra``, and TimeSeriesDesk's record by reference."""
     adjustment = _adjustment(info.seasonal_adj)
     label = db.alias or db.path
     extra: dict[str, Any] = {
@@ -197,11 +212,11 @@ def _variable(name: str, info: Any, db: Any, released: date | None, retrieved: s
         description=info.notes,
         units=info.unit,
         adjustment=adjustment or Adjustment.NSA,
-        source=f"PSETS {label}: {info.source_name or info.source} ({info.series_id})",
+        source=f"TimeSeriesDesk {label}: {info.source_name or info.source} ({info.series_id})",
         source_key=info.series_id,
         vintage=Vintage(released, retrieved=datetime.fromisoformat(retrieved)) if released else None,
         retrieved=retrieved,
-        external_ref=f"psets://{db.alias}/{info.series_id}" + (f"@{released.isoformat()}" if released else ""),
+        external_ref=f"tsdesk://{db.alias}/{info.series_id}" + (f"@{released.isoformat()}" if released else ""),
         extra=extra,
     )
 
@@ -217,22 +232,22 @@ def _warn_issues(variables: Mapping[str, Variable]) -> None:
     for name, var in variables.items():
         for issue in var.extra.get("psets_issues", ()):
             warnings.warn(f"{name} ({var.source_key}): {issue['publisher']} {issue['kind']}: {issue['summary']} "
-                          f"(PSETS issue {issue['id']}, {issue['status']})", PsetsIssueWarning, stacklevel=3)
+                          f"(TimeSeriesDesk issue {issue['id']}, {issue['status']})", TimeSeriesDeskIssueWarning, stacklevel=3)
 
 
 # -- real-time data for backtests -----------------------------------------------------------------------------
 
 
-def psets_vintages(source: str, origins: Iterable[Any]) -> dict[Any, Dataset]:
+def tsdesk_vintages(source: str, origins: Iterable[Any]) -> dict[Any, Dataset]:
     """``{origin: the data as released by the end of that period}``, for ``backtest(..., vintages=...)``:
 
-        vintages = psets_vintages("psets://forecasts/NGDP_R.Q", pd.period_range("2015Q1", "2019Q4", freq="Q"))
+        vintages = tsdesk_vintages("tsdesk://forecasts/NGDP_R.Q", pd.period_range("2015Q1", "2019Q4", freq="Q"))
         result = backtest(fit, data, ("2015Q1", "2019Q4"), horizon=4, vintages=vintages)
     """
     out = {}
     for origin in origins:
         period = origin if isinstance(origin, pd.Period) else pd.Period(origin)
-        out[period] = read_psets(source, vintage=period.end_time.date().isoformat())
+        out[period] = read_tsdesk(source, vintage=period.end_time.date().isoformat())
     return out
 
 
@@ -244,15 +259,15 @@ except ImportError:  # pragma: no cover - an older pymetrix
     _CatalogueBase = object  # type: ignore[assignment,misc]
 
 
-class PsetsCatalogue(_CatalogueBase):  # type: ignore[misc,valid-type]
-    """What *Data → Get data…* asks a data plugin (``pymetrix.catalogues``). PSETS finds series by facets, as its own
-    Find Series dialog does, so it offers ``search``, ``facets`` and ``describe`` and no tree; each is one PSETS call.
+class TimeSeriesDeskCatalogue(_CatalogueBase):  # type: ignore[misc,valid-type]
+    """What *Data → Get data…* asks a data plugin (``pymetrix.catalogues``). TimeSeriesDesk finds series by facets, as its own
+    Find Series dialog does, so it offers ``search``, ``facets`` and ``describe`` and no tree; each is one TimeSeriesDesk call.
     A series' code is ``<alias>/<series_id>`` (``/PCPI_LOC.M`` in the user's default database), so its address is
-    ``psets://<alias>/<series_id>``."""
+    ``tsdesk://<alias>/<series_id>``."""
 
-    scheme = "psets"
-    label = "PSETS database"
-    note = "search a PSETS database by words and facets (frequency, source, dataset, sector, topic, geography)"
+    scheme = "tsdesk"
+    label = "TimeSeriesDesk database"
+    note = "search a TimeSeriesDesk database by words and facets (frequency, source, dataset, sector, topic, geography)"
 
     def __init__(self, alias: str = "") -> None:
         self.alias = alias
@@ -290,7 +305,7 @@ class PsetsCatalogue(_CatalogueBase):  # type: ignore[misc,valid-type]
         return list(_open(alias).vintages(series_id))
 
     def variable(self, code: str) -> Variable:
-        """The ``Variable`` the series would arrive with (its metadata as ``read_psets`` fills it)."""
+        """The ``Variable`` the series would arrive with (its metadata as ``read_tsdesk`` fills it)."""
         alias, series_id = self._split(code)
         db = _open(alias)
         vintages = db.vintages(series_id)
@@ -302,10 +317,10 @@ class PsetsCatalogue(_CatalogueBase):  # type: ignore[misc,valid-type]
         """The address that reads these series (codes of one database)."""
         keys = list(keys)
         alias = self._split(keys[0])[0] if keys else self.alias
-        return f"psets://{alias}/{','.join(self._split(k)[1] for k in keys)}"
+        return f"tsdesk://{alias}/{','.join(self._split(k)[1] for k in keys)}"
 
     def addresses(self, items: Iterable[Any]) -> list[tuple[str, list[Any]]]:
-        """One read for each database and frequency (``read_psets`` reads one frequency at a time)."""
+        """One read for each database and frequency (``read_tsdesk`` reads one frequency at a time)."""
         groups: dict[tuple[str, str], list[Any]] = {}
         for item in items:
             groups.setdefault((self._split(item.code)[0], item.frequency), []).append(item)
@@ -318,8 +333,8 @@ class PsetsCatalogue(_CatalogueBase):  # type: ignore[misc,valid-type]
         vintages = tuple(str(v)[:10] for v in db.vintages(series_id))
         first, last = info.span
         return CatalogueDescription(
-            "psets", f"{alias}/{series_id}", title=info.title, units=info.unit, frequency=info.freq,
-            source=f"PSETS {db.alias or db.path}: {info.source_name or info.source} ({series_id})",
+            "tsdesk", f"{alias}/{series_id}", title=info.title, units=info.unit, frequency=info.freq,
+            source=f"TimeSeriesDesk {db.alias or db.path}: {info.source_name or info.source} ({series_id})",
             licence=str(getattr(info, "terms", "") or getattr(info, "licence", "") or ""),
             last_updated=str(info.last_loaded_at or ""), start=str(first or ""), end=str(last or ""),
             seasonal_adjustment=str(info.seasonal_adj or ""), notes=str(info.notes or ""), vintages=vintages)
@@ -333,13 +348,15 @@ _FACET_LABELS = {"freq": "Frequency", "source": "Source", "dataset": "Dataset", 
 
 
 def register() -> None:
-    """Called through the ``pymetrix.io`` entry point: ``psets://`` addresses read through this plugin."""
+    """Called through the ``pymetrix.io`` entry point: ``tsdesk://`` addresses, and ``psets://`` ones
+    from before the rename, read through this plugin."""
     from pymetrix.extension import plugin_context, register_reader
 
     with plugin_context(PLUGIN):  # the plugin is listed (Help -> Plugins) as the reader's
-        register_reader("psets", read_psets)
-        try:  # pymetrix 1.17's catalogue hook: PSETS in Data → Get data…
+        for scheme in SCHEMES:
+            register_reader(scheme, read_tsdesk)
+        try:  # pymetrix 1.17's catalogue hook: TimeSeriesDesk in Data → Get data…
             from pymetrix.extension import register_catalogue
         except ImportError:  # an older pymetrix: reading works, browsing does not
             return
-        register_catalogue("psets", PsetsCatalogue())
+        register_catalogue("tsdesk", TimeSeriesDeskCatalogue())

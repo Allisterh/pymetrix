@@ -9,7 +9,7 @@ meaning: without a stated scope, an auditor can count what was tried but cannot 
           objectives={"O1": "Estimate the multiplier over two years"},
           hypotheses={"H1": {"statement": "The multiplier is below one",
                              "supports": "a two-year cumulative multiplier under 1"}},
-          primary_outcomes=["two-year cumulative multiplier"], data={"sources": "PSETS: Norland national accounts"})
+          primary_outcomes=["two-year cumulative multiplier"], data={"sources": "TimeSeriesDesk: Norland national accounts"})
     with objective("O1", "H1"):
         session.run(...)                                     # these steps are linked to O1 and H1
     note(session, "Dropped 2020: the survey changed its method", about="O1")

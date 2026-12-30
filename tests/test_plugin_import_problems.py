@@ -144,3 +144,22 @@ def test_help_plugins_and_check_plugin_explain_it(monkeypatch, tmp_path):
     dialog.copy_button.click()
     assert QtWidgets.QApplication.clipboard().text() == plugins.problem_detail("pymetrix-ghost")["command"]
     dialog.close()
+
+
+def test_an_install_left_under_a_former_name_says_what_replaced_it(monkeypatch, tmp_path):
+    """pymetrix-psets became pymetrix-timeseriesdesk: its folder is gone, and reinstalling from it cannot work."""
+    source = tmp_path / "clone" / "packages" / "pymetrix-psets"
+    dist = _fake_dist(tmp_path / "site", "pymetrix-psets", "pymetrix_psets_gone",
+                      direct_url={"url": source.as_uri(), "dir_info": {"editable": True}})
+    problems = _load(monkeypatch, tmp_path / "site", dist)
+    assert "it is now called pymetrix-timeseriesdesk" in problems["pymetrix-psets"]
+    detail = plugins.problem_detail("pymetrix-psets")
+    assert detail["command"] == f"{_python()} -m pip install -e <clone>/packages/pymetrix-timeseriesdesk"
+    assert f"{_python()} -m pip uninstall pymetrix-psets" in detail["detail"]
+
+
+def test_a_choice_saved_under_a_former_name_holds_for_the_new_one():
+    plugins.disable("pymetrix-psets")
+    assert plugins.is_disabled("pymetrix-timeseriesdesk") and plugins.is_disabled("pymetrix-psets")
+    plugins.enable("pymetrix-timeseriesdesk", "0.1.0a1")
+    assert not plugins.is_disabled("pymetrix-psets") and plugins.plugin_state()["disabled"] == []

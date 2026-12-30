@@ -1,7 +1,7 @@
 """Data → Get data…: find series in any registered catalogue (``pymetrix.catalogues``), collect them in a basket, read them.
 
 One dialog for every store: the bundled connectors (SDMX providers, FRED and ALFRED, the World Bank, DBnomics, the
-Philadelphia Fed's real-time data) and any plugin that registers a catalogue (PSETS). It holds:
+Philadelphia Fed's real-time data) and any plugin that registers a catalogue (TimeSeriesDesk). It holds:
 
 - a source picker (the registered catalogues; it opens on the source chosen last, kept in the app's settings, key
   ``dialogs/get_data/source``) and, for a source that needs one, its API key;

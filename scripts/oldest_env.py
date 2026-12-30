@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONSTRAINTS = ROOT / ".github" / "oldest-supported.txt"
 # what CI's oldest job installs editable, besides pymetrix itself with [all]; tests/test_packaging.py checks that the
 # workflow's install line names the same packages
-PLUGINS = ("pymetrix-finance", "pymetrix-labbook", "pymetrix-guide", "pymetrix-assistant", "pymetrix-psets",
+PLUGINS = ("pymetrix-finance", "pymetrix-labbook", "pymetrix-guide", "pymetrix-assistant", "pymetrix-timeseriesdesk",
            "pymetrix-seasonal", "pymetrix-eviews", "pymetrix-fiscal", "pymetrix-macro", "pymetrix-r",
            "pymetrix-text", "pymetrix-official-stats")
 TEST_TOOLS = ("pytest>=9.0.3", "pytest-xdist>=3.5")

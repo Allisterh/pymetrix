@@ -9,7 +9,7 @@ order: 2
 Find series at a data provider by searching or browsing, read them into the workspace as a dataset, and keep the
 step so the script reads the same series again. The step recorded is the provider's address (`fred://GDPC1`), not
 the search, so the script runs without the dialog. Data → Get data… works the same way for every store (plugins'
-too, such as PSETS), with facets, each series' metadata before it is read, and a basket of series to read together:
+too, such as TimeSeriesDesk), with facets, each series' metadata before it is read, and a basket of series to read together:
 see [Get data](pymetrix:topic/get-data). (Until 0.1.0a30 these steps were in Browse series…, in the File menu.)
 
 ## Before you start

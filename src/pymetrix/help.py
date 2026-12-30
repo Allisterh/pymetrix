@@ -2446,14 +2446,14 @@ add_topic("get-data", "Get data: browse and search data stores", """
     providers (the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the
     ABS, the Bundesbank, the ILO, the UN Statistics Division and any registered with
     structure_url=), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
-    Real-Time Data Set, and those plugins add, such as a PSETS database
-    (pymetrix-psets). Statistics Canada and the Bank of Canada have none yet and are
+    Real-Time Data Set, and those plugins add, such as a TimeSeriesDesk database
+    (pymetrix-timeseriesdesk). Statistics Canada and the Bank of Canada have none yet and are
     read by code (File → Load from connector…).
 
     Choose the Source, then browse its tree (an SDMX provider's dataflows in folders,
     FRED's categories, the World Bank's sources and topics, DBnomics' providers and
     datasets) or type words and Search. The facets beside the search box narrow it: an
-    SDMX provider, FRED's frequency, a World Bank source, a PSETS frequency, dataset or
+    SDMX provider, FRED's frequency, a World Bank source, a TimeSeriesDesk frequency, dataset or
     topic, with counts where the store gives them. Results come a page at a time; More
     results asks for the next. Selecting one shows its metadata before anything is
     read: title, units, frequency, first and last observation, last update, the source
