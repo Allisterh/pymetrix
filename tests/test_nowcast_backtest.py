@@ -336,3 +336,28 @@ def test_dialogs_views_and_projects(growth, tmp_path):
     assert BacktestNowcasts("quarterly", "gy", "2024Q1", "2024Q4", low="quarterly").validate(s)[0].endswith("dynamic factor model")
     assert BacktestNowcasts("bridge", "gy", "2024Q1", "24", low="quarterly", high="monthly").validate(s) == [
         "a quarter is written like 2024Q4, not '24'"]
+
+
+def test_a_backtest_works_out_each_datasets_release_days_once(growth, monkeypatch):
+    """On every day of a run, the data as known are what ``as_of`` gives; the release days, which do not depend on the
+    day, are worked out once per dataset and are not sent to worker processes."""
+    import pickle
+
+    from pymetrix import nowcast
+    from pymetrix.nowcast_backtest import _Known
+
+    q, m = growth
+    days = ("2024-08-20", "2024-11-03", "2025-02-15")
+    expected = {day: (as_of(q, day).frame, as_of(m, day).frame) for day in days}
+    calls = []
+    original = nowcast._release_days
+    monkeypatch.setattr(nowcast, "_release_days", lambda *a: calls.append(a[0]) or original(*a))
+    known = _Known()
+    for day in days:
+        lo, hi, _ = known(q, m, pd.Timestamp(day))
+        assert lo.frame.equals(expected[day][0]) and hi.frame.equals(expected[day][1])
+    assert sum(c is q for c in calls) == 1 and sum(c is m for c in calls) == 1
+    changed = m.with_series(gr=m.frame["gr"] * 2)  # another dataset: its own days
+    known(q, changed, pd.Timestamp("2025-02-15"))
+    assert sum(c is changed for c in calls) == 1
+    assert pickle.loads(pickle.dumps(known))._days == {} and pickle.loads(pickle.dumps(known)) == known
