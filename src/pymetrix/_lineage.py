@@ -21,7 +21,9 @@ from __future__ import annotations
 
 import functools
 import inspect
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -30,6 +32,27 @@ import pandas as pd
 
 from .data import Dataset
 from .metadata import Provenance
+
+# False inside a loop that keeps only the numbers of the filters and solutions it runs (the draws of a posterior
+# forecast): their records of the data read are left out, and the loop's own result keeps the record
+_RECORDING: ContextVar[bool] = ContextVar("pymetrix_lineage_recording", default=True)
+
+
+def recording() -> bool:
+    """Whether filters and solutions record the data they read (see ``unrecorded``)."""
+    return _RECORDING.get()
+
+
+@contextmanager
+def unrecorded() -> Iterator[None]:
+    """Within the block, filters and solutions skip their records of the data they read: for internal loops that
+    keep only the numbers of each run and record the data once in their own result."""
+    token = _RECORDING.set(False)
+    try:
+        yield
+    finally:
+        _RECORDING.reset(token)
+
 
 # arguments of a forecast method recorded as they were given (numbers, text and flags; spans as text); the coverage
 # also when left at its default, so the intervals' meaning is never lost

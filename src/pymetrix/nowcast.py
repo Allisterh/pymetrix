@@ -164,22 +164,37 @@ def as_of(data: Dataset, when: Any, lags: Mapping[str, int] | None = None, calen
     was known (too short a sample) is left empty, with the reason in its variable's ``extra["as_of"]``. A frozen
     adjusted series (no recipe) cannot be recomputed: apply the as-of date to the raw data before adjusting, or
     use the historical vintage that was published."""
+    return _as_of(data, when, lags, calendar, None)
+
+
+def _release_days(data: Dataset, lags: Mapping[str, int] | None, calendar: Any) -> tuple[dict[str, Any], dict[str, str]]:
+    """``release_days`` of ``data`` and the reasons it gives for series it cannot date (see ``as_of``): what ``as_of``
+    needs from the data whatever the day, so that a run over many days (a backtest) can work it out once."""
     from .release_calendar import release_days
 
+    undated: dict[str, str] = {}
+    return release_days(data, lags, calendar, undated), undated
+
+
+def _as_of(data: Dataset, when: Any, lags: Mapping[str, int] | None, calendar: Any,
+           days: tuple[dict[str, Any], dict[str, str]] | None) -> Dataset:
+    """``as_of``, with ``days`` the data's ``_release_days`` when they are known already (None: worked out here)."""
     _time_index(data)
     day = _day(when)
     frame = data.frame.copy()
     lag_of = _lags(data, lags)
     hidden: dict[str, np.ndarray] = {}
     dated: dict[str, tuple[pd.DatetimeIndex, np.ndarray, int]] = {}  # each series' release days, which the calendar gave, its lag
-    undated: dict[str, str] = {}  # fixed series that do not say which periods they read: withheld, and why
-    variables = dict(data.variables)
-    for name, (published, from_calendar, _) in release_days(data, lags, calendar, undated).items():
+    released, undated = days if days is not None else _release_days(data, lags, calendar)  # undated: fixed series that
+    variables = dict(data.variables)  # do not say which periods they read: withheld, and why
+    for name, (published, from_calendar, _) in released.items():
         dated[name] = (published, from_calendar, lag_of[name])
         hidden[name] = np.asarray(published > day)
         if name in undated and (hidden[name] & frame[name].notna().to_numpy()).any():
             variables[name] = replace(variables[name], extra={**variables[name].extra, "as_of": undated[name]})
-        frame.loc[hidden[name], name] = np.nan
+    masked = [name for name, h in hidden.items() if h.any()]
+    if masked:  # every series' values published after the day, removed at once
+        frame[masked] = frame[masked].mask(np.column_stack([hidden[name] for name in masked]))
     from .data import Dataset
 
     out = Dataset(frame, data.axes, variables, data.flags, data.meta)

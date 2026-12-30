@@ -96,7 +96,12 @@ def group_weights(block: Any, internals: dict[str, np.ndarray], by: str = "wealt
 
 def lorenz(values: np.ndarray, mass: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """The Lorenz curve: the cumulative share of households (from 0) and of the total of ``values`` they hold,
-    households ordered by value."""
+    households ordered by value (the same as core pymetrix's ``pymetrix.inequality.lorenz_points``, which is not part
+    of the extension API's stable modules, so it is computed here)."""
+    return _lorenz(values, mass)
+
+
+def _lorenz(values: np.ndarray, mass: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     v, m = np.asarray(values, dtype=float).ravel(), np.asarray(mass, dtype=float).ravel()
     order = np.argsort(v, kind="stable")
     F = np.concatenate([[0.0], np.cumsum(m[order])]) / m.sum()
@@ -105,8 +110,9 @@ def lorenz(values: np.ndarray, mass: np.ndarray) -> tuple[np.ndarray, np.ndarray
 
 
 def gini(values: np.ndarray, mass: np.ndarray) -> float:
-    """The Gini coefficient, one less twice the area under the Lorenz curve (exact for a discrete distribution)."""
-    F, L = lorenz(values, mass)
+    """The Gini coefficient, one less twice the area under the Lorenz curve (exact for a discrete distribution; the
+    same as core pymetrix's ``pymetrix.inequality.gini_index``, computed here for the reason ``lorenz`` gives)."""
+    F, L = _lorenz(values, mass)
     return float(1.0 - np.sum(np.diff(F) * (L[1:] + L[:-1])))
 
 

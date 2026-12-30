@@ -285,6 +285,21 @@ def test_the_measures_by_period(gar):
         gar.bands(1)
 
 
+@pytest.mark.parametrize("dist", [Predictive("skewt", (1.0, 2.0, -1.5, 5.0)), Predictive("skewt", (-0.5, 0.7, 3.0, 2.2)),
+                                  Predictive("skewnormal", (0.3, 1.4, -2.0)), Predictive("normal", (2.0, 0.8)),
+                                  Predictive("interpolated", (), (0.05, 0.25, 0.5, 0.75, 0.95), (-1.0, 0.5, 1.0, 1.8, 4.0))],
+                         ids=["skewt", "skewt heavy", "skewnormal", "normal", "interpolated"])
+def test_the_entropies_scalar_density_is_the_distributions(dist):
+    """The relative entropies' quadrature reads each density through a scalar function with its constants worked out
+    once; it is ``Predictive.pdf`` to rounding, in both tails, at the interpolated fit's knots and between them."""
+    from pymetrix.quantile_risk import _scalar_density
+
+    y = np.concatenate([dist.quantile(np.linspace(1e-6, 1 - 1e-6, 401)), dist.values, [-30.0, 30.0]])
+    pdf = _scalar_density(dist)
+    got = np.array([pdf(float(v)) for v in y])
+    assert np.allclose(got, dist.pdf(y), rtol=1e-12, atol=1e-300)
+
+
 def test_targets_tails_fits_and_matched_levels():
     data = _data(T=90)
     y = data.frame["g"]
@@ -551,3 +566,22 @@ def test_the_dialogs_check_series_periods_and_settings_before_ok():
     assert BacktestAtRisk("data", "2015Q1", "2018Q4").validate(s)[0].startswith("data is a Dataset, not an at-risk model")
     assert BacktestAtRisk("gar", "2018Q4", "2015Q1").validate(s) == ["the first origin (2018Q4) is after the last origin (2015Q1)"]
     assert BacktestAtRisk("gar", "spring", "2018Q4").validate(s)[0].startswith("the first origin is a period of the data's frequency (Q)")
+
+
+def test_workers_fit_the_horizons_distributions_to_the_same_numbers(monkeypatch):
+    """With workers, each horizon's chain of distribution fits runs in its own process: the same parameters, quantiles
+    and measures as one after another, and the pool is used only where the fits take time."""
+    from pymetrix import _processes
+
+    data = _data(T=80, seed=3)
+    one = at_risk(data, "g", ["nfci"], horizons=(1, 4), fit="skewnormal")
+    two = at_risk(data, "g", ["nfci"], horizons=(1, 4), fit="skewnormal", workers=2)
+    for h in (1, 4):
+        np.testing.assert_array_equal(one.parameters[h].to_numpy(), two.parameters[h].to_numpy())
+        pd.testing.assert_frame_equal(one.risk(h), two.risk(h), check_exact=True)
+    pooled = []
+    monkeypatch.setattr(_processes, "run_in_pool", lambda jobs, *a, **k: pooled.append(len(jobs)))
+    at_risk(data, "g", ["nfci"], horizons=(1, 4), fit="skewnormal", workers=2)  # None from the pool: fitted here
+    at_risk(data, "g", ["nfci"], horizons=(1, 4), fit="normal", workers=2)
+    at_risk(data, "g", ["nfci"], horizons=(1,), fit="skewnormal", workers=2)
+    assert pooled == [2]
