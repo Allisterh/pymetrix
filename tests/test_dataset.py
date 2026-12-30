@@ -48,6 +48,28 @@ def test_to_freq_uses_measures(ts):
         ts.to_freq("Y")
 
 
+@pytest.mark.parametrize("old, new", [("M", "Q"), ("M", "Y"), ("Q", "Y"), ("Q", "Y-JUN"), ("M", "Y-MAR"), ("W-SAT", "M"),
+                                      ("W-SUN", "Q"), ("D", "M")])
+def test_to_freq_counts_the_periods_each_new_one_spans(old, new):
+    """The sub-periods a converted period needs, counted in one step, are what ``pd.period_range`` from its start to its
+    end gives (the count ``to_freq`` made period by period before)."""
+    from pymetrix.data.dataset import _periods_within
+
+    index = pd.period_range("1999-01-01", "2026-12-31", freq=old)
+    target = pd.PeriodIndex(index.asfreq(new).unique())
+    by_range = np.array([len(pd.period_range(p.start_time, p.end_time, freq=index.freq)) for p in target])
+    assert np.array_equal(_periods_within(target, index.freq), by_range)
+
+
+def test_to_freq_keeps_only_complete_periods_in_a_panel():
+    months = pd.period_range("2020-01", "2021-12", freq="M")
+    frame = pd.DataFrame({"country": ["A"] * 24 + ["B"] * 24, "time": list(months) * 2,
+                          "y": np.r_[np.arange(24.0), [np.nan] * 2, np.arange(22.0)]})
+    out = Dataset.from_frame(frame, time="time", entity="country").to_freq("Q", how="sum")["y"]
+    assert out.loc[("A", pd.Period("2020Q1"))] == 0 + 1 + 2 and np.isnan(out.loc[("B", pd.Period("2020Q1"))])
+    assert out.notna().sum() == 8 + 7
+
+
 def test_to_freq_from_business_days_counts_weeks_not_days():
     days = pd.bdate_range("2024-01-01", "2024-11-15")  # business days: no weekends; New Year's Day and others missing
     values = pd.Series(np.arange(len(days), dtype=float), index=days)
