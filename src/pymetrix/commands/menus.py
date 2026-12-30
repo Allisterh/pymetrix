@@ -63,7 +63,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
         GET_DATA, SEPARATOR,
         "PlotSeries", SPREADSHEET, SEPARATOR,
         "SelectSeries", "GenerateSeries", "AddToDataset", SEPARATOR,
-        "CheckData", ("Sample", ["SetSample", "NewSample"]), ("Statistics", ["DescriptiveStatistics", "Correlations", "RoundingCheck", "DateBusinessCycles", "RealTimeGaps", "MakeSurveillanceHeatmap"]), SEPARATOR,
+        "CheckData", ("Sample", ["SetSample", "NewSample"]), ("Statistics", ["DescriptiveStatistics", "Correlations", "RoundingCheck", "MeasureInequality", "MeasureMobility", "DateBusinessCycles", "RealTimeGaps", "MakeSurveillanceHeatmap"]), SEPARATOR,
         ("Transform", [("Filter", "Filter (trend and cycle)..."), "SeasonalAdjust", "CalendarRegressors", "ConvertFrequency", "Disaggregate", "Reconcile", "IndexNumbers",
                        "ApplyTransformCodes"]),
         ("Panel", ["PanelStatistics", "BalancePanel", "Slice", "ToWide", "ToLong", "PivotTable", "AggregateEntities", "AddSeriesFrom"]), SEPARATOR,

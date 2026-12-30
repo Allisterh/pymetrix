@@ -92,6 +92,8 @@
   "pymetrix:fit_markov_switching": 1,
   "pymetrix:fit_transition_matrix": 1,
   "pymetrix:discretise_ar": 1,
+  "pymetrix:measure_inequality": 1,
+  "pymetrix:measure_mobility": 1,
   "pymetrix:fit_midas": 1,
   "pymetrix:fit_rolling": 2,
   "pymetrix:fit_sarima": 1,

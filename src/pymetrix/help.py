@@ -2758,6 +2758,50 @@ add_topic("markov-chains", "Markov chains: discretised processes and estimated t
           "Anderson, T. W. and Goodman, L. A. (1957). Statistical inference about Markov chains. Annals of Mathematical Statistics 28(1), 89-110.",
           "Levin, D. A. and Peres, Y. (2017). Markov Chains and Mixing Times, 2nd ed. American Mathematical Society."),
           ("markov-switching",))
+add_topic("inequality-and-mobility", "Inequality and mobility", """
+    inequality(data, "income", weights="weight") measures how unequally a series is
+    distributed across the units of a survey, each counting by its weight. The Lorenz curve
+    plots the cumulative share of the total held by the poorest fraction of the population;
+    the Gini coefficient is one less twice the area under it (0 when everyone has the same,
+    1 when one unit has everything). For a sample it equals the weighted mean absolute
+    difference between units over twice the mean. Negative values (net worth) are allowed
+    when the total is positive; the curve then dips below zero and the Gini can exceed 1.
+
+    Theil's T and L are generalised-entropy indices: T, sum w (x/mu) log(x/mu), weighs the
+    top of the distribution more; L, the mean log deviation sum w log(mu/x), the bottom.
+    Atkinson's index with inequality aversion epsilon is the share of the total that could
+    be given up, if the rest were shared equally, without lowering social welfare; the
+    higher epsilon, the more the bottom counts. Top shares give the share of the total held
+    by the richest fractions (the top 10%, the top 1%), a unit at the cut split between the
+    groups. Percentile ratios such as P90/P10 compare two points of the distribution; a
+    weighted percentile is the smallest value whose cumulative weight share reaches it, so a
+    unit of weight 3 counts as three of weight 1. Theil's L and Atkinson's index with epsilon
+    of 1 or more need positive values; they are left missing, with a note, otherwise.
+
+    Standard errors come from the bootstrap: the units are drawn again with replacement,
+    each with its weight, and every measure recomputed (draws times, from seed). A survey's
+    design is kept by drawing its clusters (primary sampling units, cluster=) instead, and
+    with strata= by drawing n_h - 1 of each stratum's n_h clusters and rescaling the weights,
+    Rao and Wu's bootstrap. The interval is the percentile interval of the draws.
+
+    Mobility. mobility(data, "parent_income", "child_income") ranks each unit in both
+    distributions (weighted percentile ranks, ties at their mid-rank). The rank-rank slope,
+    the destination's rank regressed on the origin's, is 1 when ranks persist and 0 when the
+    destination is unrelated to the origin; the expected rank at the origin's 25th percentile
+    measures absolute upward mobility. The matrix of moves between quantile groups (quintiles
+    by default) is summarised as mobility_indices(P) summarises any transition matrix: the
+    trace index (n - trace P) / (n - 1) of Shorrocks, and the determinant index
+    1 - |det P|^(1/(n - 1)), both 0 when no one moves and 1 when every row is the same;
+    the eigenvalue index, the chain's spectral gap 1 - |lambda_2|; and Bartholomew's mean
+    number of groups crossed. mobility_indices takes a matrix, a MarkovChain or a transition
+    matrix estimated by transition_matrix (labour-market or rating transitions).
+    """, ("Atkinson, A. B. (1970). On the measurement of inequality. Journal of Economic Theory 2(3), 244-263.",
+          "Shorrocks, A. F. (1980). The class of additively decomposable inequality measures. Econometrica 48(3), 613-625.",
+          "Shorrocks, A. F. (1978). The measurement of mobility. Econometrica 46(5), 1013-1024.",
+          "Rao, J. N. K. and Wu, C. F. J. (1988). Resampling inference with complex survey data. Journal of the American Statistical Association 83(401), 231-241.",
+          "Chetty, R., Hendren, N., Kline, P. and Saez, E. (2014). Where is the land of opportunity? The geography of intergenerational mobility in the United States. Quarterly Journal of Economics 129(4), 1553-1623.",
+          "Cowell, F. A. (2011). Measuring Inequality, 3rd ed. Oxford University Press."),
+          ("markov-chains",))
 add_topic("unit-roots", "Unit roots and stationarity", """
     A series with a unit root has shocks that never die out, and regressions between
     such series can be spurious. ADF, Phillips-Perron and DF-GLS test the null of a

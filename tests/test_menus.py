@@ -49,7 +49,7 @@ def test_menus_group_by_task_and_tidy_their_separators():
     shown = [e.label if e.kind != "action" else "@" + e.action for e in data if e.kind != "separator"]
     assert shown[:3] == ["@get-data", "Plot series…", "@spreadsheet"]  # Get data… first, then a separator
     submenus = {e.label: [c.info.cls.__name__ for c in _flat(e.entries)] for e in data if e.kind == "submenu"}
-    assert submenus == {"Sample": ["SetSample", "NewSample"], "Statistics": ["DescriptiveStatistics", "Correlations", "RoundingCheck", "DateBusinessCycles", "RealTimeGaps", "MakeSurveillanceHeatmap"], "Transform": ["Filter", "SeasonalAdjust", "CalendarRegressors", "ConvertFrequency", "Disaggregate", "Reconcile", "IndexNumbers", "ApplyTransformCodes"],
+    assert submenus == {"Sample": ["SetSample", "NewSample"], "Statistics": ["DescriptiveStatistics", "Correlations", "RoundingCheck", "MeasureInequality", "MeasureMobility", "DateBusinessCycles", "RealTimeGaps", "MakeSurveillanceHeatmap"], "Transform": ["Filter", "SeasonalAdjust", "CalendarRegressors", "ConvertFrequency", "Disaggregate", "Reconcile", "IndexNumbers", "ApplyTransformCodes"],
                         "Panel": ["PanelStatistics", "BalancePanel", "Slice", "ToWide", "ToLong", "PivotTable", "AggregateEntities", "AddSeriesFrom"],
                         "Real-time data": ["ReadVintages", "ImportVintages", "AnalyseRevisions", "ReleaseCalendarFromTable",
                                            "DataAsOf", "RaggedEdge", "FillEdge", "RealignEdge"]}
