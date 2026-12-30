@@ -1358,7 +1358,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.special.digamma` | and 4 internal helpers |
 | `scipy.special.erf` | and 1 internal helper |
 | `scipy.special.erfc` | and 2 internal helpers |
-| `scipy.special.expit` | Logit (mean); and 5 internal helpers |
+| `scipy.special.expit` | Logit (mean); and 6 internal helpers |
 | `scipy.special.gamma` | FittedDurationModel (predict); acd (per) |
 | `scipy.special.gammaln` | and 22 internal helpers |
 | `scipy.special.log_ndtr` | and 6 internal helpers |
