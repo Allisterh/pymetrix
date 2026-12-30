@@ -23,6 +23,7 @@ the live site.
 | --- | --- |
 | https://pymetrix.org | `index.html` |
 | https://pymetrix.org/timeseriesdesk/ | `timeseriesdesk/index.html`, the companion database program |
+| https://pymetrix.org/totalmacro/ | `totalmacro/index.html`, the companion workspace for country teams |
 | any address with no page | `404.html` (without it Cloudflare Pages shows the home page for every mistyped address) |
 | `/install/`, `/docs/` | `_redirects`: they lead to the documentation; the Windows installer names `/install/` |
 
@@ -30,8 +31,8 @@ Every page has the same header (the tools, with the current one marked) and foot
 which links each tool to the others. The styles they share are in `site.css`, the icons in `icons/`. The documentation
 site links back through "All tools" in its navigation and "Works with" on its home page. To add a tool: its page, its
 icon, and its link in every header, footer and "fit together" list, and in `sitemap.xml`; tests/test_docs_site.py checks
-that they agree. When TimeSeriesDesk is released, change "In development" on the pages and docs/index.md, and add how
-to install it.
+that they agree. When TimeSeriesDesk or TotalMacro is released, change its "In development" on the pages and
+docs/index.md, and add how to install it.
 
 To look at the pages: `python -m http.server --directory site/pymetrix.org` (`_redirects` and `404.html` work only on
 Cloudflare Pages).
