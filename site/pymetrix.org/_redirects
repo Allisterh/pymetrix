@@ -1,0 +1,5 @@
+# Cloudflare Pages: short addresses that lead to the documentation site. The Windows installer names /install/.
+/install https://docs.pymetrix.org/install/ 302
+/install/ https://docs.pymetrix.org/install/ 302
+/docs https://docs.pymetrix.org/ 302
+/docs/ https://docs.pymetrix.org/ 302

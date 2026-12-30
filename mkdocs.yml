@@ -208,3 +208,5 @@ nav:
           - Design document: design.md
           - Plugins: design/plugins.md
           - Provenance: design/provenance.md
+  # the main site, which shows how PyMetrix and its companion tools fit together (site/pymetrix.org)
+  - All tools: https://pymetrix.org/#together

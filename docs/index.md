@@ -130,6 +130,22 @@ pip install --pre pymetrix
 
 </div>
 
+## Works with
+
+<div class="grid cards" markdown>
+
+-   :material-database-outline:{ .lg .middle } **TimeSeriesDesk**
+
+    ---
+
+    A database for an institution's economic series that keeps every release of each figure, used from Excel, a
+    desktop console and PyMetrix. In development, not yet released.
+
+    [:octicons-arrow-right-24: About TimeSeriesDesk](https://pymetrix.org/timeseriesdesk/) ·
+    [How the tools fit together](https://pymetrix.org/#together)
+
+</div>
+
 ## Drawn by pymetrix
 
 <!-- gallery-strip -->
