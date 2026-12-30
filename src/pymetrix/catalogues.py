@@ -14,8 +14,8 @@ A plugin registers one for its scheme beside its reader, through the same ``pyme
 trust rules apply: a plugin that is not enabled registers nothing):
 
     def register() -> None:
-        register_reader("psets", read_psets)
-        register_catalogue("psets", PsetsCatalogue())
+        register_reader("tsdesk", read_tsdesk)
+        register_catalogue("tsdesk", TimeSeriesDeskCatalogue())
 
 A catalogue answers up to five questions and offers only those its store supports (:func:`offers` says which). It
 may subclass :class:`Catalogue`, whose methods it does not override say "not offered"; or it may be any object with
@@ -246,6 +246,7 @@ def offers(cat: Any) -> frozenset[str]:
 # -- the registry ------------------------------------------------------------------------------------------------------
 
 _CATALOGUES: dict[str, tuple[Any, Any]] = {}  # scheme -> (catalogue, the plugin that registered it)
+_FORMER_SCHEMES = {"psets": "tsdesk"}  # a scheme's name before a rename: found by it, listed once
 
 
 def register_catalogue(scheme: str, cat: Any) -> None:
@@ -255,7 +256,7 @@ def register_catalogue(scheme: str, cat: Any) -> None:
 
     key = str(scheme).strip().lower()
     if not re.fullmatch(r"[a-z][a-z0-9+.-]*", key):
-        raise SpecificationError(f"a catalogue's scheme is a URI scheme such as fred or psets, not {scheme!r}")
+        raise SpecificationError(f"a catalogue's scheme is a URI scheme such as fred or tsdesk, not {scheme!r}")
     if not offers(cat):
         raise SpecificationError(f"the {key} catalogue answers none of {', '.join(METHODS)}")
     if not getattr(cat, "scheme", ""):
@@ -284,6 +285,8 @@ def catalogue(scheme: str) -> Any:
     found = catalogues()
     key = str(scheme).strip().lower().removesuffix("://")
     if key not in found:
+        key = _FORMER_SCHEMES.get(key, key)
+    if key not in found:
         raise NotFoundError(f"no catalogue for {key}://; catalogues: {', '.join(found) or 'none'}")
     return found[key]
 
@@ -291,7 +294,8 @@ def catalogue(scheme: str) -> Any:
 def catalogue_plugin(scheme: str) -> Any:
     """The plugin (``PluginInfo``) that registered a scheme's catalogue."""
     catalogues()
-    return _CATALOGUES[str(scheme).strip().lower()][1]
+    key = str(scheme).strip().lower()
+    return _CATALOGUES[key if key in _CATALOGUES else _FORMER_SCHEMES.get(key, key)][1]
 
 
 # -- answers remembered for the session ----------------------------------------------------------------------------

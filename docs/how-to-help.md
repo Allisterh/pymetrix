@@ -68,7 +68,7 @@ Plugins let a component grow, and be tested, at its own pace ([plugins](design/p
 - **The finance plugin** (`pymetrix-finance`): risk, portfolios, term structure and options. It needs a maintainer
   from finance.
 
-Start from `pymetrix.plugin_template` and the plugins in `packages/` (finance, the lab book, PSETS).
+Start from `pymetrix.plugin_template` and the plugins in `packages/` (finance, the lab book, TimeSeriesDesk).
 
 ## 5. Shape the research lab book
 

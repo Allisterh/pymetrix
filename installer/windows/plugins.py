@@ -9,7 +9,7 @@ It resolves against PyPI, with pip's resolver (``pip install --dry-run --report`
 
 - the base, always installed: ``pymetrix[qt]==<version>`` and the libraries of ``pymetrix[all]`` that are not plugins
   (linearmodels, arch, scikit-learn, the report writers and so on), as the setup installed before it had the page;
-- every first-party plugin published on PyPI (the folders in packages/, but pymetrix-psets, which is not on PyPI),
+- every first-party plugin published on PyPI (the folders in packages/, but pymetrix-timeseriesdesk, which is not on PyPI),
   at its newest release that installs beside this pymetrix, whether or not ``[all]`` names it;
 - all of them together, whose versions become the setup's constraints file, so that what the setup installs is what
   was measured here (and the same on every computer, for this setup);
@@ -39,7 +39,7 @@ from pip._vendor.packaging.utils import canonicalize_name
 from pip._vendor.packaging.version import InvalidVersion, Version
 
 ROOT = Path(__file__).resolve().parents[2]
-LEFT_OUT = {"pymetrix-psets"}  # not on PyPI: PSETS itself installs from its repository
+LEFT_OUT = {"pymetrix-timeseriesdesk"}  # not on PyPI: TimeSeriesDesk itself installs from its repository
 TRIES = 6  # a plugin's newest releases tried, newest first, until one installs beside this pymetrix
 PYC = 1.0  # bytecode written by pip, as a share of the .py files' size
 

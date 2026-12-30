@@ -77,7 +77,7 @@ mapping, 6 public API, 7 phased plan, 8 validation strategy, 9 decisions, 10 com
 | Publication date | Yes | `Variable.release_lag`, `Variable.vintage`, `ReleaseCalendar`, `Dataset.as_of`, `VintageTable` |
 | Observation status | Yes | `Dataset.flags` with `metadata.Status` (`normal`, `estimated`, `provisional`, `forecast`, `break`). **Disaggregation and reconciliation write-back do not set them**, so interpolated and extrapolated values look like observations once written into a dataset. |
 | Explicit missing-data handling | Mostly | Disaggregation refuses indicators with gaps and drops low-frequency periods without values (both stated). `fill_edge` and `realign` are explicit, never automatic. |
-| Sources and external references | Yes | `Variable.source`, `source_key`, `external_ref` (e.g. `psets://...`), `derived_from`, `recipe` |
+| Sources and external references | Yes | `Variable.source`, `source_key`, `external_ref` (e.g. `tsdesk://...`), `derived_from`, `recipe` |
 
 ### 1.3 Estimation infrastructure relevant to the brief
 
@@ -94,7 +94,7 @@ mapping, 6 public API, 7 phased plan, 8 validation strategy, 9 decisions, 10 com
 | Evaluation | `stats/evaluation.py` (DM, MZ, GW, Clark-West, Christoffersen coverage), `forecasting.py`, `spectral.py`, `cycles.py` (`date_cycles`, `concordance`) | The metric building blocks for brief §12.2. |
 | Lineage | `_lineage.py`, `Provenance`, `Variable.derived_from` / `recipe` | The basis for the indicator-overlap diagnostic (brief §13). |
 
-### 1.4 "PyMetricsModels", PSETS and SAMWISE
+### 1.4 "PyMetricsModels", TimeSeriesDesk and SAMWISE
 
 - **"PyMetricsModels" is not a separate package.** It is this package's former name: `io/parquet.py` keeps
   `LEGACY_KEYS = (b"pymetricsmodels",)` to read old files. Its model-level functionality is now:
@@ -102,7 +102,7 @@ mapping, 6 public API, 7 phased plan, 8 validation strategy, 9 decisions, 10 com
   - the `pymetrix-macro` plugin (DSGE, measurement maps, Kalman and particle filters, moved out of core in 0.1.0a26).
 
   The brief's integration table (§34) should read "pymetrix-macro" for that row.
-- **PSETS** is reached through the `pymetrix-psets` plugin (`psets://` addresses; `Variable.external_ref`). It is
+- **TimeSeriesDesk** is reached through the `pymetrix-timeseriesdesk` plugin (`tsdesk://` addresses; `Variable.external_ref`). It is
   not on PyPI, is optional, and is not a dependency of anything in the brief.
 - **SAMWISE** is not referenced anywhere in the repository. Keeping it outside is the status quo.
 
@@ -478,7 +478,7 @@ of focused work.
 | D15 | Bayesian work uses pymetrix's own samplers; PyMC only inside the research plugin if ever | Yes |
 | D16 | Example and tutorial data: synthetic, or public data whose licence allows redistribution (recorded in the dataset's metadata) | Yes |
 | D17 | Timing: P1 and P3 now (QA); P2 now or after the consolidation phase; P4 onwards after it | Owner's call |
-| D18 | The brief's §34 table: replace "PyMetricsModels" with `pymetrix-macro`; PSETS interop through `Variable.external_ref` and flags, with no dependency either way | Yes |
+| D18 | The brief's §34 table: replace "PyMetricsModels" with `pymetrix-macro`; TimeSeriesDesk interop through `Variable.external_ref` and flags, with no dependency either way | Yes |
 
 ---
 

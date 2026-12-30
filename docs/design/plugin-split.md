@@ -392,7 +392,7 @@ heavy dependencies:
 | `pymetrix-seasonal` | X-13, JDemetra+/TRAMO-SEATS (group A) | `[jdemetra]`: JPype, Java | built |
 | `pymetrix-finance` | as now | `[interactive]`: plotly; `[full]`: the libraries below | built |
 | `pymetrix-ha` | heterogeneous-agent models by sequence-jacobian | none (sequence-jacobian and numba are its dependencies) | built; on PyPI (0.1.0a1, 21 December 2026) |
-| `pymetrix-eviews`, `pymetrix-r`, `pymetrix-psets`, `pymetrix-guide`, `pymetrix-assistant` | EViews workfiles and programs; R scripts translated; PSETS databases; guided case studies; an outside assistant in the app | | built |
+| `pymetrix-eviews`, `pymetrix-r`, `pymetrix-timeseriesdesk`, `pymetrix-guide`, `pymetrix-assistant` | EViews workfiles and programs; R scripts translated; TimeSeriesDesk databases; guided case studies; an outside assistant in the app | | built |
 | `pymetrix-macro` | DSGE and rational-expectations solution, OccBin, regimes, model estimation (Kalman, particle, MH, SMC, NUTS), DSGE-VAR, identification, optimal policy and control, sweeps, Dynare and IRIS files (group B, less the engine); then the multivariate filter and a QPM template | `[jax]`; `[full]`: the libraries below | decided: after 0.1.0a24 |
 | `pymetrix-fiscal` | debt sustainability analysis (deterministic and stochastic), cyclically adjusted balances, later financial programming | none | decided: a plugin from the start |
 | text-as-data (name open) | text as data for economists | its own (tokenisers, language models), as extras | decided: a plugin from the start |
@@ -562,7 +562,7 @@ In order. October's list, and what became of it, follows the table.
 3. **Prepare the macro split in the core now, move it after 0.1.0a24** (decided): stages 0 and 1 below change
    nothing users see and can land during 0.1.0a24's development; stages 2 to 4 follow the release.
 4. **Enforce the plugin boundary for first-party plugins.** A test over `packages/*/src` with an allow-list for
-   today's exceptions (`pymetrix-ha`, `-eviews`, `-assistant`, `-psets`, `-r`, `-labbook`), shrunk as each gets an
+   today's exceptions (`pymetrix-ha`, `-eviews`, `-assistant`, `-timeseriesdesk`, `-r`, `-labbook`), shrunk as each gets an
    extension export. Without it, `pymetrix-macro` will lean on internals the same way.
 5. **Keep in the core:** advanced VARs (C), causal inference (D), mixed frequency and nowcasting (E), surveillance
    (G), GETS (H), specification sensitivity (I), microeconometrics (J), the learners (K) and the app (F). None adds a

@@ -121,7 +121,7 @@ class Variable:
     extra: Mapping[str, Any] = field(default_factory=dict)
     recipe: Any = None  # a Formula or Filtered (pymetrix.data.derived): the series is recomputed when its inputs change
     retrieved: str = ""  # when pymetrix fetched or imported the values (ISO 8601); not a release date
-    external_ref: str = ""  # a plugin's own reference for the series (e.g. "psets://..."): kept, saved and shown
+    external_ref: str = ""  # a plugin's own reference for the series (e.g. "tsdesk://..."): kept, saved and shown
 
     @property
     def source_id(self) -> str:

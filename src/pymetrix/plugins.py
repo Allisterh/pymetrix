@@ -449,7 +449,7 @@ _SKIPPED: set[str] = set()  # new plugins the app was told to leave out for now 
 _WARNED: set[str] = set()
 _STRICT: dict[str, bool | None] = {"on": None}  # None: as PYMETRIX_PLUGINS says
 FIRST_PARTY = ("pymetrix", "pymetrix-arch", "pymetrix-linearmodels", "pymetrix-sklearn", "pymetrix-connectors", "pymetrix-finance",
-               "pymetrix-labbook", "pymetrix-psets", "pymetrix-guide",
+               "pymetrix-labbook", "pymetrix-timeseriesdesk", "pymetrix-guide",
                "pymetrix-assistant", "pymetrix-seasonal", "pymetrix-eviews", "pymetrix-ha", "pymetrix-r",
                "pymetrix-fiscal", "pymetrix-official-stats", "pymetrix-macro", "pymetrix-text", "pymetrix-mixedfreq")
 
@@ -481,8 +481,13 @@ def _save_state() -> None:
         json.dump(plugin_state(), f, indent=2)
 
 
+# A plugin renamed: a choice saved under its former name (enabled, disabled) holds for the plugin it became.
+_FORMER_NAMES = {"pymetrix-psets": "pymetrix-timeseriesdesk"}
+
+
 def _canonical(name: str) -> str:
-    return name.lower().replace("_", "-")
+    name = name.lower().replace("_", "-")
+    return _FORMER_NAMES.get(name, name)
 
 
 def is_disabled(name: str) -> bool:
@@ -734,6 +739,13 @@ def import_problem(ep: Any, exc: BaseException) -> dict[str, str] | None:
                 "detail": f"the {plugin} plugin needs {exc.name}, which isn't installed: {command}. {python}",
                 "command": command}
     remove = _pip("uninstall", name)
+    former = name.lower().replace("_", "-")
+    if former in _FORMER_NAMES:  # its folder went with the rename: reinstalling under the former name cannot work
+        new = _FORMER_NAMES[former]
+        command = _pip("install", "-e", f"<clone>/packages/{new}")
+        return {"summary": f"it is now called {new}: install that",
+                "detail": f"{who} is now called {new}, and its code is no longer under the former name. Install it from "
+                          f"your clone: {command}, and remove the former one: {remove}. {python}", "command": command}
     if dist is None:
         command = _pip("install", "--force-reinstall", name)
         return {"summary": f"its code ({root}) can't be found",

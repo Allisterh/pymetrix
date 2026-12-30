@@ -253,7 +253,7 @@ Anything that fails goes into an issue (or Help → Report a problem…) before 
 
 ## Releasing a plugin
 
-Each plugin in `packages/` (pymetrix-assistant, -eviews, -finance, -fiscal, -guide, -ha, -labbook, -macro, -official-stats, -psets, -r, -seasonal, -text) is its own package on
+Each plugin in `packages/` (pymetrix-assistant, -eviews, -finance, -fiscal, -guide, -ha, -labbook, -macro, -official-stats, -timeseriesdesk, -r, -seasonal, -text) is its own package on
 PyPI, released when it changes, by the same `release` workflow:
 
 1. Set its version in `packages/<plugin>/src/<module>/_version.py`. **Floors follow the latest release.** While
@@ -286,7 +286,7 @@ pymetrix-finance, -labbook, -guide, -assistant, -seasonal (without `[jdemetra]`,
 everyone, so a plugin joins `[all]` only after its first release. Not in `[all]` yet (tests/test_packaging.py,
 `NOT_IN_ALL`, lists the same):
 - **pymetrix-mixedfreq** (experimental, 0.1.0a1): not published; it needs the pymetrix release with extension API 1.22;
-- **pymetrix-psets**: not published, since PSETS, which it reads, is private (0.1.0a1 in the repository);
+- **pymetrix-timeseriesdesk**: not published, since TimeSeriesDesk, which it reads, is private (0.1.0a1 in the repository);
 - **pymetrix-ha**: on PyPI (0.1.0a1, published 21 December 2026), and kept out of `[all]`, as it
   brings numba (which supports new Python versions late), unless that is decided otherwise.
 
@@ -308,7 +308,7 @@ checkout's pymetrix whatever the floor says.
 publishers before its first run: on PyPI and on TestPyPI, Your account → Publishing → Add a pending publisher, with
 the package's name, owner GeoffHeenan, repository pymetrix, workflow `release.yml`, and environment `pypi` on PyPI and
 `testpypi` on TestPyPI. Without them both uploads are refused. **pymetrix-ha**, **pymetrix-official-stats**, **pymetrix-r** and
-**pymetrix-text** (0.1.0a1 each) have never been published and need this first (as pymetrix-psets would, if it is
+**pymetrix-text** (0.1.0a1 each) have never been published and need this first (as pymetrix-timeseriesdesk would, if it is
 published). Their tags are `pymetrix-ha-v0.1.0a1`, `pymetrix-official-stats-v0.1.0a1`, `pymetrix-r-v0.1.0a1` and
 `pymetrix-text-v0.1.0a1`. Before tagging pymetrix-fiscal, check that the plugin-floors job passed for it, that `python -m build packages/pymetrix-fiscal` gives an sdist and a wheel with `LICENSE` and the example data
 (`datasets/dsa_example.parquet` and `.csv`), and add it to `[all]` once it is published; the same for

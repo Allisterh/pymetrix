@@ -20,7 +20,7 @@ def test_require_names_the_install(module, hint, monkeypatch):
 
 def test_every_plugin_install_hint_is_an_extra():
     """Each optional library the bundled plugins wrap maps to an extra, so its error names a real install command; a
-    library no extra can install (PSETS is not on PyPI) needs the plugin's own ``install`` command instead."""
+    library no extra can install (TimeSeriesDesk is not on PyPI) needs the plugin's own ``install`` command instead."""
     from pymetrix.plugins import plugins
 
     for info in plugins():

@@ -108,7 +108,7 @@ the file associations.
 
 ### Plugins after installing
 
-The plugins in `[all]` are installed already. Others (`pymetrix-r`, `-fiscal`, `-ha`, `-psets` until they are in
+The plugins in `[all]` are installed already. Others (`pymetrix-r`, `-fiscal`, `-ha`, `-timeseriesdesk` until they are in
 `[all]`) install as now, with **Help → Plugins** giving the command for the private Python. With no PyPI, a plugin's
 wheel downloaded elsewhere installs from the file. This needs no change to `pymetrix.plugins`, except that a
 per-machine install needs the `--user` form of the command.

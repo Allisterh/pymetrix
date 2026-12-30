@@ -1,6 +1,6 @@
 """``pymetrix.testing.check_plugin`` counts everything a plugin can register, not only the declarative groups: a
 plugin made of commands, views, menus, a workspace, a report template, recorded calls and a help topic
-(pymetrix-fiscal), or of a reader alone (pymetrix-psets), conforms; one that registers nothing still fails."""
+(pymetrix-fiscal), or of a reader alone (pymetrix-timeseriesdesk), conforms; one that registers nothing still fails."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ def test_a_reader_alone_is_a_registration_and_nothing_is_not(cleanup):
 
     module = sys.modules[__name__]
     saved = getattr(module, "PLUGIN", None)
-    module.PLUGIN = info  # the plugin's package is the module that holds its PLUGIN, as pymetrix_psets
+    module.PLUGIN = info  # the plugin's package is the module that holds its PLUGIN, as pymetrix_timeseriesdesk
     try:
         register_reader("checkkit", _read)
         assert _plugin_registrations(info) == {"readers": ["checkkit"]}

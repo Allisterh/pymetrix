@@ -291,7 +291,7 @@ Every first-party plugin imports only from `pymetrix.extension` and `STABLE`. Be
 | pymetrix-ha | 14 | `figures` (6), `pymetrix` (4), `commands`, `data`, `errors`, `metadata`, `output` (1 each) |
 | pymetrix-assistant | 10 | `disclosure` (4), `pymetrix` (2), `commands` (2), `output` (1) |
 | pymetrix-labbook | 8 | `commands` (3), `errors` (3), `pymetrix` (2) |
-| pymetrix-psets | 8 | `metadata` (4), `data`, `errors` (1 each) |
+| pymetrix-timeseriesdesk | 8 | `metadata` (4), `data`, `errors` (1 each) |
 | pymetrix-r | 5 | `translation` (26), `errors` (2), `pymetrix` (1) |
 | pymetrix-guide | 4 | `pymetrix` (3), `commands`, `errors` (1 each) |
 | pymetrix-seasonal | 3 | `errors` (2), `ext.connectors` (2), `commands` (1) |

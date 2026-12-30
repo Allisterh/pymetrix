@@ -157,7 +157,7 @@ experimental.
 | [pymetrix-ha](packages/pymetrix-ha/README.md) | Heterogeneous-agent models (Krusell-Smith, HANK) by sequence-jacobian | PyPI 0.1.0a1, `[ha]`; not in `[all]` (numba) |
 | [pymetrix-text](packages/pymetrix-text/README.md) | Text as data for policy communication: corpora, tf-idf and similarity, dictionary tone, readability and jargon, topic models and conceptual complexity, as dated series | PyPI 0.1.0a1, `[text]`; in `[all]` from 0.1.0a31 |
 | [pymetrix-official-stats](packages/pymetrix-official-stats/README.md) | Official statistics production: a consumer price index and quarterly national accounts, with every step recorded | PyPI 0.1.0a2, `[official-stats]`; in `[all]` from 0.1.0a32 |
-| [pymetrix-psets](packages/pymetrix-psets/README.md) | Series read from a PSETS database, with their vintages | from a clone, with PSETS |
+| [pymetrix-timeseriesdesk](packages/pymetrix-timeseriesdesk/README.md) | Series read from a TimeSeriesDesk database, with their vintages | from a clone, with TimeSeriesDesk |
 
 From a clone, `pip install -e packages/pymetrix-<name>` installs one. Each plugin's README says more, and the
 [API pages](https://docs.pymetrix.org/api/) have a page for each. `pymetrix-new-plugin` starts a plugin of your own

@@ -10,7 +10,7 @@ blocking you, say so: that is how priorities get set.
 - **A development build, pre-release on PyPI.** pymetrix 0.1.0a31 is on PyPI (`pip install --pre pymetrix`), and so
   are the plugins pymetrix-finance (0.1.0a6), pymetrix-eviews (0.1.0a5), pymetrix-macro and pymetrix-guide (0.1.0a4),
   pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal (0.1.0a3; `pip install --pre pymetrix-seasonal`, say),
-  and pymetrix-ha, pymetrix-r, pymetrix-official-stats and pymetrix-text (0.1.0a1); pymetrix-psets is installed from
+  and pymetrix-ha, pymetrix-r, pymetrix-official-stats and pymetrix-text (0.1.0a1); pymetrix-timeseriesdesk is installed from
   the repository. Alpha versions: APIs may still change. The Windows setup (`pymetrix-setup-<version>.exe`, see
   [installing pymetrix](install.md)) installs the desktop app for one account without administrator rights, but it is
   not yet signed, so SmartScreen warns before it runs, and it downloads Python and the libraries as it installs, so it
@@ -87,7 +87,7 @@ blocking you, say so: that is how priorities get set.
   Not Modified" (asked again in two halves) and now and then a 403 (asked once more); BCRPData answers an unknown code
   with its bot-check page, reported as no such series; the HKMA's daily tables lag by up to a month, its terms allow
   non-commercial use only, and only six of its Bulletin's tables are read. The bundled catalogues were tested on recorded and
-  hand-written answers only, not on the providers' live services; PSETS's on a stand-in for its API. A key is kept in
+  hand-written answers only, not on the providers' live services; TimeSeriesDesk's on a stand-in for its API. A key is kept in
   the keychain only where the `keyring` package finds a working backend.
 - **Data connectors** cache searches and metadata but not downloaded data (each `Dataset.read` asks the provider
   again). Vintages are under *Vintages beyond ALFRED* in Nowcasting. Get data searches FRED only with an API key (reading

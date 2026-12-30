@@ -4455,5 +4455,5 @@ Build in five stages, each usable on its own; the first proves the architecture 
 - [ ] Whether course participants need a no-install JupyterLite version
 - [x] Keep the cross-checked native filters and tests rather than calling statsmodels, so the core needs only NumPy, pandas and SciPy (library audit, 11 October)
 
-* [x] Standalone and for a broad audience (professional, training, academic), not tied to any institution's data systems or models; the built-in PSETS reader stub was removed, and institutional stores connect through reader plugins (decided 11 October)
+* [x] Standalone and for a broad audience (professional, training, academic), not tied to any institution's data systems or models; the built-in TimeSeriesDesk reader stub was removed, and institutional stores connect through reader plugins (decided 11 October)
 * [ ] When to publish the repository as open source, and under which organisation name

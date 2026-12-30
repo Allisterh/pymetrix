@@ -361,7 +361,7 @@ Every result records, in `provenance`:
 - **warnings:** the library's warnings, captured, as for every wrapped library.
 
 A project keeps the blocks' source text and the calibration, and rebuilds the model when it opens. Replaying it
-needs the plugin, as a PSETS project needs `pymetrix-psets`.
+needs the plugin, as a TimeSeriesDesk project needs `pymetrix-timeseriesdesk`.
 
 ## 9. Validation
 

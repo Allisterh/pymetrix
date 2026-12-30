@@ -39,7 +39,7 @@ quarterly = Dataset.read("C:/work/macro-export/macro.evbundle", page="quarterly"
 annual = Dataset.read("C:/work/macro-export/macro.evbundle", page="annual")
 ```
 
-Replaying them needs this plugin, as a PSETS project needs `pymetrix-psets`. Tick **Save the data as Parquet** to
+Replaying them needs this plugin, as a TimeSeriesDesk project needs `pymetrix-timeseriesdesk`. Tick **Save the data as Parquet** to
 write each page next to the bundle as `<page>.parquet` and read it from there: the script then needs only pymetrix
 (a project still names the plugin's step, so reopening the project needs the plugin; load the Parquet files with
 File → Load data to drop it).

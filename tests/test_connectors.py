@@ -168,23 +168,24 @@ def test_an_external_reference_is_kept_saved_and_dropped_with_replaced_values(tm
     from dataclasses import replace
 
     data = Dataset.example("sample_macro")
-    ref = replace(data.variables["y"], external_ref="psets://national-accounts/gdp/2026-09", source_key="GDP")
+    ref = replace(data.variables["y"], external_ref="tsdesk://national-accounts/gdp/2026-09", source_key="GDP")
     data = Dataset(data.frame, data.axes, {**data.variables, "y": ref}, data.flags, data.meta)
     data.write(tmp_path / "d.parquet")
     back = Dataset.read(tmp_path / "d.parquet").variables["y"]
-    assert back.external_ref == "psets://national-accounts/gdp/2026-09" and back.source_id == "GDP"
+    assert back.external_ref == "tsdesk://national-accounts/gdp/2026-09" and back.source_id == "GDP"
     assert data.with_series(y=data["y"] * 2).variables["y"].external_ref == ""
 
 
-def test_a_psets_address_without_its_plugin_says_how_to_install_it(monkeypatch):
-    """Without pymetrix-psets a psets:// read names the plugin and how to install it, as other plugins' messages do."""
+@pytest.mark.parametrize("scheme", ["tsdesk", "psets"])  # psets: before PSETS became TimeSeriesDesk
+def test_a_timeseriesdesk_address_without_its_plugin_says_how_to_install_it(monkeypatch, scheme):
+    """Without pymetrix-timeseriesdesk its addresses name the plugin and how to install it, as other plugins' messages do."""
     from pymetrix.errors import DataError
     from pymetrix.io import registry
 
-    monkeypatch.delitem(registry._READERS, "psets", raising=False)
+    monkeypatch.delitem(registry._READERS, scheme, raising=False)
     monkeypatch.setattr(registry.plugins, "load", lambda group: None)
-    with pytest.raises(DataError, match=r"pymetrix-psets plugin.*pip install -e packages/pymetrix-psets"):
-        Dataset.read("psets://national-accounts/gdp")
+    with pytest.raises(DataError, match=r"pymetrix-timeseriesdesk plugin.*pip install -e packages/pymetrix-timeseriesdesk"):
+        Dataset.read(f"{scheme}://national-accounts/gdp")
 
 
 def test_requests_name_pymetrix_and_its_site(monkeypatch):

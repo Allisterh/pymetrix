@@ -963,6 +963,14 @@
 
 ### Plugins
 
+- **pymetrix-psets is now pymetrix-timeseriesdesk**, as PSETS, the database it reads, is now TimeSeriesDesk. Addresses
+  are `tsdesk://<alias>/<code>`, the module is `pymetrix_timeseriesdesk` (`read_tsdesk`, `tsdesk_vintages`,
+  `TimeSeriesDeskCatalogue`, `TimeSeriesDeskIssueWarning`) and the extra is `pymetrix[timeseriesdesk]`.
+  - **What still works:** `psets://` addresses, so saved projects replay as they are; `import pymetrix_psets` with its
+    names, with a `DeprecationWarning`; the `[psets]` extra; and a PSETS installed before its rename.
+  - **To move:** `pip uninstall pymetrix-psets`, then `pip install -e packages/pymetrix-timeseriesdesk` in a clone. An
+    install left under the former name says so in Help → Plugins. A plugin disabled there stays disabled.
+  - The `psets_` keys in a series' `extra` keep their names. New references are written `tsdesk://...`.
 - **pymetrix-fiscal (unreleased):** `DSA.simulate`, `DSA(..., structure=)`, `DebtSimulation`, `Breaches`,
   `FinancingLimit`, `DebtStructure` and `DebtBucket` (Added, above),
   experimental; `DSA.simulate` needs the `Paths` of this release (draw IDs, status and weights, #24).

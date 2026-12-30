@@ -37,7 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 # the first-party plugins whose public names count, and the plugin names their registrations carry
-PLUGINS = ("pymetrix_finance", "pymetrix_eviews", "pymetrix_r", "pymetrix_seasonal", "pymetrix_ha", "pymetrix_psets",
+PLUGINS = ("pymetrix_finance", "pymetrix_eviews", "pymetrix_r", "pymetrix_seasonal", "pymetrix_ha", "pymetrix_timeseriesdesk",
            "pymetrix_labbook", "pymetrix_guide", "pymetrix_assistant", "pymetrix_text", "pymetrix_official_stats",
            "pymetrix_fiscal", "pymetrix_mixedfreq")
 # ... and the plugins bundled in pymetrix itself (pymetrix.ext), which register when their library is installed
@@ -100,7 +100,7 @@ GROUPS: dict[str, Group] = {
         "Data & connectors",
         modules=("pymetrix.data", "pymetrix.selection", "pymetrix.vintages", "pymetrix.vintage_files", "pymetrix.release_calendar",
                  "pymetrix.recessions", "pymetrix.rounding", "pymetrix.ext.connectors", "pymetrix.matrix", "pymetrix.models.eviews",
-                 "pymetrix_psets", "pymetrix_eviews.bundle"),
+                 "pymetrix_timeseriesdesk", "pymetrix_eviews.bundle"),
         names=("read_tcodes", "pymetrix_r.read_dta"),
         commands=("AddToDataset", "AddSeriesFrom", "AggregateEntities", "BalancePanel", "CheckData", "Correlations",
                   "DescriptiveStatistics", "RoundingCheck", "NewSample", "Slice", "PanelStatistics", "ToWide", "PivotTable",
@@ -536,7 +536,7 @@ COUNT_DEFINITION = (
     "filter, an identification scheme, a solver), each counted once: the names in `pymetrix.__all__`, the settings "
     "classes registered in the plugin registries but not exported (the diagnostic tests that `test(...)` runs, X-13 "
     "and TRAMO-SEATS), and the public names of the first-party plugins (pymetrix-finance, -eviews, -r, -seasonal, -ha, "
-    "-psets, -labbook, -guide, -assistant, -text, -official-stats and -fiscal). Not counted: what calls return (fitted results, test results, tables, figures), the methods "
+    "-timeseriesdesk, -labbook, -guide, -assistant, -text, -official-stats and -fiscal). Not counted: what calls return (fitted results, test results, tables, figures), the methods "
     "of results (`.irf`, `.forecast`, `.test`), exceptions, constants, data and metadata records, session settings and "
     "plugin plumbing. **Dialogs** are the commands in the app's menus, the plugins' menus included (not the buttons "
     "and panels that edit a figure or a series).")
