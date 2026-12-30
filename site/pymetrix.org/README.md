@@ -17,6 +17,13 @@ Deploy the documentation site first, so the page's links lead somewhere. tests/t
 link to docs.pymetrix.org names a page the documentation site has, so a renamed page fails the tests here, not on
 the live site.
 
+## The TimeSeriesDesk page
+
+`timeseriesdesk/index.html` is https://pymetrix.org/timeseriesdesk/, the page for the companion database program. Like
+the landing page it is one self-contained file: its styles are a copy of the landing page's, and its icon is the
+256-pixel picture in TimeSeriesDesk's own `timeseriesdesk.ico`. When TimeSeriesDesk is released, change "not yet
+released" on both pages and add how to install it.
+
 ## The demo previews
 
 "See it at work" rotates the first slide of four demo stories and opens each as a story: a title slide, then six steps

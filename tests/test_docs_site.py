@@ -125,6 +125,20 @@ def test_the_landing_page_links_to_pages_the_site_has(site):
     assert "Applied macroeconometrics, from data to forecast report." in text  # the docs home page's tagline
 
 
+def test_the_landing_site_links_to_its_own_pages():
+    """Every pymetrix.org link on the landing site's pages names a page in site/pymetrix.org, and the landing page
+    leads to each of the others."""
+    root = ROOT / "site" / "pymetrix.org"
+    pages = sorted(root.rglob("index.html"))
+    linked = {page: set(re.findall(r'href="https://pymetrix\.org/([^"#]*)', page.read_text(encoding="utf-8")))
+              for page in pages}
+    for page, paths in linked.items():
+        for path in paths:
+            assert (root / path / "index.html").is_file(), f"{page.relative_to(root)}: https://pymetrix.org/{path}"
+    others = {f"{page.parent.relative_to(root).as_posix()}/" for page in pages if page.parent != root}
+    assert others and others <= linked[root / "index.html"]
+
+
 def test_every_page_is_in_the_navigation(site):
     module, _, staging, nav_file = site
 
