@@ -11,6 +11,8 @@ pymetrix-ha (0.1.0a1, not in `[all]`).
 Install into a virtual environment of its own, so nothing else on your machine changes.
 On Windows without Python, [the setup](#on-windows-without-python-the-setup) brings its own and installs the
 desktop app in one step.
+On a Mac there is no setup to download yet: [install it from Terminal](#on-a-mac), which takes a few
+commands.
 
 ## On Windows, without Python: the setup
 
@@ -50,6 +52,38 @@ added to its environment since) and the shortcuts. Your projects and data, saved
 **Scripts and plugins** can use the setup's Python too: `%LOCALAPPDATA%\Programs\pymetrix\env\Scripts\python.exe`
 runs a script, and `...\python.exe -m pip install --pre pymetrix-text` adds a plugin to it. For notebooks, an IDE
 or another platform, install pymetrix into your own Python as the rest of this page describes.
+
+## On a Mac
+
+The download button on the home page is the Windows setup; there is no Mac app to download yet. On a Mac, install
+pymetrix with Python, from Terminal:
+
+1. **Python 3.11 or later.** The `python3` that comes with macOS (or with Apple's command line tools) is too old.
+   Install Python 3.13 with the macOS installer from [python.org](https://www.python.org/downloads/macos/), or with
+   Homebrew (`brew install python@3.13`).
+2. **Open Terminal** (**Applications → Utilities → Terminal**) and paste these lines one at a time:
+
+    ```bash
+    python3 -m venv ~/pymetrix-env
+    source ~/pymetrix-env/bin/activate
+    python -m pip install --pre "pymetrix[all]"
+    ```
+
+    The last line downloads about 1.3 GB, so it takes a few minutes. If `python3 -m venv` says the version is too
+    old, or pip says pymetrix needs Python 3.11, the Terminal is still finding the old Python: run
+    `python3.13 -m venv ~/pymetrix-env` instead.
+3. **Open the desktop app** on a demo project:
+
+    ```bash
+    pymetrix-gui --demo nk_estimation
+    ```
+
+4. **Next time**, open Terminal and run `source ~/pymetrix-env/bin/activate`, then `pymetrix-gui`; or run
+   `pymetrix-gui --shortcut` once (with the environment active) to put a PyMetrix icon on the desktop that starts it
+   without Terminal.
+
+If `pymetrix-gui` is "command not found", the environment is not active: run the `source` line first. The rest of
+this page has the details (other ways to install, notebooks, plugins, updating).
 
 ## System requirements
 
