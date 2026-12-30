@@ -262,13 +262,13 @@ class TimeVaryingSystem:
                 lead[0] = y[t, i] - dt[i]
                 v = lead - z @ mean
                 k = Pz / f
-                mean = mean + np.outer(k, v)
-                P = P - np.outer(k, Pz)
+                mean += k[:, None] * v  # np.outer's products, without its overhead in this inner loop
+                P -= k[:, None] * Pz
                 logdet += np.log(f)
                 quad += v[0] * v[0] / f
                 if q:
                     vd = v[1:]
-                    S += np.outer(vd, vd) / f
+                    S += vd[:, None] * vd / f
                     s -= vd * v[0] / f
                 nobs += 1
             Tt = self.T[t]

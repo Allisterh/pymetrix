@@ -254,7 +254,7 @@ def run_blocking(fn: Any, label: str = "") -> Any:
     import threading
     import time
 
-    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtCore import QEventLoop, QMetaObject, Qt, QTimer
 
     from ..progress import task
 
@@ -266,6 +266,7 @@ def run_blocking(fn: Any, label: str = "") -> Any:
     try:
         with task() as current_task:
             _BUSY["task"] = current_task
+            loop = QEventLoop()
 
             def work() -> None:
                 try:
@@ -274,10 +275,12 @@ def run_blocking(fn: Any, label: str = "") -> Any:
                     result["error"] = exc
                 finally:
                     done.set()
+                    # the window waits no longer than the step: the loop quits as soon as the GUI thread takes
+                    # this up, not at the next tick (which stays, should the loop not be running when it arrives)
+                    QMetaObject.invokeMethod(loop, "quit", Qt.ConnectionType.QueuedConnection)
 
             worker = threading.Thread(target=work, name="pymetrix step", daemon=True)
             worker.start()
-            loop = QEventLoop()
             started = time.perf_counter()
             shown = [False]
 

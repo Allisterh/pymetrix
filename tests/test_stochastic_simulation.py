@@ -319,6 +319,28 @@ def test_posterior_forecasts_solve_the_model_at_each_draw(ar1_posterior):
     assert np.array_equal(few, post.forecast(("2025Q1", "2026Q4"), draws=50, seed=2).simulation.values)
 
 
+def test_posterior_forecast_draws_skip_the_data_records(ar1_posterior, monkeypatch):
+    """Each draw keeps only its numbers, so the filter and solution records of the data read are made for the
+    forecast's own result and not again at every draw; outside the forecast, filters and solutions record as before."""
+    from pymetrix import _lineage
+
+    post, _ = ar1_posterior
+    calls = []
+    for name in ("filter_lineage", "solution_record"):
+        original = getattr(_lineage, name)
+        monkeypatch.setattr(_lineage, name, lambda *a, _f=original, _n=name, **k: calls.append(_n) or _f(*a, **k))
+    span = ("2025Q1", "2025Q4")
+    few = post.forecast(span, draws=10, seed=4)
+    made = len(calls)
+    many = post.forecast(span, draws=40, seed=4)
+    assert len(calls) == 2 * made  # the same records for 10 draws as for 40
+    assert few.provenance.method["forecast"] == many.provenance.method["forecast"] and few.provenance.data_fingerprint
+    assert _lineage.recording()
+    with _lineage.unrecorded():
+        assert not _lineage.recording()
+    assert _lineage.recording()
+
+
 def test_posterior_forecast_refusals_and_dialog(ar1_posterior):
     post, _ = ar1_posterior
     with pytest.raises(SpecificationError, match="at least 2"):
