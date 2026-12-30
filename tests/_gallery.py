@@ -462,6 +462,18 @@ def _occbin_filter():
     frame.index = pd.period_range("2010Q1", periods=40, freq="Q", name="time")
     return occbin_filter(zlb, Dataset.from_frame(frame), MeasurementMap.direct(["y", "pi", "i"]))
 
+def _incomes():
+    """A survey of 500 households: income, its parents' income and a survey weight."""
+    import pandas as pd
+    from pymetrix import Dataset
+
+    rng = np.random.default_rng(0)
+    z = rng.multivariate_normal([0, 0], [[1, 0.4], [0.4, 1]], size=500)
+    frame = pd.DataFrame({"household": range(500), "income": np.exp(10 + 0.7 * z[:, 1]), "parent": np.exp(10 + 0.7 * z[:, 0]),
+                          "weight": rng.uniform(0.5, 3, 500)})
+    return Dataset.from_frame(frame, entity="household")
+
+
 def _rating_panel():
     """200 firms' credit ratings over 10 years, drawn from a chain with an absorbing default."""
     import pandas as pd
@@ -731,6 +743,8 @@ BUILDERS: dict[str, Callable[[], Any]] = {
        if __import__("importlib.util").util.find_spec("shap") and __import__("importlib.util").util.find_spec("sklearn") else {}),
     "MarkovChain": lambda: __import__("pymetrix").rouwenhorst(7, rho=0.9, sigma=0.1),
     "FittedTransitionMatrix": lambda: __import__("pymetrix").transition_matrix(_rating_panel(), "rating", homogeneity="period"),
+    "FittedInequality": lambda: __import__("pymetrix").inequality(_incomes(), "income", weights="weight", draws=20),
+    "FittedMobility": lambda: __import__("pymetrix").mobility(_incomes(), "parent", "income", weights="weight", draws=20),
     "ShapleyR2": lambda: __import__("pymetrix").shapley_r2(__import__("pymetrix").Equation("dlog(c) ~ dlog(y) + dlog(i) + dlog(c)[-1]").fit(_macro())),
     **({"SelectionStability": lambda: __import__("pymetrix").selection_stability(
         __import__("pymetrix").Equation("dlog(c) ~ dlog(y) + dlog(i) + dlog(g) + dlog(c)[-1]").fit(_macro(), method=__import__("pymetrix").Lasso()),
