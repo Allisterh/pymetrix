@@ -1331,8 +1331,8 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.optimize.minimize_scalar` | JointDisaggregation (fit); TemporalDisaggregation (_search_rho); TemporalDisaggregation (_sparse_fit); local_whittle; spatial_regression; and 3 internal helpers |
 | `scipy.optimize.newton` | FittedLearner (_store) |
 | `scipy.optimize.root` | and 2 internal helpers |
-| `scipy.signal.lfilter` | and 8 internal helpers |
-| `scipy.signal.lfiltic` | and 2 internal helpers |
+| `scipy.signal.lfilter` | and 9 internal helpers |
+| `scipy.signal.lfiltic` | and 3 internal helpers |
 | `scipy.sparse.block_diag` | and 1 internal helper |
 | `scipy.sparse.bmat` | and 1 internal helper |
 | `scipy.sparse.csgraph.connected_components` | MarkovChain (_classes); and 1 internal helper |
@@ -1353,14 +1353,14 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.special.erfc` | and 2 internal helpers |
 | `scipy.special.expit` | Logit (mean); and 5 internal helpers |
 | `scipy.special.gamma` | FittedDurationModel (predict); acd (per) |
-| `scipy.special.gammaln` | and 21 internal helpers |
+| `scipy.special.gammaln` | and 22 internal helpers |
 | `scipy.special.log_ndtr` | and 7 internal helpers |
 | `scipy.special.logsumexp` | BMA.fit; and 1 internal helper |
 | `scipy.special.multigammaln` | and 2 internal helpers |
-| `scipy.special.ndtr` | Probit (mean); and 11 internal helpers |
+| `scipy.special.ndtr` | Probit (mean); and 12 internal helpers |
 | `scipy.special.ndtri` | TwoPieceNormal (band); and 10 internal helpers |
 | `scipy.special.ndtri_exp` | and 1 internal helper |
-| `scipy.special.stdtr` | and 1 internal helper |
+| `scipy.special.stdtr` | and 2 internal helpers |
 | `scipy.stats._hypotests._cdf_cvm` | and 1 internal helper |
 | `scipy.stats._hypotests._cdf_cvm_inf` | and 1 internal helper |
 | `scipy.stats.beta.logpdf` | and 1 internal helper |

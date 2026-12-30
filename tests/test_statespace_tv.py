@@ -267,3 +267,44 @@ def test_dialog_writes_the_engine() -> None:
     assert "engine='state-space'" in Disaggregate("y ~ c", "a", engine="state-space").to_code()
     assert "engine" not in Disaggregate("y ~ c", "a", method="denton", engine="state-space").to_code()  # hidden for Denton
     assert "engine" not in Disaggregate("y ~ c", "a").to_code()
+
+
+def _univariate_by_outer(system: tv.TimeVaryingSystem, y: np.ndarray) -> tuple[float, float, int, np.ndarray, np.ndarray]:
+    """The univariate augmented filter as it was written with ``np.outer``: the reference the filter must match exactly."""
+    p, m, q = system.shape
+    mean, P = np.column_stack([system.a0, system.A]), system.P0.copy()
+    S, s, quad, logdet, nobs, lead = np.zeros((q, q)), np.zeros(q), 0.0, 0.0, 0, np.zeros(1 + q)
+    for t in range(system.n):
+        for i in np.flatnonzero(~np.isnan(y[t])):
+            z = system.Z[t][i]
+            Pz = P @ z
+            f = float(z @ Pz) + system.H[t][i, i]
+            lead[0] = y[t, i] - system.d[t][i]
+            v = lead - z @ mean
+            k = Pz / f
+            mean, P = mean + np.outer(k, v), P - np.outer(k, Pz)
+            logdet, quad = logdet + np.log(f), quad + v[0] * v[0] / f
+            if q:
+                S, s = S + np.outer(v[1:], v[1:]) / f, s - v[1:] * v[0] / f
+            nobs += 1
+        mean = system.T[t] @ mean
+        mean[:, 0] += system.c[t]
+        P = system.T[t] @ P @ system.T[t].T + system.RQR[t]
+    return quad, logdet, nobs, S, s
+
+
+@pytest.mark.parametrize("q", [0, 2])
+def test_univariate_filter_is_exactly_the_outer_product_recursions(q: int) -> None:
+    """The filter's rank-one updates, written without ``np.outer``, give the same bits as with it."""
+    rng = np.random.default_rng(7)
+    n, p, m = 30, 3, 4
+    T = np.eye(m) * 0.8 + rng.normal(size=(n, m, m)) * 0.05
+    R = rng.normal(size=(m, m)) * 0.3
+    system = tv.TimeVaryingSystem.build(n, Z=rng.normal(size=(n, p, m)), T=T, RQR=R @ R.T, d=rng.normal(size=p),
+                                        H=np.diag(rng.uniform(0.1, 0.5, p)), c=rng.normal(size=m) * 0.1, P0=np.eye(m) * 2,
+                                        A=rng.normal(size=(m, q)) if q else None)
+    y = rng.normal(size=(n, p))
+    y[rng.uniform(size=(n, p)) < 0.3] = np.nan  # periods with some, all or none of the series observed
+    got, want = system._univariate(y), _univariate_by_outer(system, y)
+    assert got[:3] == want[:3]
+    assert np.array_equal(got[3], want[3]) and np.array_equal(got[4], want[4])

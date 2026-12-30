@@ -185,6 +185,7 @@ def _dfm_pair(seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return ours, theirs[1:], dy[1:]
 
 
+@pytest.mark.slow  # 8 panels, each fitted by finite-difference L-BFGS-B over the univariate filter: over a minute
 @pytest.mark.reference("pymetrix_mixedfreq.AnnualTargetDFM", ref="statsmodels DynamicFactorMQ (EM)",
                        what="monthly changes of a quarterly flow target from 6 monthly indicators, 8 simulated panels",
                        tol="median correlation 0.99; where they differ, pymetrix's error at the truth not 5% worse")
