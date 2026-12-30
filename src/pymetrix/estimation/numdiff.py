@@ -16,16 +16,29 @@ def _steps(x: np.ndarray, power: float) -> np.ndarray:
 
 
 def hessian(f: Callable[[np.ndarray], float], x: np.ndarray) -> np.ndarray:
-    """Central-difference Hessian of a scalar function."""
+    """Central-difference Hessian of a scalar function.
+
+    A diagonal entry's two middle points, x + h - h and x - h + h, are evaluated as f(x) once for all of them where
+    they are exactly x in floating point (usually, not always): the same values, 2k - 1 fewer evaluations."""
     x = np.asarray(x, dtype=float)
     k = len(x)
     h = _steps(x, 1 / 4)
     H = np.zeros((k, k))
+    at_x: list[float] = []  # f(x), evaluated when first needed
+
+    def f_at(point: np.ndarray) -> float:
+        if not np.array_equal(point, x):
+            return f(point)
+        if not at_x:
+            at_x.append(f(x))
+        return at_x[0]
+
     for i in range(k):
         for j in range(i, k):
             ei, ej = np.zeros(k), np.zeros(k)
             ei[i], ej[j] = h[i], h[j]
-            H[i, j] = H[j, i] = (f(x + ei + ej) - f(x + ei - ej) - f(x - ei + ej) + f(x - ei - ej)) / (4 * h[i] * h[j])
+            middle = f_at if i == j else f
+            H[i, j] = H[j, i] = (f(x + ei + ej) - middle(x + ei - ej) - middle(x - ei + ej) + f(x - ei - ej)) / (4 * h[i] * h[j])
     return H
 
 

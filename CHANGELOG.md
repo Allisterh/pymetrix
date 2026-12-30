@@ -489,6 +489,7 @@
 
 ### Changed
 
+- The numerical Hessian behind maximum-likelihood standard errors (`pymetrix.estimation.numdiff.hessian`, also `pymetrix.extension.numerical_hessian`) evaluates the likelihood at the estimates once, instead of twice for every parameter, where a diagonal entry's middle points are exactly the estimates in floating point (almost always): 2k - 1 fewer evaluations of 2k(k + 1), 21% fewer with three parameters, 7% with twelve. The entries are the same to the last bit; see Results that change for the one exception.
 - **BVARs with stochastic volatility about 7 times faster, TVP-VARs about 3 times, with the same draws.** The state
   sampler behind both (`pymetrix.tvpvar.ffbs`) takes each stochastic-volatility draw (one state, one series) in plain
   floats rather than 1 x 1 matrix calls, and computes the backward pass's gains and Cholesky factors for every period
@@ -651,6 +652,7 @@
 
 ### Results that change
 
+- **DSGE-VAR standard errors, in their last digits** (`Model.dsge_var`). Each solve of the model starts from the previous solution, so its last digits depend on the order of the evaluations; the numerical Hessian now evaluates the likelihood at the estimates once rather than twice per parameter (Changed, above), which changes that order. The estimates are unchanged; on the New Keynesian template with lags=2 the standard errors moved by 1.4e-9 relative with two estimated parameters and 1.0e-6 with three. Every other model checked (logit, negative binomial, zero-inflated Poisson, ordered probit, multinomial, Tobit, Heckman ML, ARMA errors, ARMA-GARCH, Markov switching, unobserved components, the mixed-frequency DFM and DSGE prior-mode estimates) gives the same standard errors to the last bit.
 - **MIDAS standard errors of weight parameters that are not identified** (`MIDAS(...).fit`, the MIDAS dialog
   `FitMIDAS`). Where the fitted lag weights put about nothing on some lags, the weights' two parameters can move
   together without changing the fit, and their standard errors, t statistics, p-values and intervals (and their rows
