@@ -489,6 +489,10 @@
 
 ### Changed
 
+- **Installing on a Mac, on the website.** The home page has an **Install on a Mac** button beside **Download for
+  Windows**, and the install page a section *On a Mac*: there is no Mac setup to download, so it gives the Terminal
+  steps (Python 3.11 or later from python.org or Homebrew, a virtual environment, `pip install --pre "pymetrix[all]"`,
+  `pymetrix-gui`) and the two usual stumbles (macOS's own, older `python3`; `pymetrix-gui` not found).
 - **BVARs with stochastic volatility about 7 times faster, TVP-VARs about 3 times, with the same draws.** The state
   sampler behind both (`pymetrix.tvpvar.ffbs`) takes each stochastic-volatility draw (one state, one series) in plain
   floats rather than 1 x 1 matrix calls, and computes the backward pass's gains and Cholesky factors for every period
