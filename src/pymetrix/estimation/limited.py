@@ -104,11 +104,33 @@ def _negbin(y: np.ndarray, X: np.ndarray, names: list[str], form: str = "nb2") -
         log_rm = np.logaddexp(log_r, np.log(m))
         return gammaln(y + r) - gammaln(r) - gammaln(y + 1) + r * (log_r - log_rm) + y * (np.log(m) - log_rm)
 
+    def score(t: np.ndarray) -> np.ndarray:
+        """Each row's derivative of the log likelihood with respect to theta. With dl/dr = digamma(y + r) - digamma(r)
+        + log(r / (r + m)) + (m - y) / (r + m) and dl/dm = r (y - m) / (m (r + m)): beta through log m (which also
+        moves r = m^(2-P) / alpha), log alpha and P through r alone."""
+        eta = X @ t[:k]
+        log_m = np.clip(eta, -700, 700)
+        m = np.exp(log_m)
+        power = fixed if fixed is not None else t[k + 1]
+        raw_log_r = (2 - power) * log_m - t[k]
+        log_r = np.clip(raw_log_r, -700, 700)
+        r = np.exp(log_r)
+        log_rm = np.logaddexp(log_r, log_m)
+        # each row's r dl/dr (zero where r is clipped, as the log likelihood is flat there)
+        r_dr = np.where(np.abs(raw_log_r) < 700,
+                        r * (digamma(y + r) - digamma(r) + (log_r - log_rm) + (m - y) / (r + m)), 0.0)
+        d_log_m = np.where(np.abs(eta) < 700, np.exp(log_r - log_rm) * (y - m) + (2 - power) * r_dr, 0.0)
+        cols = [d_log_m[:, None] * X, -r_dr[:, None]]
+        if fixed is None:
+            cols.append((-log_m * r_dr)[:, None])
+        return np.hstack(cols)
+
     start = np.r_[_poisson_start(y, X), np.log(0.5)]
     if fixed is None:
         return _Model(names + ["alpha", "P"], np.r_[start, 1.5], ll, lambda t: np.r_[t[:k], np.exp(t[k]), t[k + 1]], mu,
-                      {"X": X}, {"X": names})
-    return _Model(names + ["alpha"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mu, {"X": X}, {"X": names})
+                      {"X": X}, {"X": names}, score=score, score_in_fit=True)
+    return _Model(names + ["alpha"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mu, {"X": X}, {"X": names},
+                  score=score, score_in_fit=True)
 
 
 def _panel_poisson(y: np.ndarray, X: np.ndarray, names: list[str], groups: np.ndarray, effects: str,
@@ -280,9 +302,21 @@ def _zip(y: np.ndarray, X: np.ndarray, names: list[str], Z: np.ndarray, z_names:
         eta, g = parts(t, inp)
         return (1 - expit(g)) * np.exp(eta)
 
+    def score(t: np.ndarray) -> np.ndarray:
+        """Each row's derivative of its log likelihood with respect to theta. With pi the inflation probability, mu
+        the Poisson mean and w0 = (1 - pi) exp(-mu) / P(y = 0), the share of a zero that is a Poisson zero: for y > 0,
+        (y - mu) x and -pi z; for y = 0, -mu w0 x and (1 - pi - w0) z."""
+        eta, g = parts(t, {"X": X, "Z": Z})
+        log_pi, log_1mpi = -np.logaddexp(0, -g), -np.logaddexp(0, g)
+        mu = np.exp(eta)
+        w0 = np.exp(log_1mpi - mu - np.logaddexp(log_pi, log_1mpi - mu))
+        d_eta = np.where(zero, -mu * w0, y - mu)
+        d_g = np.where(zero, np.exp(log_1mpi) - w0, -np.exp(log_pi))
+        return np.column_stack([d_eta[:, None] * X, d_g[:, None] * Z])
+
     start = np.r_[_poisson_start(y, X), np.zeros(Z.shape[1])]
     return _Model(names + [f"inflate: {n}" for n in z_names], start, ll, lambda t: np.asarray(t, float), mean,
-                  {"X": X, "Z": Z}, {"X": names, "Z": z_names})
+                  {"X": X, "Z": Z}, {"X": names, "Z": z_names}, score=score, score_in_fit=True)
 
 
 def _ordered(y: np.ndarray, X: np.ndarray, names: list[str], family: Any) -> _Model:
@@ -295,10 +329,12 @@ def _ordered(y: np.ndarray, X: np.ndarray, names: list[str], family: Any) -> _Mo
     code = np.searchsorted(cats, y)
     if isinstance(family, OrderedLogit):
         cdf, ppf = expit, (lambda p: np.log(p / (1 - p)))
+        pdf = lambda z: expit(z) * expit(-z)  # noqa: E731
     elif isinstance(family, OrderedCLogLog):  # the minimum extreme-value distribution
         cdf, ppf = (lambda z: -np.expm1(-np.exp(z))), (lambda p: np.log(-np.log1p(-p)))
+        pdf = lambda z: np.exp(z - np.exp(z))  # noqa: E731
     else:
-        cdf, ppf = ndtr, sps.norm.ppf
+        cdf, ppf, pdf = ndtr, sps.norm.ppf, sps.norm.pdf
 
     def cuts(t: np.ndarray) -> np.ndarray:
         return t[k] + np.r_[0.0, np.cumsum(np.exp(t[k + 1:]))]
@@ -311,12 +347,34 @@ def _ordered(y: np.ndarray, X: np.ndarray, names: list[str], family: Any) -> _Mo
     def ll(t: np.ndarray) -> np.ndarray:
         return np.log(probs(t, {"X": X})[np.arange(len(y)), code])
 
+    rows, upper, lower = np.arange(len(y)), code < J - 1, code > 0  # the outcome's upper and lower cut points, if any
+    after = np.tril(np.ones((J - 1, J - 1)))  # after[j, m]: cut j moves with exp(theta[k + m]) for 1 <= m <= j
+
+    def score(t: np.ndarray) -> np.ndarray:
+        """Each row's derivative of log P(y) with respect to theta: P = F(c_y - xb) - F(c_(y-1) - xb), with each cut
+        point c_j = theta[k] + exp(theta[k + 1]) + ... + exp(theta[k + j]); zero where P is held at its floor."""
+        xb = X @ t[:k]
+        z = cuts(t)[None, :] - xb[:, None]  # (n, J - 1)
+        f = pdf(z)
+        hi = np.where(upper, f[rows, np.minimum(code, J - 2)], 0.0)  # the density at the outcome's upper cut
+        lo = np.where(lower, f[rows, np.maximum(code - 1, 0)], 0.0)  # and at its lower one
+        p = np.diff(np.column_stack([np.zeros(len(y)), cdf(z), np.ones(len(y))]), axis=1)[rows, code]
+        held = p < _TINY
+        p = np.where(held, 1.0, p)
+        by_cut = np.zeros((len(y), J - 1))  # d log P / d c_j
+        by_cut[rows[upper], code[upper]] = hi[upper] / p[upper]
+        by_cut[rows[lower], code[lower] - 1] = -lo[lower] / p[lower]
+        out = np.column_stack([((lo - hi) / p)[:, None] * X, by_cut.sum(axis=1),
+                               (by_cut @ after)[:, 1:] * np.exp(t[k + 1:])[None, :]])
+        out[held] = 0.0
+        return out
+
     shares = np.cumsum(np.bincount(code, minlength=J))[:-1] / len(y)
     c0 = ppf(np.clip(shares, 1e-6, 1 - 1e-6))
     start = np.r_[np.zeros(k), c0[0], np.log(np.maximum(np.diff(c0), 1e-3))]
     values = np.asarray(cats, float)
     return _Model(names + [f"cut{j}" for j in range(1, J)], start, ll, lambda t: np.r_[t[:k], cuts(t)], probs, {"X": X},
-                  {"X": names}, list(cats), fitted=lambda t: probs(t, {"X": X}) @ values)
+                  {"X": names}, list(cats), fitted=lambda t: probs(t, {"X": X}) @ values, score=score, score_in_fit=True)
 
 
 def _multinomial(y: np.ndarray, X: np.ndarray, names: list[str], family: Multinomial) -> _Model:
@@ -388,9 +446,24 @@ def _tobit(y: np.ndarray, X: np.ndarray, names: list[str], family: Tobit) -> _Mo
             out = out + right * (1 - Pb)
         return out
 
+    def score(t: np.ndarray) -> np.ndarray:
+        """Each row's derivative of its log likelihood with respect to (beta, log sigma): z x / sigma and z^2 - 1 for
+        an observed value, z = (y - x'b) / sigma; for a censored one, with c its standardised limit as the log
+        likelihood reads it (log Phi(c)), the inverse Mills ratio lambda = phi(c) / Phi(c), taken in logs to stay
+        finite far in the tail, times dc: -x / sigma and -c below the left limit, x / sigma and -c above the right."""
+        xb, s = X @ t[:k], np.exp(t[k])
+        d_xb, d_log_s = np.empty(len(y)), np.empty(len(y))  # each row's derivative in x'b (times sigma) and log sigma
+        z = (y[mid] - xb[mid]) / s
+        d_xb[mid], d_log_s[mid] = z, z * z - 1
+        for rows, c, sign in ((low, (left - xb[low]) / s, -1.0), (high, (xb[high] - right) / s, 1.0)):
+            mills = np.exp(sps.norm.logpdf(c) - log_ndtr(c))
+            d_xb[rows], d_log_s[rows] = sign * mills, -mills * c
+        return np.column_stack([X * (d_xb / s)[:, None], d_log_s])
+
     beta = np.linalg.lstsq(X, y, rcond=None)[0]
     start = np.r_[beta, np.log(max(np.std(y - X @ beta), 1e-6))]
-    return _Model(names + ["sigma"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mean, {"X": X}, {"X": names})
+    return _Model(names + ["sigma"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mean, {"X": X}, {"X": names},
+                  score=score, score_in_fit=True)
 
 
 def _poisson_start(y: np.ndarray, X: np.ndarray) -> np.ndarray:
