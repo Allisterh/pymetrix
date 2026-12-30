@@ -424,9 +424,24 @@ def _tobit(y: np.ndarray, X: np.ndarray, names: list[str], family: Tobit) -> _Mo
             out = out + right * (1 - Pb)
         return out
 
+    def score(t: np.ndarray) -> np.ndarray:
+        """Each row's derivative of its log likelihood with respect to (beta, log sigma): z x / sigma and z^2 - 1 for
+        an observed value, z = (y - x'b) / sigma; for a censored one, with c its standardised limit as the log
+        likelihood reads it (log Phi(c)), the inverse Mills ratio lambda = phi(c) / Phi(c), taken in logs to stay
+        finite far in the tail, times dc: -x / sigma and -c below the left limit, x / sigma and -c above the right."""
+        xb, s = X @ t[:k], np.exp(t[k])
+        d_xb, d_log_s = np.empty(len(y)), np.empty(len(y))  # each row's derivative in x'b (times sigma) and log sigma
+        z = (y[mid] - xb[mid]) / s
+        d_xb[mid], d_log_s[mid] = z, z * z - 1
+        for rows, c, sign in ((low, (left - xb[low]) / s, -1.0), (high, (xb[high] - right) / s, 1.0)):
+            mills = np.exp(sps.norm.logpdf(c) - log_ndtr(c))
+            d_xb[rows], d_log_s[rows] = sign * mills, -mills * c
+        return np.column_stack([X * (d_xb / s)[:, None], d_log_s])
+
     beta = np.linalg.lstsq(X, y, rcond=None)[0]
     start = np.r_[beta, np.log(max(np.std(y - X @ beta), 1e-6))]
-    return _Model(names + ["sigma"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mean, {"X": X}, {"X": names})
+    return _Model(names + ["sigma"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mean, {"X": X}, {"X": names},
+                  score=score, score_in_fit=True)
 
 
 def _poisson_start(y: np.ndarray, X: np.ndarray) -> np.ndarray:

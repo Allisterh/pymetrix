@@ -1361,7 +1361,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.special.expit` | Logit (mean); and 6 internal helpers |
 | `scipy.special.gamma` | FittedDurationModel (predict); acd (per) |
 | `scipy.special.gammaln` | and 22 internal helpers |
-| `scipy.special.log_ndtr` | and 6 internal helpers |
+| `scipy.special.log_ndtr` | and 7 internal helpers |
 | `scipy.special.logsumexp` | BMA.fit; and 1 internal helper |
 | `scipy.special.multigammaln` | and 2 internal helpers |
 | `scipy.special.ndtr` | Probit (mean); and 12 internal helpers |
@@ -1401,7 +1401,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.stats.norm.cdf` | Breitung (tests) (run); CUSUM (tests) (run); FisherADF (tests) (run); ImPesaranShin (tests) (run); Kao (tests) (run); LevinLinChu (tests) (run); Pedroni (tests) (run); Westerlund (tests) (run); and 12 internal helpers |
 | `scipy.stats.norm.isf` | and 3 internal helpers |
 | `scipy.stats.norm.logcdf` | StochasticFrontier (estimation methods) (estimate) |
-| `scipy.stats.norm.logpdf` | StochasticFrontier (estimation methods) (estimate); diffusion; and 8 internal helpers |
+| `scipy.stats.norm.logpdf` | StochasticFrontier (estimation methods) (estimate); diffusion; and 9 internal helpers |
 | `scipy.stats.norm.logsf` | and 2 internal helpers |
 | `scipy.stats.norm.pdf` | BVARSV.fit; KernelDensity (plot); TVPVAR.fit; tauchen_hussey; and 11 internal helpers |
 | `scipy.stats.norm.ppf` | ClassificationTable (rates); EventStudy (coefficients); FisherADF (tests) (run); FittedBMA.forecast; FittedCoxPH (hazard_ratios); FittedDisaggregation (intervals); FittedDoubleML (interval); FittedDoubleML (splits_table); FittedDurationModel (curves); FittedDurationModel (hazard_ratios); FittedEquation.forecast; FittedExponentialSmoothing.forecast; FittedJointDisaggregation (intervals); FittedLearner.forecast; FittedStateSpace.forecast; FittedTheta.forecast; FittedVAR.conditional_forecast; FittedVAR.forecast; FittedVECM.forecast; ForecastRound (_fan_frame); NowcastDensity (interval); PointEstimate (interval); SyntheticDiD (summary); backtest_figure; choice_margins; clogit_effects; shift_share; and 32 internal helpers |
