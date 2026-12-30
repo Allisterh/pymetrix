@@ -229,11 +229,17 @@ def _stationary(phi: np.ndarray) -> bool:
     return bool(np.all(np.abs(np.roots(np.r_[1.0, -phi])) < 1))
 
 
+# how close the ARMA errors' state variance must be to its steady state, RR' (in units of sigma2), before
+# ``arma_predict`` hands over to the linear filter: the predictions then differ from the Kalman filter's by rounding
+_STEADY = 1e-14
+
+
 def arma_predict(u: np.ndarray, known: np.ndarray, phi: np.ndarray, theta: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Kalman one-step predictions of the ARMA errors ``u`` and their variances (in units of sigma2).
 
     Where ``known`` is False the observation is skipped, so predictions run on
-    as multi-step forecasts from the last known value.
+    as multi-step forecasts from the last known value. Once the state's variance has reached its steady state and the
+    errors are known to the end, the rest is the ARMA inversion, run by ``lfilter``.
     """
     T, R = _arma_state(phi, theta)
     r = len(R)
@@ -242,8 +248,20 @@ def arma_predict(u: np.ndarray, known: np.ndarray, phi: np.ndarray, theta: np.nd
     a = np.zeros(r)
     n = len(u)
     pred, F = np.empty(n), np.empty(n)
+    p, q = len(phi), len(theta)
+    lags = max(p, q)
+    known_on = np.flip(np.cumprod(np.flip(np.asarray(known, bool)))).astype(bool)  # known from t to the end
     for t in range(n):
         pred[t], F[t] = a[0], P[0, 0]
+        # once the state's variance is RR' to rounding, the past errors are known exactly and the filter is the ARMA
+        # inversion e_t = u_t - phi(L) u_t - theta(L) e_t: run that as one linear filter from here to the end
+        if t >= lags and known_on[t - lags] and abs(P[0, 0] - 1.0) <= _STEADY and np.max(np.abs(P - Q)) <= _STEADY:
+            b, c = np.r_[1.0, -np.asarray(phi, float)], np.r_[1.0, np.asarray(theta, float)]
+            past_e = (u[t - q:t] - pred[t - q:t])[::-1]
+            zi = signal.lfiltic(b, c, past_e, u[t - p:t][::-1])
+            pred[t:] = u[t:] - signal.lfilter(b, c, u[t:], zi=zi)[0]
+            F[t:] = P[0, 0]
+            break
         if known[t]:
             K = (T @ P[:, 0]) / F[t]
             a = T @ a + K * (u[t] - a[0])

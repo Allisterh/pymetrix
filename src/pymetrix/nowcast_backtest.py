@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -313,20 +313,37 @@ class _Known:
     calendar: Any = None
     vintages: Mapping[str, Any] | None = None
     weekly: Any = None  # weekly or daily data, made monthly as known each day (weekly_to_monthly) and put beside high
+    # each dataset's release days (nowcast._release_days), which do not depend on the day: worked out on the first day
+    # and reused on the others. Keyed by the dataset's identity, which the entry keeps alive; the last few only, as
+    # datasets with vintages are new on each day. Not compared, and not sent to worker processes.
+    _days: dict[int, tuple[Dataset, Any]] = field(default_factory=dict, compare=False, repr=False)
+
+    def __getstate__(self) -> dict[str, Any]:
+        return {**self.__dict__, "_days": {}}
 
     def __call__(self, low: Dataset, high: Dataset, day: pd.Timestamp) -> tuple[Dataset, Dataset, str]:
         """Both datasets as known on ``day``, and the vintages used ("" without vintages)."""
-        from .nowcast import as_of
+        from .nowcast import _as_of
 
         used = []
         if self.vintages:
             low, high = self._vintage(low, day, used), self._vintage(high, day, used)
-        known = as_of(high, day, self.lags, self.calendar)
+        known = _as_of(high, day, self.lags, self.calendar, self._release_days(high))
         if self.weekly is not None:
             from .nowcast_weekly import join_monthly, weekly_to_monthly
 
             known = join_monthly(known, weekly_to_monthly(self.weekly, when=day, lags=self.lags, calendar=self.calendar))
-        return as_of(low, day, self.lags, self.calendar), known, "; ".join(used)
+        return _as_of(low, day, self.lags, self.calendar, self._release_days(low)), known, "; ".join(used)
+
+    def _release_days(self, data: Dataset) -> Any:
+        from .nowcast import _release_days
+
+        held = self._days.get(id(data))
+        if held is None or held[0] is not data:
+            if len(self._days) >= 4:
+                self._days.clear()
+            held = self._days[id(data)] = (data, _release_days(data, self.lags, self.calendar))
+        return held[1]
 
     def _vintage(self, data: Dataset, day: pd.Timestamp, used: list[str]) -> Dataset:
         names = [n for n in self.vintages or {} if n in data.names]
