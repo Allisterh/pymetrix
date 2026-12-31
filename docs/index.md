@@ -130,6 +130,31 @@ pip install --pre pymetrix
 
 </div>
 
+## Works with
+
+<div class="grid cards" markdown>
+
+-   :material-database-outline:{ .lg .middle } **TimeSeriesDesk**
+
+    ---
+
+    A database for an institution's economic series that keeps every release of each figure, used from Excel, a
+    desktop console and PyMetrix. In development, not yet released.
+
+    [:octicons-arrow-right-24: About TimeSeriesDesk](https://pymetrix.org/timeseriesdesk/) ·
+    [How the tools fit together](https://pymetrix.org/#together)
+
+-   :material-soccer:{ .lg .middle } **TotalMacro**
+
+    ---
+
+    A workspace where country teams bring a macroeconomic forecast, its scenarios, risks and review together, with
+    PyMetrix running the models. In development, not yet released.
+
+    [:octicons-arrow-right-24: About TotalMacro](https://pymetrix.org/totalmacro/)
+
+</div>
+
 ## Drawn by pymetrix
 
 <!-- gallery-strip -->

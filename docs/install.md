@@ -221,7 +221,7 @@ package of its own on PyPI: `python -m pip install "pymetrix[ha]"` installs it. 
 Linux, macOS and Windows but supports new Python versions late, and sequence-jacobian 1.0.0, whose release declares
 no dependencies (the plugin declares NumPy, SciPy and numba for it).
 
-**TimeSeriesDesk databases** are read by the plugin `pymetrix-timeseriesdesk`, from the repository only. In a clone:
+**[TimeSeriesDesk](https://pymetrix.org/timeseriesdesk/) databases** are read by the plugin `pymetrix-timeseriesdesk`, from the repository only. In a clone:
 `python -m pip install -e packages/pymetrix-timeseriesdesk`, then TimeSeriesDesk itself, which is not on PyPI
 ([its README](../packages/pymetrix-timeseriesdesk/README.md) says how, and how to move from `pymetrix-psets`, its
 former name).

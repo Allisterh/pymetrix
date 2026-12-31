@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeSeriesDesk: economic data with its history</title>
+<meta name="description" content="TimeSeriesDesk is an economic time-series database for policy institutions, used from Excel, a desktop console and PyMetrix. In development.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://pymetrix.org/timeseriesdesk/">
+<link rel="icon" type="image/png" href="/icons/timeseriesdesk.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PyMetrix">
+<meta property="og:title" content="TimeSeriesDesk: economic data with its history">
+<meta property="og:description" content="TimeSeriesDesk is an economic time-series database for policy institutions, used from Excel, a desktop console and PyMetrix. In development.">
+<meta property="og:url" content="https://pymetrix.org/timeseriesdesk/">
+<meta property="og:image" content="https://pymetrix.org/icons/timeseriesdesk.png">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav class="tools" aria-label="Tools">
+      <a href="/"><img src="/icons/pymetrix.png" alt="" width="26" height="26">PyMetrix&trade;</a>
+      <a href="/timeseriesdesk/" aria-current="page"><img src="/icons/timeseriesdesk.png" alt="" width="26" height="26">TimeSeriesDesk</a>
+      <a href="/totalmacro/"><img src="/icons/totalmacro.png" alt="" width="26" height="26">TotalMacro</a>
+    </nav>
+    <nav class="more-links" aria-label="Site">
+      <a href="https://docs.pymetrix.org/">Documentation</a>
+      <a href="https://github.com/GeoffHeenan/pymetrix">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <img class="logo" src="/icons/timeseriesdesk.png" alt="TimeSeriesDesk icon: a database drawn as a drum" width="88" height="88">
+    <h1>TimeSeriesDesk</h1>
+    <p class="tagline">Your institution&rsquo;s economic data, with its history.</p>
+    <span class="status">In development &middot; not yet released</span>
+    <p>A database for the few thousand series a finance ministry or central bank works with. It records where each
+    figure came from and keeps every release of it, and it needs no database team.</p>
+    <div class="buttons">
+      <a class="button primary" href="mailto:hello@pymetrix.org?subject=TimeSeriesDesk">Ask about TimeSeriesDesk</a>
+      <a class="button" href="#ways">Three ways to use it</a>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <section aria-labelledby="together">
+    <h2 id="together">How the tools fit together</h2>
+    <p class="lead">PyMetrix reads its series straight from TimeSeriesDesk, and TotalMacro runs its country models on PyMetrix. TimeSeriesDesk and PyMetrix also work on their own.</p>
+    <ol class="chain">
+      <li class="current"><span class="role">Data</span>
+        <h3><img src="/icons/timeseriesdesk.png" alt="" width="44" height="44">TimeSeriesDesk</h3>
+        <p>Collect series, check them and keep every release of each figure.</p>
+        <p class="state">In development</p>
+        <span class="here">You are here</span></li>
+      <li><span class="role">Models</span>
+        <h3><img src="/icons/pymetrix.png" alt="" width="44" height="44">PyMetrix</h3>
+        <p>Estimate, test, solve and forecast, then write the report.</p>
+        <p class="state">Open source, pre-release</p>
+        <a href="/">About PyMetrix</a></li>
+      <li><span class="role">Policy work</span>
+        <h3><img src="/icons/totalmacro.png" alt="" width="44" height="44">TotalMacro</h3>
+        <p>Bring the forecast, scenarios, risks and review together for a country.</p>
+        <p class="state">In development</p>
+        <a href="/totalmacro/">About TotalMacro</a></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="ways">
+    <h2 id="ways">Three ways to use it</h2>
+    <ul class="cards">
+      <li><h3>Excel</h3>
+        <p>Find a series, bring it into a sheet and refresh it later. Worksheet functions return a single figure, a
+        whole series or its past revisions.</p></li>
+      <li><h3>Desktop console</h3>
+        <p>Search the database, load new data, check it before it is used, and build charts, tables and
+        bulletins.</p></li>
+      <li><h3>PyMetrix</h3>
+        <p>Read series straight into a model or forecast. The address is saved with the project, so replaying it reads
+        the database again.</p>
+        <span class="more"><a href="https://docs.pymetrix.org/install/">Install PyMetrix</a> &middot;
+        <a href="https://docs.pymetrix.org/how-do-i/run-a-forecast-round/">Run a forecast round</a></span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="keeps">
+    <h2 id="keeps">What it keeps</h2>
+    <ul class="cards tiles">
+      <li><strong>Every release</strong>A revision is added beside the earlier figure and does not replace it.</li>
+      <li><strong>The data as they stood</strong>Ask for any past date and get the figures released by then.</li>
+      <li><strong>The source</strong>Each series carries its publisher, dataset, unit and frequency.</li>
+      <li><strong>Known problems</strong>Open questions about a publisher&rsquo;s figures travel with the series.</li>
+    </ul>
+  </section>
+</main>
+
+<div class="band">
+  <div class="wrap">
+    <h2>The same figure, in Excel and in Python</h2>
+    <pre class="wide"><code>=TSDESK_VALUE("NGDP_R.Q", "2019-12-31", "2020-03-29")</code></pre>
+    <pre class="wide"><code>Dataset.read("tsdesk:///NGDP_R.Q", vintage="2020-03-29")</code></pre>
+    <p class="note">Both read real GDP as it had been released by 29 March 2020: the formula for one quarter, the Python
+    for the whole series.</p>
+    <p class="note">TimeSeriesDesk is for analysing and publishing official statistics. It does not replace the systems a
+    statistics office uses to compile them. The Excel add-in needs desktop Excel on Windows.</p>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="columns">
+      <div><h2>Tools</h2><ul>
+        <li><a href="/">PyMetrix</a></li>
+        <li><a href="/timeseriesdesk/">TimeSeriesDesk</a></li>
+        <li><a href="/totalmacro/">TotalMacro</a></li></ul></div>
+      <div><h2>PyMetrix documentation</h2><ul>
+        <li><a href="https://docs.pymetrix.org/overview/">Get started</a></li>
+        <li><a href="https://docs.pymetrix.org/how-do-i/">How do I&hellip;</a></li>
+        <li><a href="https://docs.pymetrix.org/guide/">User guide</a></li>
+        <li><a href="https://docs.pymetrix.org/help/">Help topics</a></li>
+        <li><a href="https://docs.pymetrix.org/reference/capabilities/">Reference</a></li></ul></div>
+      <div><h2>Project</h2><ul>
+        <li><a href="https://github.com/GeoffHeenan/pymetrix">GitHub</a></li>
+        <li><a href="https://pypi.org/project/pymetrix/">PyPI</a></li>
+        <li><a href="https://docs.pymetrix.org/project/changelog/">Changelog</a></li>
+        <li><a href="https://docs.pymetrix.org/project/trademarks/">Trademarks</a></li>
+        <li><a href="mailto:hello@pymetrix.org">hello@pymetrix.org</a></li></ul></div>
+    </div>
+    <p>PyMetrix is open source, under the BSD-3-Clause licence. The name PyMetrix&trade; and the PyMetrix logo are
+    trademarks, not covered by the licence. Other names are trademarks of their owners, who do not endorse PyMetrix or its companion tools.
+    &copy; 2026</p>
+  </div>
+</footer>
+</body>
+</html>

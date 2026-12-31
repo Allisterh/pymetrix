@@ -111,18 +111,54 @@ def test_internal_pages_are_left_out(site):
     assert "index.md" in pages and "how-do-i/index.md" in pages and "project/changelog.md" in pages
 
 
-def test_the_landing_page_links_to_pages_the_site_has(site):
-    """site/pymetrix.org/index.html (the landing page at pymetrix.org) links into docs.pymetrix.org: each link names a
-    page the documentation site builds, so renaming a page breaks this test rather than the live landing page."""
+LANDING = ROOT / "site" / "pymetrix.org"
+LANDING_PAGES = sorted(LANDING.rglob("*.html"))
+
+
+def test_the_landing_site_links_to_pages_the_documentation_has(site):
+    """The pages at pymetrix.org (site/pymetrix.org) link into docs.pymetrix.org: each link names a page the
+    documentation site builds, so renaming a page breaks this test rather than the live site."""
     _, _, staging, _ = site
-    text = (ROOT / "site" / "pymetrix.org" / "index.html").read_text(encoding="utf-8")
-    links = sorted(set(re.findall(r'href="https://docs\.pymetrix\.org/([^"#]*)', text)))
+    links = {path for page in [*LANDING_PAGES, LANDING / "_redirects"]
+             for path in re.findall(r'https://docs\.pymetrix\.org/([^"#\s]*)', page.read_text(encoding="utf-8"))}
     assert len(links) > 15
-    for path in links:
+    for path in sorted(links):
         page = path.rstrip("/")
         found = [staging / "index.md"] if not page else [staging / f"{page}.md", staging / page / "index.md"]
         assert any(f.is_file() for f in found), f"https://docs.pymetrix.org/{path}"
+    text = (LANDING / "index.html").read_text(encoding="utf-8")
     assert "Applied macroeconometrics, from data to forecast report." in text  # the docs home page's tagline
+
+
+def test_the_landing_site_links_to_its_own_pages(site):
+    """Every address on pymetrix.org that its own pages, its sitemap or the documentation names exists, with the
+    section it points at; and every page has the same header and footer, which lead to all the tools."""
+    def check(where, path, anchor):
+        target = LANDING / path
+        target = target / "index.html" if path.endswith("/") or not path else target
+        assert target.is_file(), f"{where}: pymetrix.org/{path}"
+        if anchor:
+            assert f'id="{anchor}"' in target.read_text(encoding="utf-8"), f"{where}: pymetrix.org/{path}#{anchor}"
+
+    frames = set()
+    for page in LANDING_PAGES:
+        text = page.read_text(encoding="utf-8")
+        for path, anchor in re.findall(r'(?:href|src|content)="(?:https://pymetrix\.org)?/([^"#]*)#?([^"]*)"', text):
+            check(page.name, path, anchor)
+        for anchor in re.findall(r'href="#([\w-]+)"', text):
+            assert f'id="{anchor}"' in text, f"{page}: #{anchor}"
+        header = text[text.index("<header>"):text.index("</header>")].replace(' aria-current="page"', "")
+        frames.add(header + text[text.index("<footer>"):text.index("</footer>")])
+    assert len(frames) == 1, "the pages' headers or footers differ"
+    tools = {f"/{p.parent.relative_to(LANDING).as_posix()}/".replace("/./", "/")
+             for p in LANDING_PAGES if p.name == "index.html"}
+    assert tools == set(re.findall(r'href="(/[^"]*)"', frames.pop()))
+    listed = re.findall(r"<loc>https://pymetrix\.org(/[^<]*)</loc>", (LANDING / "sitemap.xml").read_text(encoding="utf-8"))
+    assert set(listed) == tools
+    _, _, staging, _ = site
+    for page in [*staging.rglob("*.md"), ROOT / "mkdocs.yml"]:
+        for path, anchor in re.findall(r"https://pymetrix\.org/([\w/-]*)#?([\w-]*)", page.read_text(encoding="utf-8")):
+            check(page.name, path, anchor)
 
 
 def test_every_page_is_in_the_navigation(site):
@@ -149,7 +185,7 @@ def test_every_page_is_in_the_navigation(site):
             for x in item.values():
                 yield from leaves(x)
 
-    listed = list(leaves(nav))
+    listed = [leaf for leaf in leaves(nav) if not leaf.startswith("https://pymetrix.org/")]  # the way to the main site
     assert len(listed) == len(set(listed)), "a page is in the navigation twice"
     pages = {p.relative_to(staging).as_posix() for p in staging.rglob("*.md")}
     # mkdocs.yml's not_in_nav: the pages linked from others rather than listed (API by object's class pages), each a
@@ -305,7 +341,7 @@ def test_the_home_page_cards_link_to_pages_that_exist(site):
     assert len(links) > 20
     for target in links:
         if target.startswith("https://"):
-            assert target.startswith("https://github.com/GeoffHeenan/pymetrix/"), target
+            assert target.startswith(("https://github.com/GeoffHeenan/pymetrix/", "https://pymetrix.org/")), target
             continue
         assert (staging / target.split("#")[0]).is_file(), target
     for label in ("Get started", "How do I", "GitHub"):

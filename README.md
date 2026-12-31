@@ -165,7 +165,8 @@ From a clone, `pip install -e packages/pymetrix-<name>` installs one. Each plugi
 
 ## Documentation
 
-The documentation site, [docs.pymetrix.org](https://docs.pymetrix.org), publishes these pages with the in-app help
+The project's website is [pymetrix.org](https://pymetrix.org). The documentation site,
+[docs.pymetrix.org](https://docs.pymetrix.org), publishes these pages with the in-app help
 topics and the API pages. A way through it:
 
 - **Get started:** [installing pymetrix](docs/install.md), the quick start above, then

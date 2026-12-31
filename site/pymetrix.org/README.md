@@ -1,6 +1,6 @@
 # pymetrix.org
 
-The project's landing page, https://pymetrix.org: one self-contained file, `index.html` (the logo is embedded), in
+The project's site, https://pymetrix.org: a home page and a page for each companion tool, plain HTML in
 the documentation site's colours and type (docs/assets/extra.css), linking into https://docs.pymetrix.org.
 
 It is not built: the folder is deployed as it is, to the Cloudflare Pages project on the pymetrix.org domain. The
@@ -16,6 +16,26 @@ npx wrangler pages deploy site/pymetrix.org --project-name=<the pymetrix.org pro
 Deploy the documentation site first, so the page's links lead somewhere. tests/test_docs_site.py checks that every
 link to docs.pymetrix.org names a page the documentation site has, so a renamed page fails the tests here, not on
 the live site.
+
+## The pages and what they share
+
+| Address | File |
+| --- | --- |
+| https://pymetrix.org | `index.html` |
+| https://pymetrix.org/timeseriesdesk/ | `timeseriesdesk/index.html`, the companion database program |
+| https://pymetrix.org/totalmacro/ | `totalmacro/index.html`, the companion workspace for country teams |
+| any address with no page | `404.html` (without it Cloudflare Pages shows the home page for every mistyped address) |
+| `/install/`, `/docs/` | `_redirects`: they lead to the documentation; the Windows installer names `/install/` |
+
+Every page has the same header (the tools, with the current one marked) and footer, and "How the tools fit together",
+which links each tool to the others. The styles they share are in `site.css`, the icons in `icons/`. The documentation
+site links back through "All tools" in its navigation and "Works with" on its home page. To add a tool: its page, its
+icon, and its link in every header, footer and "fit together" list, and in `sitemap.xml`; tests/test_docs_site.py checks
+that they agree. When TimeSeriesDesk or TotalMacro is released, change its "In development" on the pages and
+docs/index.md, and add how to install it.
+
+To look at the pages: `python -m http.server --directory site/pymetrix.org` (`_redirects` and `404.html` work only on
+Cloudflare Pages).
 
 ## The demo previews
 

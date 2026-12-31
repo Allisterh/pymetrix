@@ -1,6 +1,6 @@
 # pymetrix-timeseriesdesk
 
-Reads series from a [TimeSeriesDesk](https://github.com/GeoffHeenan/timeseriesdesk) database into pymetrix, through
+Reads series from a [TimeSeriesDesk](https://pymetrix.org/timeseriesdesk/) database into pymetrix, through
 TimeSeriesDesk's read-only plug-in API (`timeseriesdesk` 1.x). TimeSeriesDesk (formerly PSETS) is a lightweight
 time-series store for policy institutions; it records each figure with the publisher's release date, so pymetrix
 can read the data as they stood on any date.
