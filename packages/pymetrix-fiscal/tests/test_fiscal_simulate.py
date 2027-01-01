@@ -528,3 +528,25 @@ def test_structure_refusals():
         fx.simulate(one, mapping={"depreciation": "dep"}, structure={"a": 1})
     with pytest.raises(SpecificationError, match="currency"):
         DebtBucket("x", 10.0, "euro")
+
+
+@pytest.mark.parametrize("status, weights, failed", [
+    (["failed"] * 3, None, 3),
+    (["failed", "ok", "ok"], [1, 0, 0], 1),
+])
+def test_breaches_without_valid_weight(status, weights, failed):
+    sim = _three().simulate(_breach_paths(status=status, weights=weights), mapping={"primary_balance": "pb"})
+    result = sim.breaches("debt", 60)
+    assert result.valid_weight == 0 and result.failed == failed
+    assert sim.failed == tuple(k for k, s in zip(["a", "b", "c"], status) if s == "failed")
+    assert np.isnan(result.any_year) and result.annual["frequency"].isna().all()
+    assert result.first_breach.isna().all() and "never" in result.first_breach
+    assert "Any year: nan" in str(result.table())
+
+
+def test_breaches_no_events_with_positive_surviving_weight():
+    paths = _breach_paths(status=["failed", "ok", "ok"], weights=[0.5, 0.3, 0.2])
+    result = _three().simulate(paths, mapping={"primary_balance": "pb"}).breaches("debt", 60)
+    assert result.valid_weight == pytest.approx(0.5)
+    assert result.any_year == 0
+    assert result.first_breach.tolist() == [0., 0., 0., 1.]

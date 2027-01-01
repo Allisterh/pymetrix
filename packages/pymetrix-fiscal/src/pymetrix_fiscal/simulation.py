@@ -518,6 +518,9 @@ class DebtSimulation:
         first = np.where(anyhit, hit.argmax(axis=1), -1)
         first_dist = pd.Series([float(w[first == t].sum()) for t in range(len(self.years))] + [float(w[first < 0].sum())],
                                index=[*self.years.astype(str), "never"], name="share")
+        # Empty buckets would otherwise sum to zero even with no denominator.
+        if self.valid_weight == 0:
+            first_dist[:] = np.nan
         peak = np.where(hit, excess, -np.inf).max(axis=1) if len(self.years) else np.zeros(len(x))
         cond_any = float(w[anyhit] @ peak[anyhit] / any_year) if any_year > 0 else float("nan")
         table = pd.DataFrame({"threshold": thr, "frequency": annual, "conditional_excess": cond}, index=self.years)
@@ -570,7 +573,7 @@ class Breaches:
     ``annual`` (by year: the threshold, the weighted frequency
     and the conditional excess, the mean amount beyond the threshold in the draws that crossed it), ``any_year`` (the
     weighted share of draws that crossed it in at least one year), ``first_breach`` (the share whose first crossing is
-    in each year, and ``"never"``; it sums to one), ``conditional_excess`` (over the draws that crossed it, the mean of
+    in each year, and ``"never"``; it sums to one for positive valid weight and is all NaN otherwise), ``conditional_excess`` (over the draws that crossed it, the mean of
     each one's largest excess), ``first_breach_ids`` (each crossing draw's first year). The shares are over the draws
     that did not fail: ``valid_weight`` of all the weight, ``failed`` draws of ``draws`` left out."""
 
