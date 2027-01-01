@@ -112,9 +112,20 @@ def _sgs_days(lo: date, hi: date) -> bytes:
     return json.dumps([{"data": f"{d.day:02d}/{d.month:02d}/{d.year}", "valor": "1.5"} for d in days]).encode()
 
 
-def test_bcb_reads_a_long_daily_series_ten_years_a_request(net, monkeypatch):
+@pytest.mark.parametrize("today, first, ends", [
+    (date(2026, 12, 21), "22/12/2016", ["21/12/2016", "21/12/2006", "21/12/1996"]),
+    (date(2027, 1, 1), "02/01/2017", ["01/01/2017", "01/01/2007", "01/01/1997"]),
+])
+def test_bcb_reads_a_long_daily_series_ten_years_a_request(net, monkeypatch, today, first, ends):
     """The SGS refuses a daily series over more than ten years (HTTP 406): read ten years at a time from the end back,
     to start, or with no start until a span holds nothing (HTTP 404, "Value(s) not found")."""
+    # The open-ended request and the simulated SGS must share a clock.
+    class FixtureDate(date):
+        @classmethod
+        def today(cls):
+            return today
+
+    monkeypatch.setattr(emerging, "date", FixtureDate)
     asked = []
     window = (FIX / "bcb_window_error.txt").read_text(encoding="utf-8").strip()
 
@@ -124,7 +135,7 @@ def test_bcb_reads_a_long_daily_series_ten_years_a_request(net, monkeypatch):
         asked.append(url)
         query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query))
         lo = date(*map(int, reversed(query["dataInicial"].split("/")))) if "dataInicial" in query else None
-        hi = date(*map(int, reversed(query["dataFinal"].split("/")))) if "dataFinal" in query else date(2026, 12, 21)
+        hi = date(*map(int, reversed(query["dataFinal"].split("/")))) if "dataFinal" in query else today
         if lo is None or (hi - lo).days > 3653:
             raise ConnectionError(f"HTTP 406 Not Acceptable: {window} ({url})")
         if hi < date(1999, 3, 5):
@@ -135,8 +146,8 @@ def test_bcb_reads_a_long_daily_series_ten_years_a_request(net, monkeypatch):
     data = Dataset.read("bcb://432")
     spans = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query)) for u in asked]
     assert spans[0] == {"formato": "json"}  # asked whole first, then ten years at a time
-    assert spans[1].get("dataFinal") is None and spans[1]["dataInicial"].endswith("/2016")  # the latest span open-ended
-    assert [s.get("dataFinal", "")[-4:] for s in spans[2:]] == ["2016", "2006", "1996"]  # 1986-1996 held nothing: stop
+    assert spans[1].get("dataFinal") is None and spans[1]["dataInicial"] == first  # the latest span open-ended
+    assert [s["dataFinal"] for s in spans[2:]] == ends  # stop after the first empty span
     s = data.frame["s_432"]
     assert s.index[0].year == 1999 and s.index.is_unique and s.index.is_monotonic_increasing
     asked.clear()
